@@ -86,6 +86,22 @@
   </div>
 </section>
 
+<!-- Art -->
+<section class="cols-4 settings-section">
+  <h2 class="section-title">Art</h2>
+  <p class="section-description">Each stop shows a public-domain work from the Art Institute of Chicago. A few stops have one from a building nearby; a train stop otherwise gets one in its line's colour, and a bus stop one made in Chicago. It appears when your next arrival is a few minutes away, and changes daily. Pictures load from the museum's site.</p>
+  <div class="settings-row">
+    <div class="settings-row-label">
+      <span class="settings-row-title">Show Art at Stops</span>
+      <span class="settings-row-subtitle">{{ prefs.showArt() ? 'On' : 'Off' }}</span>
+    </div>
+    <app-toggle-switch
+      [checked]="prefs.showArt()"
+      label="Show art at stops"
+      (toggled)="prefs.toggleArt()" />
+  </div>
+</section>
+
 <!-- Sync Favorites -->
 <section class="cols-4 settings-section">
   <h2 class="section-title">Sync Favorites</h2>

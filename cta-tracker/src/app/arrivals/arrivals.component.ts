@@ -16,6 +16,10 @@ import { StopViewTrackerService } from '../services/prediction/stop-view-tracker
 import { AlertsService } from '../services/alerts.service';
 import { CtaAlertsResponse, ServiceAlert, normalizeAlerts, sortBySeverity } from '../services/alerts/alert-model';
 import { AlertsBannerComponent } from '../alerts-banner/alerts-banner.component';
+import { ArtService } from '../services/art.service';
+import { artTint, artWash } from '../services/art/art-tint';
+import { soonestArrival } from '../services/art/art-moment';
+import { ArtPlateComponent } from '../art-plate/art-plate.component';
 
 interface BusArrivalDisplay extends Prd {
   apiArrivalTime: string;
@@ -25,9 +29,11 @@ interface BusArrivalDisplay extends Prd {
 @Component({
   selector: 'app-arrivals',
   templateUrl: './arrivals.component.html',
-  styleUrls: ['./arrivals.component.css'],
+  styleUrls: ['../arrivals-gallery.css', './arrivals.component.css'],
+  // null leaves the stylesheet's fallback colour in place.
+  host: { '[style.--line]': 'lineColor()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, TimeuntilPipe, RouterLink, AlertsBannerComponent]
+  imports: [DatePipe, TimeuntilPipe, RouterLink, AlertsBannerComponent, ArtPlateComponent]
 })
 export class ArrivalsComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -38,6 +44,7 @@ export class ArrivalsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly tracker = inject(StopViewTrackerService);
   private readonly alertsService = inject(AlertsService);
+  private readonly artService = inject(ArtService);
 
   readonly skeletonCards = [0, 1, 2];
   private readonly refreshInterval = 30 * 1000;
@@ -48,6 +55,16 @@ export class ArrivalsComponent {
   forDirection = computed(() => this.routeParams().get('direction') ?? '');
   forStopId = computed(() => +(this.routeParams().get('stopId') ?? 0));
   forStopName = computed(() => this.routeParams().get('stopName') ?? '');
+  /** The label's second line: "Route 66, Eastbound". */
+  stopLine = computed(() => [this.forRoute() && `Route ${this.forRoute()}`, this.forDirection()].filter(Boolean).join(', '));
+
+  /** Today's piece for this stop. A bus has no line colour, so the screen takes its colour from the piece. */
+  art = computed(() => {
+    const stopId = this.forStopId();
+    return stopId ? this.artService.pick({ kind: 'bus', stopId: String(stopId) }) : null;
+  });
+  artWash = computed(() => artWash(this.art()?.work));
+  lineColor = computed(() => artTint(this.art()?.work));
 
   private readonly arrivalsResource = httpResource<BustimeResponse>(() => {
     const stopId = this.forStopId();
@@ -87,6 +104,10 @@ export class ArrivalsComponent {
         distance: formatDistance(p.dstp)
       }));
   });
+
+  /** The soonest bus; the art plate is scaled to this wait. */
+  nextArrival = computed(() => soonestArrival((this.vehicles() ?? []).map(vehicle =>
+    ({ countdown: vehicle.prdctdn, destination: vehicle.des }))));
 
   error = computed<Error[] | null>(() => {
     if (this.arrivalsResource.error()) {

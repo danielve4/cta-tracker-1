@@ -4,7 +4,7 @@ import { httpResource } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { TrainService } from '../services/train.service';
-import { TrainApiResponse, TRAIN_LINE_CSS_MAP } from '../trainResponse';
+import { TrainApiResponse, TRAIN_LINE_CSS_MAP, TRAIN_ROUTE_ID_TO_LINE_NAME } from '../trainResponse';
 import { FavoritesService } from '../services/favorites.service';
 import { ClockService } from '../services/clock.service';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
@@ -14,7 +14,7 @@ import { Favorite } from '../services/Favorite';
 import { TimeuntilPipe } from '../timeuntil.pipe';
 import { StopViewTrackerService } from '../services/prediction/stop-view-tracker.service';
 import { ArrivalGroup, TrainArrivalDisplay, groupTrainArrivals } from './train-arrival-groups';
-import { destinationStations, destinationTimeLabel, matchDestinationArrival, shortStationName } from './destination-eta';
+import { destinationStations, matchDestinationArrival, shortStationName } from './destination-eta';
 import { TrainArrivalColumnsComponent } from './columns/train-arrival-columns.component';
 import { ApproachComponent } from './approach/approach.component';
 import { isSideBySide } from '../services/arrivals-layout';
@@ -23,13 +23,20 @@ import {
   CtaAlertsResponse, ServiceAlert, alertsForTrainStation, normalizeAlerts, sortBySeverity
 } from '../services/alerts/alert-model';
 import { AlertsBannerComponent } from '../alerts-banner/alerts-banner.component';
+import { ArtService } from '../services/art.service';
+import { artWash } from '../services/art/art-tint';
+import { soonestArrival } from '../services/art/art-moment';
+import { ArtPlateComponent } from '../art-plate/art-plate.component';
 
 @Component({
   selector: 'app-train-arrivals',
   templateUrl: './train-arrivals.component.html',
-  styleUrls: ['./train-arrivals.component.css'],
+  styleUrls: ['../arrivals-gallery.css', './train-arrivals.component.css'],
+  // The line's colour is only ever paint on this screen: the brushstrokes under the stop's name and
+  // under each countdown read --line.
+  host: { '[style.--line]': 'lineColor()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, TimeuntilPipe, RouterLink, TrainArrivalColumnsComponent, ApproachComponent, AlertsBannerComponent]
+  imports: [DatePipe, TimeuntilPipe, RouterLink, TrainArrivalColumnsComponent, ApproachComponent, AlertsBannerComponent, ArtPlateComponent]
 })
 export class TrainArrivalsComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -40,6 +47,7 @@ export class TrainArrivalsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly tracker = inject(StopViewTrackerService);
   private readonly alertsService = inject(AlertsService);
+  private readonly artService = inject(ArtService);
 
   readonly skeletonCards = [0, 1, 2];
   private readonly refreshInterval = 30 * 1000;
@@ -49,6 +57,12 @@ export class TrainArrivalsComponent {
   routeId = computed(() => this.routeParams().get('routeId') ?? '');
   stationId = computed(() => this.routeParams().get('stationId') ?? '');
   stationName = computed(() => this.routeParams().get('stationName') ?? '');
+  lineName = computed(() => TRAIN_ROUTE_ID_TO_LINE_NAME[this.routeId()] ?? '');
+  lineColor = computed(() => this.lineColorFor(this.routeId()) || null);
+
+  /** Today's piece for this station: a place match, or one from the line's own colour. */
+  art = computed(() => this.artService.pick({ kind: 'train', line: this.routeId(), stopId: this.stationId() }));
+  artWash = computed(() => artWash(this.art()?.work));
 
   /**
    * The rider's pick. Favorites restore and save it; any other stop keeps it only for the visit.
@@ -95,7 +109,8 @@ export class TrainArrivalsComponent {
     const id = this.destinationId();
     return id ? this.destinationOptions().find(option => option.id === id) ?? null : null;
   });
-  readonly destinationTimeLabel = destinationTimeLabel;
+  /** For the list's own destination line; the other layouts use `destinationTimeLabel`. */
+  readonly clockTime = formatClockTime;
   destinationChipText = computed(() => {
     const destination = this.destination();
     return destination ? `To ${shortStationName(destination.name)}` : 'Destination';
@@ -164,6 +179,9 @@ export class TrainArrivalsComponent {
   });
 
   arrivalGroups = computed(() => this.processed().groups);
+  /** The soonest train in either direction; the art plate is scaled to this wait. */
+  nextArrival = computed(() => soonestArrival((this.arrivalGroups() ?? []).flatMap(group =>
+    group.arrivals.map(arrival => ({ countdown: arrival.countdown, destination: arrival.destNm })))));
   errorMsg = computed(() => this.processed().error);
 
   /** Only two sides can trade places; a single direction already spans the full width. */

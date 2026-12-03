@@ -51,6 +51,17 @@
         "timeout": "5s",
         "strategy": "freshness"
       }
+    },
+    {
+      "name": "art-images",
+      "urls": [
+        "https://www.artic.edu/iiif/2/**"
+      ],
+      "cacheConfig": {
+        "maxSize": 60,
+        "maxAge": "30d",
+        "strategy": "performance"
+      }
     }
   ]
 }

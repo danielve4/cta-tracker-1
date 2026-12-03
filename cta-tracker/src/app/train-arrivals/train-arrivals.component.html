@@ -1,5 +1,9 @@
-<div class="stop-header cols-4">
+<div class="gallery-wall" aria-hidden="true"></div>
+<div class="stop-header cols-4" [style.--art-wash]="artWash()">
   <h2>{{ stationName() }}</h2>
+  @if (lineName(); as lineName) {
+    <p class="stop-line">{{ lineName }}</p>
+  }
   <div class="stop-subheader">
     @if (lastRefreshed(); as lastRefreshed) {
       <span class="last-refreshed">Last refreshed at {{ lastRefreshed | date:'h:mm:ss a' }}</span>
@@ -35,6 +39,8 @@
     }
     </div>
   </div>
+  <app-art-plate [pick]="art()" [next]="nextArrival()" [settled]="!isInitialLoading()"
+                 vehicle="train" [lineName]="lineName()" />
   <app-alerts-banner [alerts]="alerts()" />
 </div>
 @defer (on idle) {
@@ -47,18 +53,14 @@
       <ul class="cols-4 arrivals-list">
         @for (card of skeletonCards; track card) {
           <li class="arrival-card skeleton-card" aria-hidden="true">
-            <div class="arrival-content skeleton-content">
-              <div class="arrival-badge skeleton-badge skeleton-surface"></div>
-              <div class="arrival-details skeleton-details">
-                <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
-                <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
-              </div>
-              <div class="arrival-countdown skeleton-countdown skeleton-surface">
-                <span class="skeleton-line skeleton-line-count skeleton-surface"></span>
-                <span class="skeleton-line skeleton-line-unit skeleton-surface"></span>
-              </div>
-            </div>
-          </li>
+            <div class="arrival-link">
+          <div class="arrival-count skeleton-count"></div>
+          <div class="arrival-details skeleton-details">
+            <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
+            <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
+          </div>
+        </div>
+      </li>
         }
       </ul>
     }
@@ -79,53 +81,32 @@
           <h3 class="cols-4 direction-label">{{ group.directionLabel }}</h3>
           <ul class="cols-4 arrivals-list">
             @for (arrival of group.arrivals; track arrival.rn + arrival.stpId) {
-              <li class="arrival-card" [class.loading]="refreshing()">
+              <li class="arrival-card" [class.loading]="refreshing()"
+                  [attr.data-status]="arrival.countdown === 'DUE' ? 'due' : arrival.isDly === '1' ? 'delayed' : arrival.isSch === '1' ? 'scheduled' : 'live'">
                 <a [routerLink]="['/train-follow', arrival.rn]" [queryParams]="{from: stationId(), rt: arrival.rt}" class="arrival-link">
-                  @if (arrival.isDly === '1') {
-                    <div class="delayed-banner">
-                      <svg class="delayed-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                        <line x1="12" y1="9" x2="12" y2="13"></line>
-                        <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                      </svg>
-                      <span class="delayed-text">Delayed</span>
-                    </div>
-                  }
-                  @if (arrival.isSch === '1') {
-                    <div class="scheduled-banner">
-                      <svg class="scheduled-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <polyline points="12 6 12 12 16 14"></polyline>
-                      </svg>
-                      <span class="scheduled-text">Scheduled</span>
-                    </div>
-                  }
-                  <div class="arrival-content">
-                    <div class="arrival-badge" [style.backgroundColor]="arrival.lineColor">
-                      <span class="badge-number">{{ arrival.rt }}</span>
-                    </div>
-                    <div class="arrival-details">
-                      <span class="arrival-destination">To {{ arrival.destNm }}</span>
-                      <span class="arrival-time">{{ arrival.countdown | timeuntil:'time' }}</span>
-                      @if (arrival.destination; as destination) {
-                        <span class="arrival-dest-eta">→ {{ destination.name }} <span class="nowrap">{{ destinationTimeLabel(destination) }}</span></span>
+                  <div class="arrival-count">
+                    <span class="countdown-value">{{ arrival.countdown === 'DUE' ? 'Due' : arrival.countdown }}</span>
+                    <span class="countdown-unit">{{ arrival.countdown | timeuntil:'minutes' }}</span>
+                  </div>
+                  <div class="arrival-details">
+                    <span class="arrival-destination">To {{ arrival.destNm }}</span>
+                    <span class="arrival-time">{{ arrival.countdown | timeuntil:'time' }}</span>
+                    @if (arrival.isDly === '1') {
+                      <span class="arrival-status status-delayed">Delayed</span>
+                    } @else if (arrival.isSch === '1') {
+                      <span class="arrival-status status-scheduled">Scheduled time, not live</span>
+                    }
+                    @if (arrival.destination; as destination) {
+                      <span class="arrival-dest-eta">Reaches {{ destination.name }} <span class="nowrap">at {{ clockTime(destination.epochMs) }},</span> <span class="nowrap">a {{ destination.rideMinutes }} min ride</span></span>
+                    }
+                    <span class="arrival-meta">
+                      @if (prefs.showApiTimestamp()) {
+                        <span>API {{ arrival.apiArrivalTime }}</span>
                       }
-                      <span class="arrival-meta">
-                        @if (prefs.showApiTimestamp()) {
-                          <span>API {{ arrival.apiArrivalTime }}</span>
-                        }
-                        @if (prefs.showDistance() && arrival.distance) {
-                          <span>{{ arrival.distance }}</span>
-                        }
-                      </span>
-                    </div>
-                    <div class="arrival-countdown"
-                         [class.countdown-due]="arrival.countdown === 'DUE'"
-                         [class.countdown-delayed]="arrival.isDly === '1'"
-                         [class.countdown-scheduled]="arrival.isSch === '1'">
-                      <span class="countdown-value">{{ arrival.countdown }}</span>
-                      <span class="countdown-unit">{{ arrival.countdown | timeuntil:'minutes' }}</span>
-                    </div>
+                      @if (prefs.showDistance() && arrival.distance) {
+                        <span>{{ arrival.distance }}</span>
+                      }
+                    </span>
                   </div>
                 </a>
               </li>
@@ -139,15 +120,11 @@
   <ul class="cols-4 arrivals-list">
     @for (card of skeletonCards; track card) {
       <li class="arrival-card skeleton-card" aria-hidden="true">
-        <div class="arrival-content skeleton-content">
-          <div class="arrival-badge skeleton-badge skeleton-surface"></div>
+        <div class="arrival-link">
+          <div class="arrival-count skeleton-count"></div>
           <div class="arrival-details skeleton-details">
             <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
             <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
-          </div>
-          <div class="arrival-countdown skeleton-countdown skeleton-surface">
-            <span class="skeleton-line skeleton-line-count skeleton-surface"></span>
-            <span class="skeleton-line skeleton-line-unit skeleton-surface"></span>
           </div>
         </div>
       </li>
@@ -157,15 +134,11 @@
   <ul class="cols-4 arrivals-list">
     @for (card of skeletonCards; track card) {
       <li class="arrival-card skeleton-card" aria-hidden="true">
-        <div class="arrival-content skeleton-content">
-          <div class="arrival-badge skeleton-badge skeleton-surface"></div>
+        <div class="arrival-link">
+          <div class="arrival-count skeleton-count"></div>
           <div class="arrival-details skeleton-details">
             <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
             <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
-          </div>
-          <div class="arrival-countdown skeleton-countdown skeleton-surface">
-            <span class="skeleton-line skeleton-line-count skeleton-surface"></span>
-            <span class="skeleton-line skeleton-line-unit skeleton-surface"></span>
           </div>
         </div>
       </li>

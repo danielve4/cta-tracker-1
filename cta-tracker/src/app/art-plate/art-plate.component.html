@@ -1,0 +1,52 @@
+@if (work(); as work) {
+  <div class="plate-slot" [attr.inert]="showing() ? null : ''">
+    <div class="plate-clip">
+      @if (everShown()) {
+        <button class="plate" type="button" (click)="openGallery()" aria-haspopup="dialog">
+          <span class="plate-frame" [style.background-image]="'url(' + work.lqip + ')'">
+            @if (thumbUrl()) {
+              <img [src]="thumbUrl()" alt="" width="48" height="48" decoding="async"
+                   crossorigin="anonymous" referrerpolicy="no-referrer">
+            }
+          </span>
+          <span class="plate-text">
+            <span class="plate-title">{{ work.title }}</span>
+            @if (byline()) {
+              <span class="plate-byline">{{ byline() }}</span>
+            }
+            <span class="plate-wait">{{ waitLine() }}</span>
+          </span>
+        </button>
+      }
+    </div>
+  </div>
+
+  <dialog #gallery class="gallery" aria-labelledby="art-gallery-title"
+          (close)="open.set(false)" (click)="onDialogClick($event)">
+    <div class="gallery-body">
+      <p class="gallery-next" role="status">{{ nextLine() }}</p>
+      @if (open()) {
+        <figure class="gallery-figure">
+          <div class="gallery-mat">
+            <img class="gallery-image" [src]="fullUrl()" [alt]="work.alt"
+                 [attr.width]="work.width" [attr.height]="work.height"
+                 [style.background-image]="'url(' + work.lqip + ')'"
+                 decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer">
+          </div>
+          <figcaption class="gallery-caption">
+            <h3 id="art-gallery-title" class="gallery-title">{{ work.title }}</h3>
+            @if (byline()) {
+              <p class="gallery-byline">{{ byline() }}</p>
+            }
+            <p class="gallery-reason">{{ reason() }}</p>
+            <p class="gallery-credit">
+              {{ source() }}.
+              <a [href]="pageUrl()" target="_blank" rel="noopener noreferrer">See it on the museum's site</a>
+            </p>
+          </figcaption>
+        </figure>
+      }
+      <button class="gallery-close" type="button" (click)="closeGallery()">Back to arrivals</button>
+    </div>
+  </dialog>
+}
