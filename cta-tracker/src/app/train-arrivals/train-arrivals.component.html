@@ -12,7 +12,12 @@
   <app-art-plate [pick]="art()" [next]="nextArrival()" vehicle="train" [lineName]="lineName()" />
   <div class="stop-foot">
     @if (artCredit(); as credit) {
-      <p class="art-credit"><i>{{ credit.title }}</i>@if (credit.byline) {, {{ credit.byline }}}</p>
+      <p class="art-credit">
+        <i>{{ credit.title }}</i>
+        @if (credit.byline) {
+          <span>{{ credit.byline }}</span>
+        }
+      </p>
     }
     <div class="header-chips">
     @if (destinationOptions().length) {
@@ -95,6 +100,12 @@
                   <div class="arrival-details">
                     <span class="arrival-destination">To {{ arrival.destNm }}</span>
                     <span class="arrival-time">{{ arrival.countdown | timeuntil:'time' }}</span>
+                    @if (prefs.showApiTimestamp()) {
+                      <span class="arrival-meta">API {{ arrival.apiArrivalTime }}</span>
+                    }
+                    @if (prefs.showDistance() && arrival.distance) {
+                      <span class="arrival-meta">{{ arrival.distance }}</span>
+                    }
                     @if (arrival.isDly === '1') {
                       <span class="arrival-status status-delayed">Delayed</span>
                     } @else if (arrival.isSch === '1') {
@@ -103,14 +114,6 @@
                     @if (arrival.destination; as destination) {
                       <span class="arrival-dest-eta">Reaches {{ destination.name }} <span class="nowrap">at {{ clockTime(destination.epochMs) }},</span> <span class="nowrap">a {{ destination.rideMinutes }} min ride</span></span>
                     }
-                    <span class="arrival-meta">
-                      @if (prefs.showApiTimestamp()) {
-                        <span>API {{ arrival.apiArrivalTime }}</span>
-                      }
-                      @if (prefs.showDistance() && arrival.distance) {
-                        <span>{{ arrival.distance }}</span>
-                      }
-                    </span>
                   </div>
                 </a>
               </li>

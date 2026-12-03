@@ -9,11 +9,11 @@ import { DisplayPreferencesService } from './display-preferences.service';
  * The art catalog, fetched once and shared by both arrivals screens.
  *
  * Art is a side channel, like alerts: a failed or malformed fetch leaves `catalog` null, every
- * pick comes back null, and the screens fall back to the plain line colour. Nothing here can
- * reach the arrivals request.
+ * pick comes back null, and the screens fall back to a bare wall with no picture. Nothing here
+ * can reach the arrivals request.
  *
  * Settings > Art turns it off. Off means the catalog is never fetched and every pick is null, so
- * there is no plate, no wash and no bus tint; the wall-label design itself stays.
+ * there is no picture, the wall is unpainted and a bus is painted in slate; the room itself stays.
  */
 @Injectable({ providedIn: 'root' })
 export class ArtService {
@@ -21,7 +21,7 @@ export class ArtService {
   private readonly resource = httpResource<unknown>(() => this.prefs.showArt() ? ART_CATALOG_URL : undefined);
 
   /**
-   * The browser's data-saver flag. With it on the plate shows only the work's placeholder, which
+   * The browser's data-saver flag. With it on the picture shows only the work's placeholder, which
    * ships in the catalog, and the museum is asked for nothing until the rider opens the gallery.
    */
   readonly saveData = isPlatformBrowser(inject(PLATFORM_ID))

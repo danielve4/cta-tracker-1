@@ -23,7 +23,8 @@ export function plasterTexture(seed: number, value: Ink): string {
   const random = seededRandom(seed);
   const c = ink(value);
   const grainAlpha = value === 'light' ? '.42 -.165' : '.4 -.155';
-  const mottleAlpha = value === 'light' ? '.5 -.2' : '.42 -.17';
+  // The mottling is barely there: enough that the wall is not one flat fill, not enough to read as marble.
+  const mottleAlpha = value === 'light' ? '.22 -.095' : '.16 -.07';
   const width = 320;
   const height = 420;
   return svgImage(
@@ -48,9 +49,10 @@ export function linenTexture(seed: number, value: Ink): string {
   const random = seededRandom(seed ^ 0x9e3779b9);
   const c = ink(value);
   // Thread pitch varies a little from one stop's cloth to the next.
-  const pitch = (0.34 + random() * 0.1).toFixed(3);
-  const run = (0.011 + random() * 0.006).toFixed(4);
-  const alpha = value === 'light' ? '.62 -.245' : '.56 -.225';
+  const pitch = (0.72 + random() * 0.12).toFixed(3);
+  const run = (0.016 + random() * 0.008).toFixed(4);
+  // Kept faint. Text sits on this, and a weave strong enough to notice is strong enough to get in its way.
+  const alpha = value === 'light' ? '.28 -.124' : '.24 -.106';
   const size = 220;
   return svgImage(
     `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'>`

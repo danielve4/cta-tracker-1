@@ -129,18 +129,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* What hangs here: the work's title and maker, under the picture. */
-.art-credit {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.art-credit i { font-family: var(--serif-font); font-size: 13px; font-style: italic; }
+/* What hangs here, under the picture, the way a label reads: the title, then the maker and date. */
+.art-credit { flex: 1; min-width: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.35; }
+.art-credit > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.art-credit i { font-family: var(--serif-font); font-size: 13.5px; font-style: italic; }
 
 /* ---- The arrivals: one sheet of linen per direction, a row per vehicle. ---- */
 .arrivals-list {
@@ -161,8 +153,8 @@
 .arrival-card:active { background-color: color-mix(in srgb, var(--text-primary) 5%, transparent); }
 
 /*
- * A row is set on one baseline: the countdown, where the vehicle is going and its clock time, so
- * the rows under the first read across like lines in a ledger.
+ * A row is set on one baseline: the countdown and where the vehicle is going. Nothing a rider
+ * needs sits at the row's right edge, because the two floating buttons cover it.
  */
 .arrival-link {
   display: grid;
@@ -210,47 +202,33 @@
 .countdown-unit { color: var(--text-secondary); font-family: var(--serif-font); font-size: 14px; font-style: italic; line-height: 1; }
 .countdown-unit:empty { display: none; }
 
-/* Where it is going, then its clock time at the right edge; anything else sits under both. */
-.arrival-details {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  column-gap: 12px;
-  row-gap: 3px;
-  min-width: 0;
-}
-.arrival-details > * { grid-column: 1 / -1; }
-.arrival-details > .arrival-destination {
-  grid-column: 1;
+/* Where it is going on the first line; its clock time and the small print run on under it. */
+.arrival-details { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; row-gap: 2px; min-width: 0; }
+.arrival-destination {
+  flex: 1 0 100%;
   font-family: var(--serif-font);
   font-size: 17px;
   font-weight: 600;
   line-height: 1.2;
   text-wrap: balance;
 }
-.arrival-details > .arrival-time {
-  grid-column: 2;
-  color: var(--text-secondary);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.arrival-route { color: var(--text-secondary); font-size: 13px; font-weight: 600; line-height: 1.2; }
-.arrival-status { font-family: var(--serif-font); font-size: 14px; font-style: italic; line-height: 1.3; }
+.arrival-time { color: var(--text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arrival-route { color: var(--text-primary); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.arrival-meta { color: var(--text-secondary); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arrival-status { flex: 1 0 100%; font-family: var(--serif-font); font-size: 14px; font-style: italic; line-height: 1.3; }
 .status-delayed { color: var(--note-delayed); }
 .status-scheduled { color: var(--note-scheduled); }
-.arrival-meta { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
-.arrival-meta:empty { display: none; }
 
 /* The soonest arrival on a sheet is the main piece; the rest sit smaller under it. */
-.arrival-card:first-child .arrival-link { column-gap: 16px; padding-top: 18px; padding-bottom: 16px; }
-.arrival-card:first-child .arrival-count { width: auto; min-width: 104px; padding-bottom: 15px; }
+.arrival-card:first-child .arrival-link { padding-top: 18px; padding-bottom: 16px; }
+.arrival-card:first-child .arrival-count { width: auto; min-width: 98px; padding-bottom: 15px; }
 .arrival-card:first-child .arrival-count::after { height: 15px; }
 .arrival-card:first-child .countdown-value { font-size: 58px; letter-spacing: -0.03em; }
 .arrival-card:first-child .countdown-unit { font-size: 17px; }
-/* The main piece has the room to put the clock time under the destination, which may run to two lines. */
-.arrival-card:first-child .arrival-details > .arrival-destination { grid-column: 1 / -1; font-size: 21px; }
-.arrival-card:first-child .arrival-details > .arrival-time { grid-column: 1 / -1; font-size: 15px; }
+.arrival-card:first-child .arrival-details { row-gap: 4px; }
+.arrival-card:first-child .arrival-destination { font-size: 20px; }
+/* The clock time gets its own line here, so the small print wraps as one run and not word by word. */
+.arrival-card:first-child .arrival-time { flex: 1 0 100%; font-size: 15px; }
 
 /* Due: a word, not a number, and the paint is still wet. */
 [data-status="due"] .countdown-value { font-size: 24px; font-style: italic; letter-spacing: 0; }

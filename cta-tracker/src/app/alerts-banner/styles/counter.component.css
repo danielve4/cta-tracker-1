@@ -1,8 +1,8 @@
 :host { display: contents; }
 
 .anchor {
-  /* Inset to sit inside the stop header's label, which has its own padding (arrivals-gallery.css). */
-  position: absolute; top: 12px; right: 12px;
+  /* Level with the stop's name, which is lettered straight onto the wall (arrivals-gallery.css). */
+  position: absolute; top: 6px; right: 0;
   z-index: 6;
 }
 

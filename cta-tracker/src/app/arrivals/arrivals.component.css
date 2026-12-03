@@ -1,4 +1,4 @@
-/* The label, the cards and the wall are in arrivals-gallery.css; this file is what only buses have. */
+/* The wall, the stop's lettering and the sheets are in arrivals-gallery.css; this file is what only buses have. */
 /* Counter sits beside the station name and Toast docks into the corner above it; keep the name clear. */
 .stop-header:has(> app-alerts-banner[data-active][data-style="counter"]) h2 { padding-right: 96px; }
 .stop-header:has(> app-alerts-banner[data-active][data-style="toast"]) h2 { padding-right: 64px; }

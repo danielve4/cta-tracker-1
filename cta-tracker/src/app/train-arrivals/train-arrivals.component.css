@@ -1,4 +1,4 @@
-/* The label, the cards and the wall are in arrivals-gallery.css; this file is what only trains have. */
+/* The wall, the stop's lettering and the sheets are in arrivals-gallery.css; this file is what only trains have. */
 /* Counter sits beside the station name and Toast docks into the corner above it; keep the name clear. */
 .stop-header:has(> app-alerts-banner[data-active][data-style="counter"]) h2 { padding-right: 96px; }
 .stop-header:has(> app-alerts-banner[data-active][data-style="toast"]) h2 { padding-right: 64px; }
@@ -57,5 +57,5 @@
   line-height: 1.3;
 }
 
-.arrival-dest-eta { color: var(--text-secondary); font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.arrival-dest-eta { flex: 1 0 100%; color: var(--text-secondary); font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .arrival-dest-eta .nowrap { white-space: nowrap; }

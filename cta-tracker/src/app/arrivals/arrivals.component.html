@@ -10,7 +10,12 @@
   <app-art-plate [pick]="art()" [next]="nextArrival()" vehicle="bus" />
   @if (artCredit(); as credit) {
     <div class="stop-foot">
-      <p class="art-credit"><i>{{ credit.title }}</i>@if (credit.byline) {, {{ credit.byline }}}</p>
+      <p class="art-credit">
+        <i>{{ credit.title }}</i>
+        @if (credit.byline) {
+          <span>{{ credit.byline }}</span>
+        }
+      </p>
     </div>
   }
   <app-alerts-banner [alerts]="alerts()" />
@@ -47,19 +52,17 @@
               </div>
               <div class="arrival-details">
                 <span class="arrival-destination">To {{ vehicle.des }}</span>
-                <span class="arrival-time">{{ vehicle.prdctdn | timeuntil:'time' }}</span>
                 <span class="arrival-route">Route {{ vehicle.rt }}</span>
+                <span class="arrival-time">{{ vehicle.prdctdn | timeuntil:'time' }}</span>
+                @if (prefs.showApiTimestamp()) {
+                  <span class="arrival-meta">API {{ vehicle.apiArrivalTime }}</span>
+                }
+                @if (prefs.showDistance() && vehicle.distance) {
+                  <span class="arrival-meta">{{ vehicle.distance }}</span>
+                }
                 @if (vehicle.dly) {
                   <span class="arrival-status status-delayed">Delayed</span>
                 }
-                <span class="arrival-meta">
-                  @if (prefs.showApiTimestamp()) {
-                    <span>API {{ vehicle.apiArrivalTime }}</span>
-                  }
-                  @if (prefs.showDistance() && vehicle.distance) {
-                    <span>{{ vehicle.distance }}</span>
-                  }
-                </span>
               </div>
             </a>
           </li>

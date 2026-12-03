@@ -101,7 +101,7 @@ export function parseArtCatalog(raw: unknown): ArtCatalog | null {
 
 /**
  * Widths the museum's image server keeps cached. Other sizes work but are rendered on demand, so
- * the plate and the gallery view stick to these.
+ * the hung picture (200 and 400) and the gallery view (843) stick to these.
  */
 export type ArtImageWidth = 200 | 400 | 843;
 
