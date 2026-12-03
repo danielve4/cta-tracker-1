@@ -5,6 +5,7 @@
     "ng": "ng",
     "test": "vitest run",
     "test:watch": "vitest",
+    "art:catalog": "node scripts/build-art-catalog.mjs",
     "start": "ng serve --host 0.0.0.0",
     "build": "ng build --configuration production && node scripts/patch-ngsw-index.mjs",
     "watch": "ng build --watch --configuration development"

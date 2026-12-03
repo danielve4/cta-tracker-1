@@ -16,6 +16,14 @@ import { StopViewTrackerService } from '../services/prediction/stop-view-tracker
 import { AlertsService } from '../services/alerts.service';
 import { CtaAlertsResponse, ServiceAlert, normalizeAlerts, sortBySeverity } from '../services/alerts/alert-model';
 import { AlertsBannerComponent } from '../alerts-banner/alerts-banner.component';
+import { ArtService } from '../services/art.service';
+import { artworkByline } from '../services/art/art-catalog';
+import { busPaint } from '../services/art/art-paint';
+import { ROW_MARK_ASPECT, galleryGround } from '../services/art/gallery-ground';
+import { countdownMinutes, soonestArrival } from '../services/art/art-moment';
+import { arrivalMark } from '../services/texture/brush-stroke';
+import { ThemeService } from '../services/theme.service';
+import { ArtPlateComponent } from '../art-plate/art-plate.component';
 
 interface BusArrivalDisplay extends Prd {
   apiArrivalTime: string;
@@ -25,9 +33,19 @@ interface BusArrivalDisplay extends Prd {
 @Component({
   selector: 'app-arrivals',
   templateUrl: './arrivals.component.html',
-  styleUrls: ['./arrivals.component.css'],
+  styleUrls: ['../arrivals-gallery.css', './arrivals.component.css'],
+  // The room is bound here and drawn in arrivals-gallery.css: the wall's colour comes from the
+  // stop's artwork, the plaster and linen are generated per stop, and the paint is the artwork's
+  // colour too, since a bus has no line colour of its own.
+  host: {
+    '[style.--paint]': 'paint()',
+    '[style.--wall]': 'ground().wall',
+    '[style.--plaster]': 'ground().plaster',
+    '[style.--linen]': 'ground().linen',
+    '[style.--title-mark]': 'ground().titleMark'
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, TimeuntilPipe, RouterLink, AlertsBannerComponent]
+  imports: [DatePipe, TimeuntilPipe, RouterLink, AlertsBannerComponent, ArtPlateComponent]
 })
 export class ArrivalsComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -38,6 +56,8 @@ export class ArrivalsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly tracker = inject(StopViewTrackerService);
   private readonly alertsService = inject(AlertsService);
+  private readonly artService = inject(ArtService);
+  private readonly theme = inject(ThemeService);
 
   readonly skeletonCards = [0, 1, 2];
   private readonly refreshInterval = 30 * 1000;
@@ -48,6 +68,24 @@ export class ArrivalsComponent {
   forDirection = computed(() => this.routeParams().get('direction') ?? '');
   forStopId = computed(() => +(this.routeParams().get('stopId') ?? 0));
   forStopName = computed(() => this.routeParams().get('stopName') ?? '');
+  /** The label's second line: "Route 66, Eastbound". */
+  stopLine = computed(() => [this.forRoute() && `Route ${this.forRoute()}`, this.forDirection()].filter(Boolean).join(', '));
+
+  /** Today's piece for this stop. A bus has no line colour, so the screen takes its colour from the piece. */
+  art = computed(() => {
+    const stopId = this.forStopId();
+    return stopId ? this.artService.pick({ kind: 'bus', stopId: String(stopId) }) : null;
+  });
+  /** "Water Lilies" and "Claude Monet, 1906", for the line under the picture. */
+  artCredit = computed(() => {
+    const work = this.art()?.work;
+    return work ? { title: work.title, byline: artworkByline(work) } : null;
+  });
+  /** Long names are set smaller, so they do not run to five lines beside the picture. */
+  longName = computed(() => this.forStopName().length > 20);
+
+  ground = computed(() => galleryGround(`bus:${this.forStopId()}`, this.art()?.work, this.theme.resolvedTheme()));
+  paint = computed(() => busPaint(this.art()?.work, this.theme.resolvedTheme()));
 
   private readonly arrivalsResource = httpResource<BustimeResponse>(() => {
     const stopId = this.forStopId();
@@ -87,6 +125,10 @@ export class ArrivalsComponent {
         distance: formatDistance(p.dstp)
       }));
   });
+
+  /** The soonest bus; the art plate is scaled to this wait. */
+  nextArrival = computed(() => soonestArrival((this.vehicles() ?? []).map(vehicle =>
+    ({ countdown: vehicle.prdctdn, destination: vehicle.des }))));
 
   error = computed<Error[] | null>(() => {
     if (this.arrivalsResource.error()) {
@@ -131,6 +173,18 @@ export class ArrivalsComponent {
 
     const intervalId = setInterval(() => this.reload(), this.refreshInterval);
     this.destroyRef.onDestroy(() => clearInterval(intervalId));
+  }
+
+  protected statusOf(vehicle: BusArrivalDisplay): 'due' | 'delayed' | 'live' {
+    return vehicle.prdctdn === 'DUE' ? 'due' : vehicle.dly ? 'delayed' : 'live';
+  }
+
+  /**
+   * The mark under a bus's countdown. Seeded by the vehicle, so a bus keeps its own stroke all the
+   * way in, and loaded by the wait, so the stroke fills as it gets closer.
+   */
+  protected markFor(vehicle: BusArrivalDisplay): string {
+    return arrivalMark(`bus:${vehicle.vid}`, 'paint', countdownMinutes(vehicle.prdctdn), ROW_MARK_ASPECT);
   }
 
   getArrivals(): void {

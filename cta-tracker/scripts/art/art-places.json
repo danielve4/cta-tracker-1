@@ -1,0 +1,9 @@
+{
+  "_comment": "Hand-curated place matches: a stop whose surroundings a work actually comes from. Keys are train station mapids and bus stpids; values are Art Institute artwork ids. The build script checks each is public domain with an image and fails if not.",
+  "train": {
+    "40730": { "artworkId": 12765, "note": "Washington/Wells: the Chicago Stock Exchange stood a block east at 30 N LaSalle" },
+    "41090": { "artworkId": 36536, "note": "Monroe (Red): the Schlesinger and Mayer Store is the Sullivan Center at State and Madison" },
+    "41700": { "artworkId": 36536, "note": "Washington/Wabash: a block from the Sullivan Center" }
+  },
+  "bus": {}
+}

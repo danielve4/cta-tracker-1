@@ -1,7 +1,8 @@
 :host { display: contents; }
 
 .anchor {
-  position: absolute; top: -1px; right: 0;
+  /* Level with the stop's name, which is lettered straight onto the wall (arrivals-gallery.css). */
+  position: absolute; top: 6px; right: 0;
   z-index: 6;
 }
 

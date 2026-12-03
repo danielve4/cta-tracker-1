@@ -53,12 +53,16 @@ cta-tracker-1/
 │   │   │   ├── alerts/           # All active CTA alerts, Trains | Buses, with search
 │   │   │   ├── alerts-banner/    # Route alerts in the stop header, in one of six styles (styles/)
 │   │   │   ├── alert-item/       # One alert, expanding in place; shared by the two above
+│   │   │   ├── art-plate/        # The stop's artwork: a framed picture hung beside the stop's name, and its gallery view
+│   │   │   ├── arrivals-gallery.css # The gallery look both arrivals screens share: painted wall, stop lettering, linen sheets
 │   │   │   ├── follow-vehicle/   # Individual vehicle tracking
 │   │   │   ├── holiday-train/    # Live CTA Holiday Train (run #1225) and Holiday Bus (#4374), seasonal card
 │   │   │   ├── routes/           # Route listing with search
 │   │   │   ├── stops/            # Stop listing for a route/direction
 │   │   │   ├── services/         # BusService, FavoritesService, AlertsService
 │   │   │   │   ├── alerts/       # CTA alerts parsing, filtering and ordering (Angular-free)
+│   │   │   │   ├── art/          # Art catalog reading, per-stop picking, wall and paint colours (Angular-free)
+│   │   │   │   ├── texture/      # Generated textures: brushstrokes, pencil hatching, plaster and linen (Angular-free)
 │   │   │   │   └── prediction/   # On-device stop-view log and suggestion ranking
 │   │   │   ├── suggested-stop/   # "Heading here?" chip, rendered on Routes and Favorites
 │   │   │   ├── did-you-mean/     # "Did you mean…?" chip, rendered once in AppComponent
@@ -70,6 +74,9 @@ cta-tracker-1/
 │   │   ├── environments/         # Dev/prod environment configs
 │   │   ├── assets/               # Icons and static assets
 │   │   └── styles.css            # Global styles (CSS reset, grid, theme)
+│   ├── scripts/
+│   │   ├── build-art-catalog.mjs # Rebuilds src/assets/art/catalog.json from the Art Institute API (run by hand)
+│   │   └── art/                  # Its inputs: hand-curated place matches and struck artwork ids
 │   ├── angular.json              # Angular CLI build config
 │   ├── tsconfig.json             # TypeScript config
 │   ├── tsconfig.app.json         # App-specific TS config
@@ -263,6 +270,133 @@ Things to know before changing any of it:
 - The global `input, button` rule forces a 56 px full-width box; `alert-styles-shared.css` resets
   it for every button in the styles.
 
+### Art at Stops
+
+Every stop shows a public-domain work from the Art Institute of Chicago, and both arrivals screens
+are styled as a room in a gallery around it: the work hangs beside the stop's name for as long as
+the stop is open, the wall is painted from it, and every texture is generated. The app never calls
+the museum's API: a script gathers the works ahead of time into `src/assets/art/catalog.json`, and
+at runtime the app reads that file and loads images. Settings → Art turns it off (`arrivals-art`,
+default on).
+
+| File | Role |
+|---|---|
+| `scripts/build-art-catalog.mjs` | Builds the catalog and a review sheet; `npm run art:catalog`, never part of the build |
+| `scripts/art/art-places.json` | Hand-curated place matches: station `mapid` or bus `stpid` to artwork id |
+| `scripts/art/art-rejected.json` | Artwork ids struck in review; the script leaves them out |
+| `services/art/art-catalog.ts` | Catalog types, `parseArtCatalog`, image and page URLs |
+| `services/art/art-picker.ts` | Which work a stop shows today |
+| `services/art/art-paint.ts` | Contrast maths, the wall's colour from the work, and each line's paint moved to 3:1 |
+| `services/art/art-moment.ts` | The soonest arrival, the gallery view's wording, and the size a work hangs at |
+| `services/art/gallery-ground.ts` | What a screen binds for its room: wall colour, plaster, linen, the title stroke |
+| `services/texture/brush-stroke.ts` | Brushstrokes and pencil hatching, drawn from a seed and a load |
+| `services/texture/surface-texture.ts` | Plaster and linen, as seeded SVG noise |
+| `services/art.service.ts` | Fetches the catalog once; the only Angular piece besides the picture |
+| `art-plate/` | The framed picture in the stop header and its `<dialog>` gallery view |
+| `arrivals-gallery.css` | The whole shared look (wall, stop lettering, arrival sheets), listed first in both arrivals components' `styleUrls` |
+
+Things to know before changing any of it:
+
+- **Art never blocks arrivals**, the same rule as alerts. The catalog comes through its own
+  `httpResource`; a failed fetch or a malformed file makes every pick null, and the screens fall
+  back to a bare wall with no picture. `parseArtCatalog` drops bad works and every id that points at one.
+- **Relevance comes in tiers** (`pickArtwork`): a place match from `art-places.json` wins; otherwise
+  a train stop draws from its line's pool, which the script fills by hue so the art sits with the
+  line colour, and a bus stop from a pool of works made in or about Chicago. Within a pool the pick
+  is `hash(stopId) + dayNumber`, so each stop has its own piece, it holds for the day, and moves on
+  by one tomorrow.
+- **The museum has no geodata for what a work depicts.** Its `latlon` is the gallery position inside
+  the building. A stop match is only ever a hand-curated entry in `art-places.json`; the script
+  checks each is public domain with an image and fails otherwise.
+- **The museum's `color` is one notable colour, not always the dominant one**, and nobody looks at
+  images while building the catalog. The script writes `tmp/art-review.html`, a contact sheet to
+  check by eye; strike a work by adding its id to `art-rejected.json` and running the script again.
+  Its text screen (`DENY`) and the cap on works with no named maker (the hue search loves
+  single-colour textile fragments) are first passes, not the review.
+- **A line's hue window is tuned against what the collection holds**, not just the CTA colour.
+  Brown and Orange share a hue and are told apart by lightness; so are Pink and Red. Purple and Pink
+  are rare, so their pools relax the coverage floor in steps (`COVER_STEPS`).
+- **Both arrivals screens share one stylesheet**, `arrivals-gallery.css`; the two component
+  stylesheets hold only what is theirs (the train's header chips and direction caption). The stop's
+  name is lettered straight onto the wall, and each direction's arrivals are rows on one sheet of
+  linen, the soonest one larger. A row is an `.arrival-card` with `data-status`
+  (`due` / `delayed` / `scheduled` / `live`).
+- **Each screen's host binds its room** and the stylesheet draws it: `--wall`, `--paint`,
+  `--plaster`, `--linen` and `--title-mark` (see `galleryGround` and `art-paint.ts`), and each row
+  binds `--mark`. The stylesheet's own values for these are only what shows before the bindings
+  land. Both screens read `ThemeService.resolvedTheme()` so the bound values match the theme.
+- **The wall is painted from the piece**, the way a gallery repaints a room for what hangs in it
+  (`wallColour`): the work's hue and a share of its saturation at a lightness fixed per theme, so a
+  grey work gives a near-neutral wall with no threshold to jump across. With art off the wall is
+  bare. The wall is a fixed `.gallery-wall` element at the top of each template.
+- **The line's colour appears only as paint**: one brushstroke under the stop's name and one under
+  each countdown, which stands free in ink. A train's paint is its line colour (`linePaint`); a bus
+  has no line colour, so it takes the artwork's (`busPaint`), or slate when the work is a grey (most
+  of the Chicago pool is stone and ironwork).
+- **Contrast is held by construction, and tested.** Every ground stays inside a luminance bound
+  (`DARK_GROUND_MAX_LUMINANCE`, `LIGHT_GROUND_MIN_LUMINANCE`), and `paintOn` moves a colour's
+  lightness only as far as 3:1 against the worst ground in that bound needs, so Brown and Purple
+  are lifted on the dark theme and Yellow becomes an ochre on the light one. The stylesheet sets
+  its own `--text-secondary` and `--text-tertiary`, because the app's greys fall short of 4.5:1 on
+  a painted wall; they inherit into the alert styles and column layouts. `gallery-contrast.spec.ts`
+  reads `arrivals-gallery.css`, `styles.css` and the shipped catalog and checks every ink and paint
+  against every wall and sheet, so changing a colour in any of them fails there first.
+  `LINE_COLOURS` mirrors the `--cta-*` tokens and the same spec pins the two together.
+- **Status is drawn, not boxed.** A scheduled run (timetable only, no live position) is hatched in
+  pencil, a due one says "Due" and its stroke fades in and out, and delayed and scheduled each add
+  an italic note. All of it stops under `prefers-reduced-motion`.
+- **No texture is a file, and none is fixed.** All four are generated from a seed:
+  - *Brushstrokes* (`brushStroke`) are a bundle of bristle bands, each with its own start, end,
+    thickness and dry gaps, roughened by a displacement filter and used as a mask. A train's is
+    seeded by its run number, so it keeps its stroke all the way in, and loaded by its wait
+    (`strokeLoad`): far off it is a dry drag with the bristles showing, and it fills in as the
+    train gets closer. The load moves in steps so the mask is redrawn a handful of times, not on
+    every tick. `arrivalMark` memoises them because templates ask on every render.
+  - *Pencil hatching* (`pencilHatch`) is separate slanted lines of uneven spacing and pressure.
+  - *Plaster and linen* (`surface-texture.ts`) are SVG noise the browser computes, seeded by the
+    stop. Linen is two layers stretched hard in opposite directions, so threads thicken and thin
+    as spun flax does. Both are low-alpha marks only (white on dark, black on light); keep them
+    faint, since text sits on the linen.
+  The stroke is painted in once when a row is first listed (`brushIn`); a refresh keeps the row,
+  so it does not replay.
+- **Nothing a rider needs sits at a row's right edge.** The two floating buttons cover it, which is
+  why the clock time runs under the destination and not in a column of its own.
+- **The design deliberately avoids stock patterns**, on the owner's instruction: no coloured edge
+  bars, no letters or numbers in filled boxes, no coloured glows, no uppercase tracked labels, no
+  dot separators or arrows in text, no em dashes in wording, and not one rounded card per item.
+  Keep new arrivals UI to that.
+- **The picture is always up.** It used to appear only when the next arrival was a few minutes
+  off, which moved the arrivals every time it came or went. It now hangs for as long as the stop is
+  open and never moves or covers anything; that is what keeps it out of the way. `hungSize` gives
+  every work the same area at its own proportions, capped so an extreme shape cannot crowd the
+  stop's name, and the work's `lqip` (a few-pixel GIF data URI that ships in the catalog) fills the
+  frame until the image loads.
+- **`.stop-header` is a grid**: the picture in the first column, the lettering in the second, then
+  `.stop-foot` (the work's title and maker, and the train's chips), then the alerts banner, which
+  must stay the last child. The heading comes before the picture in the DOM and the grid puts the
+  picture on the left, where a label would sit beside it. With no work the picture's host is
+  `display: none` and the name takes the full width. The header is not `overflow: hidden` because
+  Capsule and Counter open panels that hang below it.
+- **The gallery view never closes itself.** It is a native `<dialog>` with the next arrival pinned
+  at its top, so a rider who chose to look keeps the countdown in view. The large image is only in
+  the DOM while it is open.
+- **Both images need `referrerpolicy="no-referrer"` and `crossorigin="anonymous"`.** The museum's
+  image server answers 403 to any request with a localhost Referer, so without the first nothing
+  loads under `ng serve`; it also keeps the museum from learning which stop was open. The second
+  makes the request a CORS one, which the `art-images` data group in `ngsw-config.json` can cache;
+  an opaque response it cannot.
+- **The museum's servers also refuse some embedded browsers by user agent** (an Electron shell gets
+  a 403 with no CORS headers, which the console reports as a CORS failure). If images fail in a
+  preview pane but the picture and gallery otherwise work, try a phone user agent or a real browser
+  before changing code.
+- **Image widths are 200, 400 and 843** (`ArtImageWidth`), sizes the museum keeps cached. The hung
+  picture offers 200 and 400 through `srcset`, since it is about 100 px wide on a dense screen; the
+  gallery view uses 843. Other widths work but are rendered on demand.
+- **Under the browser's data-saver flag the picture shows the placeholder only** and asks the museum
+  for nothing until the gallery is opened (`ArtService.saveData`).
+- The global `input, button` rule forces a 56 px full-width box; `art-plate.component.css` resets
+  it for the picture and the gallery's close button.
+
 ### Stop Prediction (on-device)
 
 `src/app/services/prediction/` collects the data for predicting which stop a user will open after
@@ -372,12 +506,14 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/alerts/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
 `train-arrivals/led-matrix.ts`. Those modules import nothing from Angular, so the runner
-needs no TestBed, no jsdom and no Angular Vite plugin. Typecheck specs with
+needs no TestBed, no jsdom and no Angular Vite plugin. `art-picker.spec.ts` also reads the shipped
+`assets/art/catalog.json`, so a bad catalog run fails the suite, and `gallery-contrast.spec.ts`
+reads the arrivals stylesheet and `styles.css`, so a colour that breaks contrast fails it too. Typecheck specs with
 `npx tsc -p tsconfig.spec.json --noEmit`; `tsconfig.app.json` does not include them, so they never
 reach the bundle.
 

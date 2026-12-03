@@ -9,6 +9,8 @@ import { ARRIVALS_ALERT_STYLE_KEY, AlertStyle, DEFAULT_ALERT_STYLE, parseAlertSt
 
 export const SHOW_API_TIMESTAMP_KEY = 'show-api-timestamp';
 export const SHOW_DISTANCE_KEY = 'show-distance';
+/** Whether stops show their artwork. On unless the rider turned it off. */
+export const SHOW_ART_KEY = 'arrivals-art';
 export { TRAIN_ARRIVALS_LAYOUT_KEY, TRAIN_ARRIVALS_COLUMN_STYLE_KEY, TRAIN_ARRIVALS_SWAPPED_LINES_KEY, ARRIVALS_ALERT_STYLE_KEY };
 export type { ArrivalsLayout, ColumnStyle, AlertStyle };
 
@@ -19,6 +21,7 @@ export class DisplayPreferencesService {
 
   readonly showApiTimestamp = signal<boolean>(this.load(SHOW_API_TIMESTAMP_KEY));
   readonly showDistance = signal<boolean>(this.load(SHOW_DISTANCE_KEY));
+  readonly showArt = signal<boolean>(this.load(SHOW_ART_KEY));
   readonly arrivalsLayout = signal<ArrivalsLayout>(this.loadLayout());
   readonly columnStyle = signal<ColumnStyle>(this.loadColumnStyle());
   /** Route ids whose columns show trDr '5' on the left instead of '1'. */
@@ -42,6 +45,11 @@ export class DisplayPreferencesService {
 
   toggleDistance(): void {
     this.setShowDistance(!this.showDistance());
+  }
+
+  toggleArt(): void {
+    this.showArt.update(show => !show);
+    this.store(SHOW_ART_KEY, this.showArt());
   }
 
   setArrivalsLayout(layout: ArrivalsLayout): void {
