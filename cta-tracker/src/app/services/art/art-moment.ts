@@ -1,17 +1,10 @@
-// When the art plate shows, and what it says. Angular-free so it is unit-testable.
+// The art's wording, the soonest arrival it is shown beside, and the size it hangs at.
+// Angular-free so it is unit-testable.
 //
-// The plate is scaled to the wait: it appears when there is time to look and leaves when the
-// vehicle is close, so it never competes with the arrival the rider came for.
+// The piece is on the wall for as long as the stop is open. It does not come and go with the
+// wait: a picture that appears and leaves moves the arrivals under the rider's thumb.
 
 import { ArtReason } from './art-picker';
-
-/** The plate appears once the soonest arrival is at least this far off... */
-export const ART_SHOW_MINUTES = 4;
-/**
- * ...and leaves when it is this close. The gap between the two keeps the plate from flickering
- * when a prediction wobbles around one threshold between 30-second refreshes.
- */
-export const ART_HIDE_MINUTES = 2;
 
 export type ArtVehicle = 'train' | 'bus';
 
@@ -31,7 +24,8 @@ function plural(vehicle: ArtVehicle): string {
   return vehicle === 'bus' ? 'buses' : 'trains';
 }
 
-function minutesOf(countdown: string): number | null {
+/** A listed countdown as minutes: 0 for `'DUE'`, null for anything that is not a number. */
+export function countdownMinutes(countdown: string): number | null {
   if (countdown === 'DUE') {
     return 0;
   }
@@ -42,30 +36,12 @@ function minutesOf(countdown: string): number | null {
 export function soonestArrival(upcoming: ReadonlyArray<Upcoming>): NextArrival | null {
   let next: NextArrival | null = null;
   for (const item of upcoming) {
-    const minutes = minutesOf(item.countdown);
+    const minutes = countdownMinutes(item.countdown);
     if (minutes !== null && (next === null || minutes < next.minutes)) {
       next = { minutes, destination: item.destination };
     }
   }
   return next;
-}
-
-/**
- * Whether the plate should be showing, given whether it was. With nothing listed there is
- * nothing to compete with, so it shows.
- */
-export function nextArtShowing(wasShowing: boolean, next: NextArrival | null): boolean {
-  if (next === null) {
-    return true;
-  }
-  return wasShowing ? next.minutes > ART_HIDE_MINUTES : next.minutes >= ART_SHOW_MINUTES;
-}
-
-/** The plate's third line: how long there is to look. */
-export function waitLine(vehicle: ArtVehicle, next: NextArrival | null): string {
-  return next === null
-    ? `No ${plural(vehicle)} listed right now. Time for a look.`
-    : `Next ${vehicle} in ${next.minutes} min. Time for a look.`;
 }
 
 /** The strip pinned over the gallery view, so opening the art never hides the arrival. */
@@ -84,4 +60,30 @@ export function reasonLine(reason: ArtReason, lineName: string): string {
     case 'line': return lineName ? `Chosen for the ${lineName}'s colour.` : 'Chosen for this line\'s colour.';
     case 'city': return 'Made in Chicago, or about it.';
   }
+}
+
+/** The picture's area on the wall, in square CSS pixels, whatever its shape. */
+export const HUNG_AREA = 9200;
+export const HUNG_MAX_WIDTH = 116;
+export const HUNG_MAX_HEIGHT = 132;
+export const HUNG_MIN_SIDE = 44;
+
+/**
+ * The size a work hangs at in the stop header. Works keep their own proportions and are given
+ * the same area, so a tall panel and a wide frieze carry the same weight on the wall and neither
+ * is cropped to a square. The caps keep an extreme shape from crowding the stop's name.
+ */
+export function hungSize(width: number, height: number): { width: number; height: number } {
+  const aspect = width > 0 && height > 0 ? width / height : 1;
+  let w = Math.sqrt(HUNG_AREA * aspect);
+  let h = w / aspect;
+  if (w > HUNG_MAX_WIDTH) {
+    w = HUNG_MAX_WIDTH;
+    h = w / aspect;
+  }
+  if (h > HUNG_MAX_HEIGHT) {
+    h = HUNG_MAX_HEIGHT;
+    w = h * aspect;
+  }
+  return { width: Math.round(Math.max(HUNG_MIN_SIDE, w)), height: Math.round(Math.max(HUNG_MIN_SIDE, h)) };
 }

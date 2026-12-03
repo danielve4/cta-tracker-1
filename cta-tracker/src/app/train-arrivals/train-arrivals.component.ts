@@ -24,17 +24,32 @@ import {
 } from '../services/alerts/alert-model';
 import { AlertsBannerComponent } from '../alerts-banner/alerts-banner.component';
 import { ArtService } from '../services/art.service';
-import { artWash } from '../services/art/art-tint';
-import { soonestArrival } from '../services/art/art-moment';
+import { artworkByline } from '../services/art/art-catalog';
+import { linePaint } from '../services/art/art-paint';
+import { ROW_MARK_ASPECT, galleryGround } from '../services/art/gallery-ground';
+import { countdownMinutes, soonestArrival } from '../services/art/art-moment';
+import { arrivalMark } from '../services/texture/brush-stroke';
+import { ThemeService } from '../services/theme.service';
 import { ArtPlateComponent } from '../art-plate/art-plate.component';
+
+/** How a listed train is drawn. The first that applies wins, in this order. */
+type ArrivalStatus = 'due' | 'delayed' | 'scheduled' | 'live';
 
 @Component({
   selector: 'app-train-arrivals',
   templateUrl: './train-arrivals.component.html',
   styleUrls: ['../arrivals-gallery.css', './train-arrivals.component.css'],
-  // The line's colour is only ever paint on this screen: the brushstrokes under the stop's name and
-  // under each countdown read --line.
-  host: { '[style.--line]': 'lineColor()' },
+  // The room is bound here and drawn in arrivals-gallery.css: the wall's colour comes from the
+  // stop's artwork, the plaster and linen are generated per stop, and the line's colour is only
+  // ever paint, moved as far as contrast needs. --line stays for anything that wants it raw.
+  host: {
+    '[style.--line]': 'lineColor()',
+    '[style.--paint]': 'paint()',
+    '[style.--wall]': 'ground().wall',
+    '[style.--plaster]': 'ground().plaster',
+    '[style.--linen]': 'ground().linen',
+    '[style.--title-mark]': 'ground().titleMark'
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DatePipe, TimeuntilPipe, RouterLink, TrainArrivalColumnsComponent, ApproachComponent, AlertsBannerComponent, ArtPlateComponent]
 })
@@ -48,6 +63,7 @@ export class TrainArrivalsComponent {
   private readonly tracker = inject(StopViewTrackerService);
   private readonly alertsService = inject(AlertsService);
   private readonly artService = inject(ArtService);
+  private readonly theme = inject(ThemeService);
 
   readonly skeletonCards = [0, 1, 2];
   private readonly refreshInterval = 30 * 1000;
@@ -62,7 +78,16 @@ export class TrainArrivalsComponent {
 
   /** Today's piece for this station: a place match, or one from the line's own colour. */
   art = computed(() => this.artService.pick({ kind: 'train', line: this.routeId(), stopId: this.stationId() }));
-  artWash = computed(() => artWash(this.art()?.work));
+  /** "Water Lilies" and "Claude Monet, 1906", for the line under the picture. */
+  artCredit = computed(() => {
+    const work = this.art()?.work;
+    return work ? { title: work.title, byline: artworkByline(work) } : null;
+  });
+  /** Long names are set smaller, so they do not run to five lines beside the picture. */
+  longName = computed(() => this.stationName().length > 20);
+
+  ground = computed(() => galleryGround(this.stationId(), this.art()?.work, this.theme.resolvedTheme()));
+  paint = computed(() => linePaint(this.routeId(), this.theme.resolvedTheme()));
 
   /**
    * The rider's pick. Favorites restore and save it; any other stop keeps it only for the visit.
@@ -227,6 +252,23 @@ export class TrainArrivalsComponent {
 
     const intervalId = setInterval(() => this.reload(), this.refreshInterval);
     this.destroyRef.onDestroy(() => clearInterval(intervalId));
+  }
+
+  protected statusOf(arrival: TrainArrivalDisplay): ArrivalStatus {
+    return arrival.countdown === 'DUE' ? 'due'
+      : arrival.isDly === '1' ? 'delayed'
+      : arrival.isSch === '1' ? 'scheduled'
+      : 'live';
+  }
+
+  /**
+   * The mark under a train's countdown. Seeded by the run, so a train keeps its own stroke all the
+   * way in, and loaded by the wait, so the stroke fills as it gets closer. A run that is only on
+   * the timetable is hatched in pencil instead.
+   */
+  protected markFor(arrival: TrainArrivalDisplay): string {
+    const kind = this.statusOf(arrival) === 'scheduled' ? 'pencil' : 'paint';
+    return arrivalMark(`${arrival.rt}:${arrival.rn}`, kind, countdownMinutes(arrival.countdown), ROW_MARK_ASPECT);
   }
 
   getArrivals(): void {

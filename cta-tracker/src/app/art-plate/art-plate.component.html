@@ -1,25 +1,14 @@
 @if (work(); as work) {
-  <div class="plate-slot" [attr.inert]="showing() ? null : ''">
-    <div class="plate-clip">
-      @if (everShown()) {
-        <button class="plate" type="button" (click)="openGallery()" aria-haspopup="dialog">
-          <span class="plate-frame" [style.background-image]="'url(' + work.lqip + ')'">
-            @if (thumbUrl()) {
-              <img [src]="thumbUrl()" alt="" width="48" height="48" decoding="async"
-                   crossorigin="anonymous" referrerpolicy="no-referrer">
-            }
-          </span>
-          <span class="plate-text">
-            <span class="plate-title">{{ work.title }}</span>
-            @if (byline()) {
-              <span class="plate-byline">{{ byline() }}</span>
-            }
-            <span class="plate-wait">{{ waitLine() }}</span>
-          </span>
-        </button>
+  <button class="hung-frame" type="button" (click)="openGallery()" aria-haspopup="dialog"
+          [attr.aria-label]="label()"
+          [style.width.px]="size()?.width" [style.height.px]="size()?.height">
+    <span class="hung-picture" [style.background-image]="'url(' + work.lqip + ')'">
+      @if (thumbUrl()) {
+        <img [src]="thumbUrl()" [srcset]="thumbSet()" sizes="116px" alt="" decoding="async"
+             crossorigin="anonymous" referrerpolicy="no-referrer">
       }
-    </div>
-  </div>
+    </span>
+  </button>
 
   <dialog #gallery class="gallery" aria-labelledby="art-gallery-title"
           (close)="open.set(false)" (click)="onDialogClick($event)">

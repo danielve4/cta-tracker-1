@@ -2,16 +2,9 @@
 /* Counter sits beside the station name and Toast docks into the corner above it; keep the name clear. */
 .stop-header:has(> app-alerts-banner[data-active][data-style="counter"]) h2 { padding-right: 96px; }
 .stop-header:has(> app-alerts-banner[data-active][data-style="toast"]) h2 { padding-right: 64px; }
-.stop-subheader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-/* Header chips: Destination and Swap */
-.header-chips { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+/* Header chips: Destination and Swap, at the right of the row that credits the picture. */
+.header-chips { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-left: auto; min-width: 0; max-width: 100%; }
+.header-chips:empty { display: none; }
 .swap-columns,
 .header-chip {
   display: inline-flex;
@@ -54,7 +47,7 @@
 }
 .destination-chip:has(.destination-select:focus-visible) { outline: 2px solid var(--focus-color); outline-offset: 2px; }
 
-/* Direction Label: a caption over its sheet. */
+/* Direction Label: a caption over its sheet, lettered on the wall. */
 .direction-label {
   margin-bottom: 8px;
   color: var(--text-secondary);

@@ -1,11 +1,18 @@
 <div class="gallery-wall" aria-hidden="true"></div>
-<div class="stop-header cols-4" [style.--art-wash]="artWash()">
-  <h2>{{ forStopName() }}</h2>
-  <p class="stop-line">{{ stopLine() }}</p>
-  @if (lastRefreshed(); as lastRefreshed) {
-    <span class="last-refreshed">Last refreshed at {{ lastRefreshed | date:'h:mm:ss a' }}</span>
+<div class="stop-header cols-4">
+  <div class="stop-label">
+    <h2 [class.long-name]="longName()">{{ forStopName() }}</h2>
+    <p class="stop-line">{{ stopLine() }}</p>
+    @if (lastRefreshed(); as lastRefreshed) {
+      <span class="last-refreshed">Last refreshed at {{ lastRefreshed | date:'h:mm:ss a' }}</span>
+    }
+  </div>
+  <app-art-plate [pick]="art()" [next]="nextArrival()" vehicle="bus" />
+  @if (artCredit(); as credit) {
+    <div class="stop-foot">
+      <p class="art-credit"><i>{{ credit.title }}</i>@if (credit.byline) {, {{ credit.byline }}}</p>
+    </div>
   }
-  <app-art-plate [pick]="art()" [next]="nextArrival()" [settled]="!isInitialLoading()" vehicle="bus" />
   <app-alerts-banner [alerts]="alerts()" />
 </div>
 <ul class="cols-4 arrivals-list">
@@ -32,16 +39,16 @@
       @if (vehicles(); as vehicles) {
         @for (vehicle of vehicles; track vehicle.vid) {
           <li class="arrival-card" [class.loading]="refreshing()"
-              [attr.data-status]="vehicle.prdctdn === 'DUE' ? 'due' : vehicle.dly ? 'delayed' : 'live'">
+              [attr.data-status]="statusOf(vehicle)" [style.--mark]="markFor(vehicle)">
             <a [routerLink]="['/follow', vehicle.vid]" [queryParams]="{from: forStopId()}" class="arrival-link">
               <div class="arrival-count">
                 <span class="countdown-value">{{ vehicle.prdctdn === 'DUE' ? 'Due' : vehicle.prdctdn }}</span>
                 <span class="countdown-unit">{{ vehicle.prdctdn | timeuntil:'minutes' }}</span>
               </div>
               <div class="arrival-details">
-                <span class="arrival-route">Route {{ vehicle.rt }}</span>
                 <span class="arrival-destination">To {{ vehicle.des }}</span>
                 <span class="arrival-time">{{ vehicle.prdctdn | timeuntil:'time' }}</span>
+                <span class="arrival-route">Route {{ vehicle.rt }}</span>
                 @if (vehicle.dly) {
                   <span class="arrival-status status-delayed">Delayed</span>
                 }

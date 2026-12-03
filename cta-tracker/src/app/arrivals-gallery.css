@@ -1,106 +1,119 @@
 /*
- * The arrivals screens as a gallery wall, shared by the train and bus components and listed first
- * in both components' styleUrls. Three things are on it: the wall itself (.gallery-wall), the
- * stop's label (.stop-header) and the arrivals, listed on one sheet of canvas per direction.
+ * The arrivals screens as a room in a gallery, shared by the train and bus components and listed
+ * first in both components' styleUrls. Three things are in it: the wall (.gallery-wall), the stop
+ * lettered on it beside the piece that hangs there (.stop-header), and the arrivals, listed on one
+ * sheet of linen per direction.
  *
- * The line's colour appears only as paint: one brushstroke under the stop's name and one under
- * each countdown. It is read from --line, set on each screen's host: the line's colour for a
- * train, the artwork's for a bus. --art-wash is the artwork's few-pixel placeholder and is
- * optional, so the look holds when no art loads.
+ * Each screen's host binds the room (see galleryGround and art-paint.ts):
+ *   --wall        the wall's colour, taken from the stop's artwork
+ *   --paint       the line's colour (the artwork's, for a bus) as paint, already moved to 3:1
+ *   --plaster     generated grain and mottling for the wall
+ *   --linen       generated weave for the sheets
+ *   --title-mark  the brushstroke under the stop's name, as a mask
+ * and each row binds --mark, its own stroke. The values below are what shows before they arrive.
  *
- * No texture is a file. Grain is SVG turbulence in a data URI, the canvas weave is two repeating
- * gradients, and the brushstroke is a bar roughed up by an SVG displacement filter and used as a
- * mask.
+ * Colour appears only as paint: one stroke under the stop's name and one under each countdown,
+ * which stands free in ink. No texture is a file; all four are drawn from a seed.
+ *
+ * Contrast is held by construction. --sheet and the walls stay inside the luminance bounds in
+ * art-paint.ts, and the inks below are set against the worst ground in those bounds;
+ * gallery-contrast.spec.ts reads this file and checks every pair.
  *
  * Deliberately absent, because they read as templated: coloured edge bars, numbers or letters in
  * filled boxes, coloured glows, uppercase tracked labels, dot separators, and one rounded card
  * per item.
  */
 :host {
-  /* Speckle, white on the dark theme. Alpha is thresholded so it reads as grain, not as a veil. */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.42' intercept='-.165'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-  --weave-thread: color-mix(in srgb, var(--text-primary) 4%, transparent);
-  --weave:
-    repeating-linear-gradient(0deg, var(--weave-thread) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, var(--weave-thread) 0 1px, transparent 1px 3px);
-  /* A loaded brush dragged sideways: the noise is stretched along x, so the ends are ragged and the long edges only waver. */
-  --brush: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cfilter id='r' x='-20%25' y='-40%25' width='140%25' height='180%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035 .12' numOctaves='3' seed='4'/%3E%3CfeDisplacementMap in='SourceGraphic' scale='22' xChannelSelector='R' yChannelSelector='G'/%3E%3C/filter%3E%3Crect x='6' y='28' width='88' height='44' rx='20' filter='url(%23r)'/%3E%3C/svg%3E");
-  --rule: color-mix(in srgb, var(--text-primary) 12%, transparent);
-  /* The line's colour as paint. Lifted on the dark theme, where Brown and Purple would sink into the wall. */
-  --paint: color-mix(in srgb, var(--line) 78%, white);
+  --wall: #0e0e11;
+  --sheet: #121214;
+  --paint: #8a9bb0;
+  --plaster: none;
+  --linen: none;
+  --title-mark: linear-gradient(#000, #000);
+  --rule: color-mix(in srgb, var(--text-primary) 13%, transparent);
+  /* The room's inks. The app's secondary and tertiary greys fall short of 4.5:1 on a painted wall. */
+  --text-secondary: #a2a2ab;
+  --text-tertiary: #8e8e98;
+  --note-delayed: #ff8296;
+  --note-scheduled: #e9cd6a;
 }
-/* Black speckle on the light theme. */
 :host-context([data-theme="light"]) {
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='.4' intercept='-.155'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
-  --weave-thread: color-mix(in srgb, var(--text-primary) 3.5%, transparent);
-  /* Deepened on the light theme, where Yellow would vanish into the paper. */
-  --paint: color-mix(in srgb, var(--line) 90%, black);
+  --wall: #efeee9;
+  --sheet: #fffefb;
+  --paint: #3d4e63;
+  --text-secondary: #54545c;
+  --text-tertiary: #62626b;
+  --note-delayed: #b3123c;
+  --note-scheduled: #865000;
 }
 
-/* ---- The wall: plaster grain and nothing else. ---- */
+/* ---- The wall: painted for the piece, rolled by hand. ---- */
 .gallery-wall {
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image: var(--grain);
-}
-
-/* ---- The label: names the stop, then says what it is in italics. ---- */
-.stop-header {
-  position: relative;
-  /* Keeps the wash below the text but above the label's own background. */
-  isolation: isolate;
-  margin-bottom: 20px;
-  padding: 18px 16px 16px;
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  background-color: var(--surface-card);
-  background-image: var(--grain), var(--weave);
+  background-color: var(--wall);
+  background-image: var(--plaster);
+  /* The catalog lands a moment after the screen does; the wall takes its colour, it does not snap. */
+  transition: background-color 700ms var(--ease-standard);
 }
 
 /*
- * The wash: the artwork's placeholder, blurred, so the label takes on the picture's colours.
- * Not clipped by overflow, because Capsule and Counter open panels that hang below the header.
+ * ---- The stop: lettered straight onto the wall, to the right of the piece, where a label goes. ----
+ * A grid: the picture in the first column, the lettering in the second, then the picture's credit
+ * and the chips, then the alerts banner, which must stay the last child.
  */
-.stop-header::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--art-wash, none) center / cover no-repeat;
-  /* The placeholder is a handful of pixels; the blur takes the last blockiness out of it. */
-  filter: blur(12px) saturate(1.2);
-  clip-path: inset(0 round 3px);
-  opacity: 0.42;
+.stop-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  margin-bottom: 24px;
+  padding-top: 4px;
 }
-:host-context([data-theme="light"]) .stop-header::before { opacity: 0.2; }
+.stop-header > app-art-plate { grid-column: 1; grid-row: 1; }
+.stop-label { grid-column: 2; grid-row: 1; min-width: 0; }
+.stop-foot {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 12px;
+}
+.stop-header > app-alerts-banner { grid-column: 1 / -1; grid-row: 3; }
+.stop-header > app-alerts-banner[data-active] { margin-top: 14px; }
 
-.stop-header h2 {
-  margin-bottom: 8px;
+.stop-label h2 {
+  margin-bottom: 7px;
   font-family: var(--serif-font);
-  font-size: 32px;
+  font-size: 31px;
   font-weight: 700;
   line-height: 1.06;
   letter-spacing: -0.015em;
   text-wrap: balance;
+  overflow-wrap: break-word;
 }
+.stop-label h2.long-name { font-size: 23px; line-height: 1.12; letter-spacing: -0.01em; }
 /* The line, painted under the stop's name in one stroke. */
-.stop-header h2::after {
+.stop-label h2::after {
   content: '';
   display: block;
-  width: min(100%, 210px);
-  height: 12px;
-  margin-top: 6px;
+  width: min(100%, 196px);
+  height: 13px;
+  margin-top: 5px;
   background-color: var(--paint);
-  -webkit-mask: var(--brush) center / 100% 100% no-repeat;
-  mask: var(--brush) center / 100% 100% no-repeat;
+  -webkit-mask: var(--title-mark) center / 100% 100% no-repeat;
+  mask: var(--title-mark) center / 100% 100% no-repeat;
+  animation: brushIn 620ms var(--ease-decelerate) both;
 }
 
-/* The label's second line: which line or route this is, the way a label gives the medium. */
+/* The second line: which line or route this is, the way a label gives the medium. */
 .stop-line {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   color: var(--text-secondary);
   font-family: var(--serif-font);
   font-size: 16px;
@@ -112,35 +125,51 @@
   display: block;
   color: var(--text-secondary);
   font-size: 12px;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
 
-/* Clears whatever ends the label above it: the Swap chip on a train, the art plate on either. */
-.stop-header > app-alerts-banner[data-active] { margin-top: 16px; }
+/* What hangs here: the work's title and maker, under the picture. */
+.art-credit {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.art-credit i { font-family: var(--serif-font); font-size: 13px; font-style: italic; }
 
-/* ---- The arrivals: one sheet of canvas per direction, a row per vehicle. ---- */
+/* ---- The arrivals: one sheet of linen per direction, a row per vehicle. ---- */
 .arrivals-list {
   width: 100%;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
   border: 1px solid var(--rule);
-  border-radius: 3px;
-  background-color: var(--surface-card);
-  background-image: var(--grain), var(--weave);
+  border-radius: 2px;
+  background-color: var(--sheet);
+  background-image: var(--linen);
 }
 /* Room for the two floating buttons and the nav under the last sheet. */
 .arrivals-list:last-of-type { margin-bottom: calc(56px + 32px); }
 
-.error-message { padding: 16px; color: var(--pink); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.error-message { padding: 16px; color: var(--note-delayed); font-size: 15px; font-weight: 600; line-height: 1.4; }
 
 .arrival-card { position: relative; overflow: hidden; }
 .arrival-card + .arrival-card { border-top: 1px solid var(--rule); }
 .arrival-card:active { background-color: color-mix(in srgb, var(--text-primary) 5%, transparent); }
 
+/*
+ * A row is set on one baseline: the countdown, where the vehicle is going and its clock time, so
+ * the rows under the first read across like lines in a ledger.
+ */
 .arrival-link {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 14px;
+  padding: 12px 16px 11px;
   color: inherit;
   text-decoration: none;
 }
@@ -150,25 +179,29 @@
 .arrival-count {
   position: relative;
   display: flex;
-  flex-shrink: 0;
   align-items: baseline;
-  justify-content: center;
   gap: 4px;
-  width: 76px;
-  padding-bottom: 11px;
+  width: 64px;
+  padding-bottom: 10px;
 }
 .arrival-count::after {
   content: '';
   position: absolute;
-  inset: auto 0 0 0;
+  inset: auto -2px 0 -2px;
   height: 10px;
   background-color: var(--paint);
-  -webkit-mask: var(--brush) center / 100% 100% no-repeat;
-  mask: var(--brush) center / 100% 100% no-repeat;
+  -webkit-mask: var(--mark, var(--title-mark)) center / 100% 100% no-repeat;
+  mask: var(--mark, var(--title-mark)) center / 100% 100% no-repeat;
+  /* Painted in once, when the row is first listed. A refresh keeps the row, so it does not replay. */
+  animation: brushIn 520ms var(--ease-decelerate) both;
 }
+.arrival-card:nth-child(2) .arrival-count::after { animation-delay: 70ms; }
+.arrival-card:nth-child(3) .arrival-count::after { animation-delay: 140ms; }
+.arrival-card:nth-child(n + 4) .arrival-count::after { animation-delay: 210ms; }
+
 .countdown-value {
   font-family: var(--serif-font);
-  font-size: 30px;
+  font-size: 27px;
   font-weight: 700;
   font-variant-numeric: lining-nums tabular-nums;
   line-height: 1;
@@ -177,53 +210,63 @@
 .countdown-unit { color: var(--text-secondary); font-family: var(--serif-font); font-size: 14px; font-style: italic; line-height: 1; }
 .countdown-unit:empty { display: none; }
 
-/* The soonest arrival on a sheet is the main piece; the rest sit smaller under it. */
-.arrival-card:first-child .arrival-link { padding-top: 18px; padding-bottom: 18px; }
-.arrival-card:first-child .arrival-count { width: 108px; padding-bottom: 14px; }
-.arrival-card:first-child .arrival-count::after { height: 13px; }
-.arrival-card:first-child .countdown-value { font-size: 52px; }
-.arrival-card:first-child .countdown-unit { font-size: 17px; }
-/* The main piece may run to two lines; a long terminal name is the thing the rider is checking. */
-.arrival-card:first-child .arrival-destination { font-size: 21px; white-space: normal; text-wrap: balance; }
-
-/* Due: a word, not a number, and the paint is still wet. */
-[data-status="due"] .countdown-value { font-size: 26px; font-style: italic; letter-spacing: 0; }
-.arrival-card:first-child[data-status="due"] .countdown-value { font-size: 40px; }
-[data-status="due"] .arrival-count::after { animation: wetPaint 2.4s ease-in-out infinite; }
-
-/*
- * Scheduled: sketched, not yet painted. CTA has no live position for this run, only the
- * timetable, so the stroke is broken into pencil hatching.
- */
-[data-status="scheduled"] .arrival-count::after {
-  background-color: transparent;
-  background-image: repeating-linear-gradient(-55deg, var(--paint) 0 2px, transparent 2px 5px);
+/* Where it is going, then its clock time at the right edge; anything else sits under both. */
+.arrival-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 12px;
+  row-gap: 3px;
+  min-width: 0;
 }
-
-.arrival-details { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
-.arrival-route { color: var(--text-secondary); font-size: 13px; font-weight: 600; line-height: 1.2; }
-.arrival-destination {
-  overflow: hidden;
+.arrival-details > * { grid-column: 1 / -1; }
+.arrival-details > .arrival-destination {
+  grid-column: 1;
   font-family: var(--serif-font);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
   line-height: 1.2;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  text-wrap: balance;
 }
-.arrival-time { color: var(--text-secondary); font-size: 14px; font-variant-numeric: tabular-nums; }
+.arrival-details > .arrival-time {
+  grid-column: 2;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.arrival-route { color: var(--text-secondary); font-size: 13px; font-weight: 600; line-height: 1.2; }
 .arrival-status { font-family: var(--serif-font); font-size: 14px; font-style: italic; line-height: 1.3; }
-.status-delayed { color: var(--pink); }
-.status-scheduled { color: var(--status-scheduled); }
+.status-delayed { color: var(--note-delayed); }
+.status-scheduled { color: var(--note-scheduled); }
 .arrival-meta { display: flex; gap: 14px; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .arrival-meta:empty { display: none; }
 
+/* The soonest arrival on a sheet is the main piece; the rest sit smaller under it. */
+.arrival-card:first-child .arrival-link { column-gap: 16px; padding-top: 18px; padding-bottom: 16px; }
+.arrival-card:first-child .arrival-count { width: auto; min-width: 104px; padding-bottom: 15px; }
+.arrival-card:first-child .arrival-count::after { height: 15px; }
+.arrival-card:first-child .countdown-value { font-size: 58px; letter-spacing: -0.03em; }
+.arrival-card:first-child .countdown-unit { font-size: 17px; }
+/* The main piece has the room to put the clock time under the destination, which may run to two lines. */
+.arrival-card:first-child .arrival-details > .arrival-destination { grid-column: 1 / -1; font-size: 21px; }
+.arrival-card:first-child .arrival-details > .arrival-time { grid-column: 1 / -1; font-size: 15px; }
+
+/* Due: a word, not a number, and the paint is still wet. */
+[data-status="due"] .countdown-value { font-size: 24px; font-style: italic; letter-spacing: 0; }
+.arrival-card:first-child[data-status="due"] .countdown-value { font-size: 44px; }
+[data-status="due"] .arrival-count::after {
+  animation: brushIn 520ms var(--ease-decelerate) both, wetPaint 2.4s ease-in-out 520ms infinite;
+}
+
 /* Skeleton: the sheet before anything is painted on it. */
 .skeleton-card { pointer-events: none; }
-.skeleton-count::after { opacity: 0.35; }
-.skeleton-count { height: 44px; }
-.skeleton-details { gap: 8px; }
-.skeleton-line { display: block; border-radius: 2px; background-color: color-mix(in srgb, var(--text-tertiary) 22%, transparent); }
+.skeleton-card .arrival-link { align-items: center; }
+.skeleton-count { height: 38px; }
+.skeleton-card .arrival-count::after { opacity: 0.35; animation: none; }
+.arrival-card:first-child .skeleton-count { height: 62px; }
+.skeleton-details { display: flex; flex-direction: column; gap: 8px; }
+.skeleton-line { display: block; border-radius: 2px; background-color: color-mix(in srgb, var(--text-tertiary) 24%, transparent); }
 .skeleton-line-title { width: 72%; max-width: 220px; height: 16px; }
 .skeleton-line-time { width: 44%; max-width: 120px; height: 10px; }
 .skeleton-surface { position: relative; overflow: hidden; }
@@ -246,7 +289,9 @@
   pointer-events: none;
 }
 
-@keyframes wetPaint { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+/* The brush travels left to right. */
+@keyframes brushIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes wetPaint { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 @keyframes skeletonShimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
@@ -258,5 +303,10 @@
 @keyframes refreshSpin { from { transform: rotate(0deg); } 50% { transform: rotate(200deg) scale(1.15); } to { transform: rotate(360deg) scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-status="due"] .arrival-count::after, .skeleton-surface::after, .arrival-card.loading::after { animation: none; }
+  .gallery-wall { transition: none; }
+  .stop-label h2::after,
+  .arrival-count::after,
+  [data-status="due"] .arrival-count::after,
+  .skeleton-surface::after,
+  .arrival-card.loading::after { animation: none; }
 }

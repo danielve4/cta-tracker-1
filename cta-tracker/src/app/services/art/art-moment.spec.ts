@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ART_HIDE_MINUTES, ART_SHOW_MINUTES, nextArrivalLine, nextArtShowing, reasonLine, soonestArrival, waitLine
+  HUNG_AREA, HUNG_MAX_HEIGHT, HUNG_MAX_WIDTH, countdownMinutes, hungSize, nextArrivalLine, reasonLine, soonestArrival
 } from './art-moment';
 
 const at = (minutes: number, destination = 'Howard') => ({ minutes, destination });
@@ -36,45 +36,48 @@ describe('soonestArrival', () => {
   });
 });
 
-describe('nextArtShowing', () => {
-  it('shows when nothing is listed', () => {
-    expect(nextArtShowing(false, null)).toBe(true);
-    expect(nextArtShowing(true, null)).toBe(true);
+describe('countdownMinutes', () => {
+  it('reads DUE as now and a number as minutes', () => {
+    expect(countdownMinutes('DUE')).toBe(0);
+    expect(countdownMinutes('7')).toBe(7);
   });
 
-  it('appears only once there is time to look', () => {
-    expect(nextArtShowing(false, at(ART_SHOW_MINUTES - 1))).toBe(false);
-    expect(nextArtShowing(false, at(ART_SHOW_MINUTES))).toBe(true);
-    expect(nextArtShowing(false, at(20))).toBe(true);
+  it('has no time for anything else', () => {
+    expect(countdownMinutes('DLY')).toBeNull();
+    expect(countdownMinutes('--')).toBeNull();
+    expect(countdownMinutes('')).toBeNull();
+  });
+});
+
+describe('hungSize', () => {
+  it('keeps the work\'s own proportions', () => {
+    for (const [width, height] of [[1458, 819], [800, 1000], [1000, 1000], [843, 1200]]) {
+      const size = hungSize(width, height);
+      expect(size.width / size.height).toBeCloseTo(width / height, 1);
+    }
   });
 
-  it('stays through the gap, then leaves when the vehicle is close', () => {
-    expect(nextArtShowing(true, at(ART_SHOW_MINUTES - 1))).toBe(true);
-    expect(nextArtShowing(true, at(ART_HIDE_MINUTES + 1))).toBe(true);
-    expect(nextArtShowing(true, at(ART_HIDE_MINUTES))).toBe(false);
-    expect(nextArtShowing(true, at(0))).toBe(false);
+  it('gives works of different shapes about the same area', () => {
+    const square = hungSize(1000, 1000);
+    const upright = hungSize(800, 1000);
+    expect(square.width * square.height).toBeCloseTo(HUNG_AREA, -3);
+    expect(upright.width * upright.height).toBeCloseTo(HUNG_AREA, -3);
   });
 
-  it('does not flicker when a prediction wobbles around the show threshold', () => {
-    let showing = false;
-    const seen = [5, 3, 4, 3, 4, 3].map(minutes => showing = nextArtShowing(showing, at(minutes)));
-    expect(seen).toEqual([true, true, true, true, true, true]);
+  it('caps an extreme shape so it cannot crowd the stop\'s name', () => {
+    const frieze = hungSize(3000, 600);
+    const panel = hungSize(500, 2000);
+    expect(frieze.width).toBeLessThanOrEqual(HUNG_MAX_WIDTH);
+    expect(panel.height).toBeLessThanOrEqual(HUNG_MAX_HEIGHT);
   });
 
-  it('comes back after a vehicle leaves and the next is far off', () => {
-    let showing = true;
-    const seen = [3, 2, 0, 11].map(minutes => showing = nextArtShowing(showing, at(minutes)));
-    expect(seen).toEqual([true, false, false, true]);
+  it('falls back to a square for a work with no usable size', () => {
+    const size = hungSize(0, 0);
+    expect(size.width).toBe(size.height);
   });
 });
 
 describe('wording', () => {
-  it('says how long there is to look', () => {
-    expect(waitLine('train', at(6))).toBe('Next train in 6 min. Time for a look.');
-    expect(waitLine('bus', at(11))).toBe('Next bus in 11 min. Time for a look.');
-    expect(waitLine('bus', null)).toBe('No buses listed right now. Time for a look.');
-  });
-
   it('names the next arrival for the gallery strip', () => {
     expect(nextArrivalLine('train', at(5))).toBe('Train to Howard in 5 min');
     expect(nextArrivalLine('bus', at(0, 'Navy Pier'))).toBe('Bus to Navy Pier is due');

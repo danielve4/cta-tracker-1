@@ -1,12 +1,18 @@
 <div class="gallery-wall" aria-hidden="true"></div>
-<div class="stop-header cols-4" [style.--art-wash]="artWash()">
-  <h2>{{ stationName() }}</h2>
-  @if (lineName(); as lineName) {
-    <p class="stop-line">{{ lineName }}</p>
-  }
-  <div class="stop-subheader">
+<div class="stop-header cols-4">
+  <div class="stop-label">
+    <h2 [class.long-name]="longName()">{{ stationName() }}</h2>
+    @if (lineName(); as lineName) {
+      <p class="stop-line">{{ lineName }}</p>
+    }
     @if (lastRefreshed(); as lastRefreshed) {
       <span class="last-refreshed">Last refreshed at {{ lastRefreshed | date:'h:mm:ss a' }}</span>
+    }
+  </div>
+  <app-art-plate [pick]="art()" [next]="nextArrival()" vehicle="train" [lineName]="lineName()" />
+  <div class="stop-foot">
+    @if (artCredit(); as credit) {
+      <p class="art-credit"><i>{{ credit.title }}</i>@if (credit.byline) {, {{ credit.byline }}}</p>
     }
     <div class="header-chips">
     @if (destinationOptions().length) {
@@ -39,8 +45,6 @@
     }
     </div>
   </div>
-  <app-art-plate [pick]="art()" [next]="nextArrival()" [settled]="!isInitialLoading()"
-                 vehicle="train" [lineName]="lineName()" />
   <app-alerts-banner [alerts]="alerts()" />
 </div>
 @defer (on idle) {
@@ -82,7 +86,7 @@
           <ul class="cols-4 arrivals-list">
             @for (arrival of group.arrivals; track arrival.rn + arrival.stpId) {
               <li class="arrival-card" [class.loading]="refreshing()"
-                  [attr.data-status]="arrival.countdown === 'DUE' ? 'due' : arrival.isDly === '1' ? 'delayed' : arrival.isSch === '1' ? 'scheduled' : 'live'">
+                  [attr.data-status]="statusOf(arrival)" [style.--mark]="markFor(arrival)">
                 <a [routerLink]="['/train-follow', arrival.rn]" [queryParams]="{from: stationId(), rt: arrival.rt}" class="arrival-link">
                   <div class="arrival-count">
                     <span class="countdown-value">{{ arrival.countdown === 'DUE' ? 'Due' : arrival.countdown }}</span>
