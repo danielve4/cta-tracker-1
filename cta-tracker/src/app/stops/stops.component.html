@@ -15,9 +15,17 @@
   }
   @if (stops(); as stops) {
     @for (stop of stops; track stop.stpid) {
+      @let note = noteFor(stop);
       <li class="bus-stop">
-        <a routerLink="/arrivals/{{ forRoute() }}/{{ forDirection() }}/{{ stop.stpid }}/{{ replaceSlash(stop.stpnm) }}">
-          {{ stop.stpnm }}
+        <a routerLink="/arrivals/{{ forRoute() }}/{{ forDirection() }}/{{ stop.stpid }}/{{ replaceSlash(stop.stpnm) }}"
+           [class.skipped]="note?.skipped">
+          <span class="stop-name">{{ stop.stpnm }}</span>
+          @if (note?.tellApart) {
+            <span class="stop-which">{{ note!.tellApart }}</span>
+          }
+          @if (note?.detour) {
+            <span class="stop-detour">{{ note!.detour }}</span>
+          }
         </a>
       </li>
     }
