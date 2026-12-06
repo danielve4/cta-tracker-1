@@ -31,6 +31,10 @@ export interface Stop {
   stpnm: string;
   lat: number;
   lon: number;
+  /** Bus Tracker v3: ids of detours that add this stop for a while. */
+  dtradd?: string[];
+  /** Bus Tracker v3: ids of detours that route buses around this stop. */
+  dtrrem?: string[];
 }
 
 /**

@@ -35,6 +35,11 @@ export class BusService {
     return this.stored(path, `${this.baseURL}/${path}`, getCached);
   }
 
+  /** The live stop list, for marking what a detour skips; never the saved copy, since detours change. */
+  stopsUrl(route: string, direction: string): string {
+    return `${this.baseURL}/${this.routeStopsPath}?${new URLSearchParams({ route, direction })}`;
+  }
+
   arrivalsUrl(stopId: number): string {
     return `${this.arrivalsURL}?stopId=${stopId}`;
   }
