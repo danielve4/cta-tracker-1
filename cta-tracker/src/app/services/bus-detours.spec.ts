@@ -116,6 +116,7 @@ describe('detourAlerts', () => {
   it('says first, and marks it major, when the stop on screen is skipped', () => {
     const [alert] = detourAlerts([detour()], '50', [], { stops, stopId: '2' });
     expect(alert.shortDescription).toBe('Buses skip this stop during the detour. Skips 2 stops. Adds 1 temporary stop.');
+    expect(alert.fullHtml.startsWith('<p><strong>Buses skip this stop during the detour.</strong></p><p>Clark between')).toBe(true);
     expect(alert.severity).toBe(SKIPPED_STOP_SEVERITY);
     expect(alert.major).toBe(true);
   });

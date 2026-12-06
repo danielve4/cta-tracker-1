@@ -106,7 +106,10 @@ export function detourAlerts(detours: BusDetour[], route: string, alerts: Servic
         added.length ? `Adds ${countOf(added.length, 'temporary stop')}.` : '',
         !skipped.length && !added.length && !skipsHere ? 'Buses on this route are detoured.' : ''
       ].filter(Boolean).join(' ');
+      // The banner shows fullHtml in place of the short description when there is any, so the
+      // warning about this stop leads it too.
       const details = [
+        skipsHere && (skipped.length || added.length || readsAsWords(desc)) ? '<p><strong>Buses skip this stop during the detour.</strong></p>' : '',
         readsAsWords(desc) ? `<p>${escapeHtml(desc)}</p>` : '',
         skipped.length ? `<p>Skipped stops:</p>${stopList(skipped)}` : '',
         added.length ? `<p>Temporary stops:</p>${stopList(added)}` : ''
