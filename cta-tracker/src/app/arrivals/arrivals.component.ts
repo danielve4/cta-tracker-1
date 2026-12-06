@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { BusService } from '../services/bus.service';
 import { BustimeResponse, Error } from '../busResponse';
+import { map } from 'rxjs/operators';
 import { FavoritesService } from '../services/favorites.service';
 import { ClockService } from '../services/clock.service';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
@@ -156,15 +157,44 @@ export class ArrivalsComponent {
     }
   });
 
-  // Live detours from Bus Tracker join the route's alerts, unless an alert already describes them.
-  // Like alerts, a failed fetch just shows none.
-  private readonly detours = computed<ServiceAlert[]>(() => {
+  private readonly inForceDetours = computed(() => {
     if (!this.detoursResource.hasValue()) {
       return [];
     }
     try {
-      const inForce = activeDetours(this.detoursResource.value(), this.forRoute(), this.forDirection(), new Date(this.clock.now()));
-      return detourAlerts(inForce, this.forRoute(), this.routeAlerts());
+      return activeDetours(this.detoursResource.value(), this.forRoute(), this.forDirection(), new Date(this.clock.now()));
+    } catch {
+      return [];
+    }
+  });
+  private readonly hasDetours = computed(() => this.inForceDetours().length > 0);
+
+  // Only while a detour is in force: the direction's live stop list, whose dtrrem / dtradd say which
+  // stops each detour skips or adds, and the route's name for the headline.
+  private readonly detourStopsResource = httpResource<BustimeResponse>(() =>
+    this.hasDetours() ? this.busService.stopsUrl(this.forRoute(), this.forDirection()) : undefined);
+  private readonly routeNameResource = rxResource({
+    params: () => this.hasDetours() ? this.forRoute() : undefined,
+    stream: ({ params: route }) => this.busService.routes().pipe(
+      map(response => response.routes?.find(r => r.rt === route)?.rtnm ?? ''))
+  });
+
+  // Live detours from Bus Tracker join the route's alerts, unless an alert already describes them.
+  // Like alerts, a failed fetch just shows none, and a missing stop list or name just says less.
+  private readonly detours = computed<ServiceAlert[]>(() => {
+    const inForce = this.inForceDetours();
+    if (!inForce.length) {
+      return [];
+    }
+    try {
+      const stops = this.detourStopsResource.hasValue() ? this.detourStopsResource.value().stops : undefined;
+      const routeName = this.routeNameResource.hasValue() ? this.routeNameResource.value() : undefined;
+      return detourAlerts(inForce, this.forRoute(), this.routeAlerts(), {
+        routeName,
+        direction: this.forDirection(),
+        stops,
+        stopId: String(this.forStopId())
+      });
     } catch {
       return [];
     }
