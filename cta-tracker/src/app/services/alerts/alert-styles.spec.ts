@@ -15,7 +15,7 @@ function alert(overrides: Partial<ServiceAlert>): ServiceAlert {
 
 describe('ALERT_STYLES', () => {
   it('offers six styles, the default first', () => {
-    expect(ALERT_STYLES.map(s => s.id)).toEqual(['ticker', 'card', 'capsule', 'margin-note', 'counter', 'toast']);
+    expect(ALERT_STYLES.map(s => s.id)).toEqual(['counter', 'ticker', 'card', 'capsule', 'margin-note', 'toast']);
     expect(ALERT_STYLES[0].id).toBe(DEFAULT_ALERT_STYLE);
   });
 
@@ -34,16 +34,16 @@ describe('parseAlertStyle', () => {
     }
   });
 
-  it('defaults to the ticker when nothing is stored', () => {
-    expect(DEFAULT_ALERT_STYLE).toBe('ticker');
-    expect(parseAlertStyle(null)).toBe('ticker');
-    expect(parseAlertStyle(undefined)).toBe('ticker');
-    expect(parseAlertStyle('')).toBe('ticker');
+  it('defaults to the counter when nothing is stored', () => {
+    expect(DEFAULT_ALERT_STYLE).toBe('counter');
+    expect(parseAlertStyle(null)).toBe('counter');
+    expect(parseAlertStyle(undefined)).toBe('counter');
+    expect(parseAlertStyle('')).toBe('counter');
   });
 
   it('falls back on unknown or mis-cased values', () => {
-    expect(parseAlertStyle('beacon')).toBe('ticker');
-    expect(parseAlertStyle('Counter')).toBe('ticker');
+    expect(parseAlertStyle('beacon')).toBe('counter');
+    expect(parseAlertStyle('Ticker')).toBe('counter');
   });
 });
 

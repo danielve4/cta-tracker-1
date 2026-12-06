@@ -314,9 +314,9 @@ Things to know before changing any of it:
 - CTA times have no offset (Chicago wall-clock) and are sometimes date-only. `parseCtaDate` builds
   them from parts, so a bare date is local midnight rather than UTC midnight.
 - **The arrivals banner has six styles**, picked in Settings → Service Alerts and stored under
-  `arrivals-alert-style` (default Ticker): Ticker, Card, Capsule, Margin Note, Counter and Toast.
+  `arrivals-alert-style` (default Counter): Counter, Ticker, Card, Capsule, Margin Note and Toast.
   `ALERT_STYLES` in `services/alerts/alert-styles.ts` is what the picker offers; `alerts-banner`
-  switches on it, so a style listed there but missing from the switch silently renders Ticker. Each
+  switches on it, so a style listed there but missing from the switch silently renders Counter. Each
   style is a standalone component in `alerts-banner/styles/` extending `AlertStyleBase` and listing
   `alert-styles-shared.css` first. They share `AlertDetailComponent` (the sanitized body) and
   `AlertGlyphComponent`, which encodes the tone as a shape as well as a colour.
