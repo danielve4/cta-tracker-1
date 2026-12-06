@@ -259,6 +259,12 @@ space. While a detour is in force the screen also fetches the direction's live s
 that skips the open stop says so first and is raised to major. Nothing in the wording is written for a
 particular route.
 
+The Stops screen uses the same data (`services/stop-list-notes.ts`, Angular-free, unit-tested): with
+a detour in force it fetches the live stop list and marks each stop the detour skips (crossed out,
+still a link) or adds, with the detour's end date. Stops that share a name get their stop number,
+which is printed on the sign, and when there are two, which is north or south (or east or west) of
+the other, from their coordinates.
+
 ### Train faults (Train Tracker `isFlt`)
 
 `isFlt` is Train Tracker saying it lost track of a run and fell back to the timetable. The train
@@ -620,7 +626,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and

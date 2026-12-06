@@ -1,8 +1,11 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
+import { httpResource } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BusService } from '../services/bus.service';
-import { Stop, Error } from '../busResponse';
+import { BustimeResponse, Stop, Error } from '../busResponse';
+import { BusDetoursResponse, activeDetours } from '../services/bus-detours';
+import { StopNote, stopListNotes } from '../services/stop-list-notes';
 
 @Component({
   selector: 'app-stops',
@@ -32,6 +35,35 @@ export class StopsComponent {
 
   private readonly allStops = computed<Stop[]>(() =>
     this.stopsResource.hasValue() ? this.stopsResource.value().stops ?? [] : []);
+
+  // Detours in force on this route and direction. A failed fetch marks nothing.
+  private readonly detoursResource = httpResource<BusDetoursResponse>(() =>
+    this.forRoute() ? this.busService.detoursUrl(this.forRoute(), this.forDirection()) : undefined);
+  private readonly inForce = computed(() => {
+    if (!this.detoursResource.hasValue()) {
+      return [];
+    }
+    try {
+      return activeDetours(this.detoursResource.value(), this.forRoute(), this.forDirection(), new Date());
+    } catch {
+      return [];
+    }
+  });
+  // Only while one is in force: the live stop list, whose dtrrem / dtradd say which stops it skips
+  // or adds (the saved list can be a day old).
+  private readonly liveStopsResource = httpResource<BustimeResponse>(() =>
+    this.inForce().length ? this.busService.stopsUrl(this.forRoute(), this.forDirection()) : undefined);
+
+  /** What to say under each stop's name: a detour, or which of two same-name stops this is. */
+  private readonly notes = computed(() => stopListNotes(
+    this.allStops(),
+    this.inForce(),
+    this.liveStopsResource.hasValue() ? this.liveStopsResource.value().stops : undefined
+  ));
+
+  noteFor(stop: Stop): StopNote | undefined {
+    return this.notes().get(stop.stpid);
+  }
 
   stops = computed<Stop[]>(() => {
     const criteria = this.searchTerm().trim().toLowerCase();
