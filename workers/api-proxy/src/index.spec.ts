@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { handleRequest, type Env, type Upstream } from './index';
+import { feed, int, msg, str } from './gtfs-rt.test-helpers';
 
 const ENV: Env = { CTA_BUS_KEY: 'bus-key', CTA_TRAIN_KEY: 'train-key' };
 const BUS_V3 = 'https://www.ctabustracker.com/bustime/api/v3/';
@@ -12,6 +13,15 @@ function get(path: string, method = 'GET'): Request {
 function upstreamAnswering(body: unknown, status = 200) {
   const text = typeof body === 'string' ? body : JSON.stringify(body);
   return vi.fn<Upstream>(async () => new Response(text, { status }));
+}
+
+function utf16le(text: string): Uint8Array {
+  const bytes = new Uint8Array(text.length * 2);
+  for (let i = 0; i < text.length; i++) {
+    bytes[i * 2] = text.charCodeAt(i) & 0xff;
+    bytes[i * 2 + 1] = text.charCodeAt(i) >> 8;
+  }
+  return bytes;
 }
 
 function calledUrl(upstream: ReturnType<typeof upstreamAnswering>): URL {
@@ -126,7 +136,11 @@ describe('failures', () => {
     '/busstoparrivals?stopId=12a',
     '/busfollow?vehicleId=',
     '/trainstoparrivals?stopId=1,2,3,4,5',
-    '/trainfollow?vehicleId=12%2034'
+    '/trainfollow?vehicleId=12%2034',
+    '/busdetours?route=22!',
+    '/trainpositions?lines=Red,Blue,Brn,G,Org,P,Pink,Y,Red',
+    '/gtfsrt?feed=everything',
+    '/gtfsrt?feed=trips&routes=Red;Blue'
   ])('rejects %s without calling CTA', async (path) => {
     const upstream = upstreamAnswering({});
     const response = await handleRequest(get(path), ENV, upstream);
@@ -141,5 +155,94 @@ describe('failures', () => {
     expect((await handleRequest(get('/busroutes', 'POST'), ENV, upstream)).status).toBe(405);
     expect((await handleRequest(get('/busroutes', 'OPTIONS'), ENV, upstream)).status).toBe(204);
     expect(upstream).not.toHaveBeenCalled();
+  });
+});
+
+describe('detours, train positions and GTFS Realtime', () => {
+  it.each([
+    ['/busdetours', {}],
+    ['/busdetours?route=22', { rt: '22' }],
+    ['/busdetours?route=22&direction=Northbound', { rt: '22', rtdir: 'Northbound' }]
+  ])('%s asks v3 getdetours', async (path, params) => {
+    const upstream = upstreamAnswering({ 'bustime-response': { dtrs: [] } });
+    const response = await handleRequest(get(path), ENV, upstream);
+
+    const url = calledUrl(upstream);
+    expect(url.href.startsWith(`${BUS_V3}getdetours?`)).toBe(true);
+    expect(url.searchParams.get('rt')).toBe((params as Record<string, string>).rt ?? null);
+    expect(url.searchParams.get('rtdir')).toBe((params as Record<string, string>).rtdir ?? null);
+    expect(await response.json()).toEqual({ dtrs: [] });
+  });
+
+  it('sends a direction to getdetours only with a route', async () => {
+    const upstream = upstreamAnswering({ 'bustime-response': { dtrs: [] } });
+    await handleRequest(get('/busdetours?direction=Northbound'), ENV, upstream);
+    expect(calledUrl(upstream).searchParams.get('rtdir')).toBe(null);
+  });
+
+  it('/trainpositions asks Train Tracker ttpositions', async () => {
+    const upstream = upstreamAnswering({ ctatt: { route: [] } });
+    await handleRequest(get('/trainpositions?lines=Red,Blue'), ENV, upstream);
+
+    const url = calledUrl(upstream);
+    expect(url.href.startsWith(`${TRAIN}ttpositions.aspx?`)).toBe(true);
+    expect(url.searchParams.get('rt')).toBe('Red,Blue');
+    expect(url.searchParams.get('key')).toBe('train-key');
+  });
+
+  it('/gtfsrt decodes the feed asked for, narrowed to its routes, and is never cached', async () => {
+    const bytes = feed(
+      msg(2, [...str(1, 'a'), ...msg(4, [...msg(1, [...str(5, 'Red')]), ...int(9, 2)])]),
+      msg(2, [...str(1, 'b'), ...msg(4, [...msg(1, [...str(5, 'Blue')])])])
+    );
+    const upstream = vi.fn<Upstream>(async () => new Response(bytes));
+    const response = await handleRequest(get('/gtfsrt?feed=vehicles&routes=Red'), ENV, upstream);
+
+    const url = calledUrl(upstream);
+    expect(url.href.startsWith('https://transitdata.transitchicago.com/GtfsRealtime/VehiclePositions.pb?')).toBe(true);
+    expect(url.searchParams.get('key')).toBe('train-key');
+    expect(upstream.mock.calls[0][1]).toEqual({ cache: 'no-store' });
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const body = await response.json();
+    expect(body.entities).toEqual([{ id: 'a', trip: { routeId: 'Red' }, occupancyStatus: 'FEW_SEATS_AVAILABLE' }]);
+  });
+
+  it('/gtfsrt uses the GTFS key when there is one', async () => {
+    const upstream = vi.fn<Upstream>(async () => new Response(feed()));
+    await handleRequest(get('/gtfsrt?feed=alerts'), { ...ENV, CTA_GTFS_KEY: 'gtfs-key' }, upstream);
+    expect(calledUrl(upstream).searchParams.get('key')).toBe('gtfs-key');
+  });
+
+  it('/gtfsrt says a key is needed when CTA refuses both Tracker keys', async () => {
+    const upstream = upstreamAnswering('no', 403);
+    const response = await handleRequest(get('/gtfsrt?feed=trips'), ENV, upstream);
+    expect(response.status).toBe(503);
+    expect((await response.json()).needsKey).toBe(true);
+    expect(upstream.mock.calls.map(call => new URL(call[0]).searchParams.get('key'))).toEqual(['train-key', 'bus-key']);
+  });
+
+  it('/gtfsrt falls back to the Bus Tracker key when CTA refuses the Train Tracker key', async () => {
+    const refused = new TextEncoder().encode('<?xml version="1.0"?><TripUpdates><errCd>101</errCd><errNm>Invalid API key.</errNm></TripUpdates>');
+    const upstream = vi.fn<Upstream>(async (input) =>
+      new Response(new URL(input).searchParams.get('key') === 'bus-key' ? feed() : refused));
+    const response = await handleRequest(get('/gtfsrt?feed=trips'), ENV, upstream);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ header: { version: '2.0', timestamp: 1765000000 }, entities: [] });
+  });
+
+  it.each([
+    ['utf-8', new TextEncoder().encode('<?xml version="1.0"?><ServiceAlerts><errCd>101</errCd><errNm>Invalid API key.</errNm></ServiceAlerts>')],
+    ['utf-16', utf16le('\uFEFF<?xml version="1.0" encoding="utf-16"?><ServiceAlerts><errCd>100</errCd><errNm>Required parameter</errNm></ServiceAlerts>')]
+  ])('/gtfsrt says a key is needed when CTA answers a %s key error', async (_, body) => {
+    const upstream = vi.fn<Upstream>(async () => new Response(body));
+    const response = await handleRequest(get('/gtfsrt?feed=alerts'), ENV, upstream);
+    expect(response.status).toBe(503);
+    expect((await response.json()).needsKey).toBe(true);
+  });
+
+  it('/gtfsrt answers 503 when the body is not a feed', async () => {
+    const upstream = vi.fn<Upstream>(async () => new Response(new Uint8Array([0x0a, 0x50, 0x01])));
+    const response = await handleRequest(get('/gtfsrt?feed=trips'), ENV, upstream);
+    expect(response.status).toBe(503);
   });
 });

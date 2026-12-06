@@ -16,6 +16,7 @@ export class BusService {
   private readonly routeStopsPath = 'busroutestops';
   private readonly arrivalsURL = `${this.baseURL}/busstoparrivals`;
   private readonly followURL = `${this.baseURL}/busfollow`;
+  private readonly detoursURL = `${this.baseURL}/busdetours`;
 
   constructor(private http: HttpClient) {}
 
@@ -54,6 +55,15 @@ export class BusService {
 
   followUrl(vehicleId: number): string {
     return `${this.followURL}?vehicleId=${vehicleId}`;
+  }
+
+  /** Bus Tracker v3 detours on a route, in one direction when it is given. */
+  detoursUrl(route: string, direction?: string): string {
+    const params = new URLSearchParams({ route });
+    if (direction) {
+      params.set('direction', direction);
+    }
+    return `${this.detoursURL}?${params}`;
   }
 
   private getCached(item: string): Observable<BustimeResponse> | null {

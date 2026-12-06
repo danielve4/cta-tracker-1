@@ -102,6 +102,25 @@
   </div>
 </section>
 
+<!-- Line Status (GTFS Realtime, beta) -->
+<section class="cols-4 settings-section">
+  <h2 class="section-title">Line Status</h2>
+  <p class="section-description">A page for one line at a time: every train running now, plus how full trains and buses are and which trips CTA has canceled. The crowding and cancellations come from CTA's GTFS Realtime feeds, which CTA is still testing.</p>
+  <div class="settings-row">
+    <div class="settings-row-label">
+      <span class="settings-row-title">Show Line Status</span>
+      <span class="settings-row-subtitle">{{ prefs.showLineStatus() ? 'On' : 'Off' }}</span>
+    </div>
+    <app-toggle-switch
+      [checked]="prefs.showLineStatus()"
+      label="Show line status"
+      (toggled)="prefs.toggleLineStatus()" />
+  </div>
+  @if (prefs.showLineStatus()) {
+    <a class="settings-btn settings-link" routerLink="/line-status">Open Line Status</a>
+  }
+</section>
+
 <!-- Sync Favorites -->
 <section class="cols-4 settings-section">
   <h2 class="section-title">Sync Favorites</h2>

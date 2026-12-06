@@ -6,9 +6,13 @@
 // Nothing is cached anywhere: CTA is asked fresh on every request (`cache: 'no-store'`), and every
 // answer carries `Cache-Control: no-store` so neither the browser nor Cloudflare keeps a copy.
 
+import { decodeFeed, type FeedKind } from './gtfs-rt';
+
 export interface Env {
   CTA_BUS_KEY: string;
   CTA_TRAIN_KEY: string;
+  /** CTA's GTFS Realtime key; without it the Train and then the Bus Tracker key are tried. */
+  CTA_GTFS_KEY?: string;
 }
 
 export type Upstream = (input: string, init?: RequestInit) => Promise<Response>;
@@ -18,6 +22,14 @@ const BUS_URL = 'https://www.ctabustracker.com/bustime/api/v3';
 const TRAIN_URL = 'https://lapi.transitchicago.com/api/1.0';
 // The station and line list node/train.js passes through; not a CTA API.
 const TRAIN_DATA_URL = 'https://getcomprehensivectadata-nzqfu6lp7a-uc.a.run.app/';
+// CTA's GTFS Realtime feeds, which CTA labels as beta testing. Protocol buffers, decoded here.
+const GTFS_RT_URL = 'https://transitdata.transitchicago.com/GtfsRealtime';
+const GTFS_RT_FEEDS: Record<FeedKind, string> = {
+  trips: 'TripUpdates.pb',
+  vehicles: 'VehiclePositions.pb',
+  alerts: 'ServiceAlerts.pb'
+};
+const GTFS_KEY_REFUSED = 'CTA did not accept the GTFS Realtime key.';
 
 const ALLOWED_METHODS = 'GET, OPTIONS';
 const UNREACHABLE = 'Unable to reach CTA services.';
@@ -28,6 +40,14 @@ const DIRECTION_PATTERN = /^[A-Za-z0-9 ]{1,40}$/;
 const ID_PATTERN = /^\d{1,8}$/;
 // Train Tracker takes up to four comma-separated station map ids (or stop ids) at once.
 const TRAIN_STOPS_PATTERN = /^\d{1,8}(,\d{1,8}){0,3}$/;
+// ttpositions takes up to eight line codes (Red, Blue, Brn, G, Org, P, Pink, Y).
+const TRAIN_LINES_PATTERN = /^[A-Za-z]{1,5}(,[A-Za-z]{1,5}){0,7}$/;
+// Bus detours: the route alone, or the route and one of its direction ids; empty means all routes.
+const OPTIONAL_ROUTE_PATTERN = /^([A-Za-z0-9]{1,6})?$/;
+const OPTIONAL_DIRECTION_PATTERN = /^([A-Za-z0-9 ]{1,40})?$/;
+const FEED_PATTERN = /^(trips|vehicles|alerts)$/;
+// GTFS route ids: up to ten bus routes or train lines, or empty for all of them.
+const GTFS_ROUTES_PATTERN = /^([A-Za-z0-9]{1,6}(,[A-Za-z0-9]{1,6}){0,9})?$/;
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -76,6 +96,29 @@ const ROUTES: Record<string, ApiRoute> = {
   '/trainfollow': {
     params: { vehicleId: ID_PATTERN },
     call: (q, env, upstream) => train('ttfollow.aspx', { runnumber: q.vehicleId }, env, upstream)
+  },
+  // Active and recently ended detours. rtdir needs rt, as v3 requires.
+  '/busdetours': {
+    params: { route: OPTIONAL_ROUTE_PATTERN, direction: OPTIONAL_DIRECTION_PATTERN },
+    call: (q, env, upstream) => {
+      const params: Params = {};
+      if (q.route) {
+        params.rt = q.route;
+        if (q.direction) {
+          params.rtdir = q.direction;
+        }
+      }
+      return bus('getdetours', params, env, upstream);
+    }
+  },
+  '/trainpositions': {
+    params: { lines: TRAIN_LINES_PATTERN },
+    call: (q, env, upstream) => train('ttpositions.aspx', { rt: q.lines }, env, upstream)
+  },
+  // A GTFS Realtime feed decoded to JSON, narrowed to the routes asked for.
+  '/gtfsrt': {
+    params: { feed: FEED_PATTERN, routes: GTFS_ROUTES_PATTERN },
+    call: (q, env, upstream) => gtfsRealtime(q.feed as FeedKind, q.routes, env, upstream)
   },
   '/traindata': {
     params: {},
@@ -144,6 +187,54 @@ async function train(call: string, params: Params, env: Env, upstream: Upstream)
   }
   url.searchParams.set('outputType', 'JSON');
   return passThrough(url.toString(), upstream);
+}
+
+async function gtfsRealtime(feed: FeedKind, routes: string, env: Env, upstream: Upstream): Promise<Response> {
+  // CTA hands out GTFS Realtime keys separately. Until one is set as CTA_GTFS_KEY, try the Train and
+  // Bus Tracker keys in turn, in case CTA accepts either for these feeds.
+  const keys = env.CTA_GTFS_KEY ? [env.CTA_GTFS_KEY] : [env.CTA_TRAIN_KEY, env.CTA_BUS_KEY];
+  for (const key of keys) {
+    const url = new URL(`${GTFS_RT_URL}/${GTFS_RT_FEEDS[feed]}`);
+    url.searchParams.set('key', key);
+    const response = await upstream(url.toString(), NO_STORE);
+    if (response.status === 401 || response.status === 403) {
+      continue;
+    }
+    if (!response.ok) {
+      return jsonError(503, UNREACHABLE);
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    // CTA answers errors with HTTP 200 and a short XML body (in UTF-16), as Train Tracker does:
+    // errCd 100 is a missing key and 101 an invalid one.
+    const ctaError = xmlError(bytes);
+    if (ctaError) {
+      console.log(`gtfsrt ${feed}: CTA error ${ctaError.code} ${ctaError.name}`);
+      if (ctaError.code === '100' || ctaError.code === '101') {
+        continue;
+      }
+      return jsonError(503, ctaError.name || UNREACHABLE);
+    }
+    const wanted = new Set(routes ? routes.split(',') : []);
+    try {
+      return json(JSON.stringify(decodeFeed(bytes, feed, wanted)));
+    } catch {
+      // CTA answered with something that is not a GTFS Realtime feed (an error page, a cut-off body).
+      return jsonError(503, UNREACHABLE);
+    }
+  }
+  return json(JSON.stringify({ error: GTFS_KEY_REFUSED, needsKey: true }), 503);
+}
+
+/** CTA's XML error body, if that is what came back instead of a feed. */
+export function xmlError(bytes: Uint8Array): { code: string; name: string } | null {
+  const utf16 = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0x3c && bytes[1] === 0);
+  const text = new TextDecoder(utf16 ? 'utf-16le' : 'utf-8').decode(bytes.subarray(0, 2048)).replace(/^\uFEFF/, '');
+  if (!text.startsWith('<')) {
+    return null;
+  }
+  const code = /<errCd>([^<]*)<\/errCd>/.exec(text)?.[1] ?? '';
+  const name = /<errNm>([^<]*)<\/errNm>/.exec(text)?.[1] ?? '';
+  return { code, name };
 }
 
 async function passThrough(url: string, upstream: Upstream): Promise<Response> {

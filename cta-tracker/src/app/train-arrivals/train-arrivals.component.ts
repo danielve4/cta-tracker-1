@@ -178,6 +178,9 @@ export class TrainArrivalsComponent {
         const destinationTime = atDestination ? parseTrainTime(atDestination.arrT) : NaN;
         return {
           ...eta,
+          // isFlt: Train Tracker found a fault and fell back to the timetable for this run, so it
+          // is shown like any scheduled-only train (in pencil, "scheduled") in every layout.
+          isSch: eta.isFlt === '1' ? '1' : eta.isSch,
           countdown,
           arrivalEpochMs,
           apiArrivalTime: formatClockTime(arrivalTime),
