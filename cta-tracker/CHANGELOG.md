@@ -4,6 +4,9 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.4.0 (2026-12-06)
+- The raw CTA API time no longer shows on arrivals. It stays on the follow screens, where Settings can still turn it off.
+
 ## 1.3.0 (2026-12-06)
 - Stacked arrivals now use the Headway look for buses and trains: a big countdown with its clock time, a strip showing how far apart the next half hour of vehicles are, then the rest in a table. Directions sit one above the other; with a destination picked, the direction that gets there comes first.
 

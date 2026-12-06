@@ -195,6 +195,9 @@ cta-tracker-1/
   panel's ticks and code chip use the artwork's paint (`--paint`) with the wall as their ink. The
   stop header, art plate and gallery wall above it are unchanged, and the `.arrival-card` rows in
   `arrivals-gallery.css` now only draw the loading placeholder.
+- **API time**: CTA's raw predicted time (`apiArrivalTime`) shows only on the two follow screens,
+  behind Settings' "API Time on Follow Screens" (`show-api-timestamp`, on by default). The arrivals
+  screens never show it; they print the arrival clock time beside every countdown instead.
 - **Destination ETA**: a "Destination" chip in the stop header picks a station on the same line.
   `/trainstoparrivals?stopId=origin,dest` passes the comma list straight to CTA's `mapid` (it takes
   up to four), so one request covers both and the node proxy needs nothing. Things to know:
