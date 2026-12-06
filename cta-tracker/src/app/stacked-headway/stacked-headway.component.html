@@ -31,7 +31,7 @@
                [routerLink]="hero.link.commands"
                [queryParams]="hero.link.queryParams">
               <span class="hw-hero-main">
-                <span class="hw-t">T–</span><span class="hw-big">{{ countdownDigits(hero.countdown) }}</span><span class="hw-unit">MIN</span>
+                <span class="hw-big">{{ countdownDigits(hero.countdown) }}</span><span class="hw-unit">MIN</span>
                 <span class="hw-hero-clock">{{ clock(hero.arrivalEpochMs) }}</span>
                 @if (heroDistance(hero); as distance) {
                   <span class="hw-dest hw-hero-meta">{{ distance }}</span>
@@ -40,20 +40,20 @@
               <span class="hw-hero-side">
                 <span class="hw-dest" [class.off-route]="isOffRoute(panel, hero)">To {{ hero.destNm }}</span>
                 @if (hero.destination; as destination) {
-                  <span class="hw-dest hw-dest-eta">→ {{ destination.name }}</span>
-                  <span class="hw-dest-clock">{{ clock(destination.epochMs) }}<span class="hw-dest-ride">{{ destination.rideMinutes }} min ride</span></span>
+                  <span class="hw-dest-block">
+                    <span class="hw-dest hw-dest-eta">{{ destination.name }}</span>
+                    <span class="hw-dest-clock">{{ clock(destination.epochMs) }}</span>
+                    <span class="hw-dest-ride">{{ destination.rideMinutes }} min ride</span>
+                  </span>
                 }
                 @if (hero.note; as note) {
                   <span class="hw-dest hw-note">{{ note }}</span>
                 }
-                <span class="hw-box">
-                  @switch (hero.status) {
-                    @case ('due') { [ ARRIVING ] }
-                    @case ('delayed') { [ DELAYED ] }
-                    @case ('scheduled') { [ SCHEDULED ] }
-                    @default { [ LIVE ] }
-                  }
-                </span>
+                @switch (hero.status) {
+                  @case ('due') { <span class="hw-box">[ ARRIVING ]</span> }
+                  @case ('delayed') { <span class="hw-box">[ DELAYED ]</span> }
+                  @case ('scheduled') { <span class="hw-box">[ SCHEDULED ]</span> }
+                }
               </span>
             </a>
           } @else {
@@ -99,7 +99,7 @@
                           <span class="hw-row-alt" [class.off-route]="isOffRoute(panel, arrival)">To {{ arrival.destNm }}</span>
                         }
                         @if (arrival.destination; as destination) {
-                          <span class="hw-row-alt hw-row-dest">→ {{ destination.name }}</span>
+                          <span class="hw-row-alt hw-row-dest">{{ destination.name }}</span>
                           <span class="hw-row-dest-clock">{{ clock(destination.epochMs) }}</span>
                         }
                         @if (arrival.note; as note) {

@@ -90,12 +90,10 @@
 
 /* With a destination picked, the time it gets there is what the rider plans around, so it gets
    its own line in the same large AM/PM type, under the destination's name. */
-.hw-hero-side .hw-dest-eta + .hw-dest-clock { margin-top: -4px; }
+.hw-dest-block { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.hw-dest-block .hw-dest-eta { margin-top: 0; }
 .hw-dest-clock {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  column-gap: 8px;
+  display: block;
   font-family: var(--mono-font);
   font-size: 20px;
   font-weight: 700;
@@ -103,7 +101,7 @@
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
-.hw-dest-ride { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); }
+.hw-dest-ride { display: block; font-family: var(--mono-font); font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); }
 .hw-row-dest-clock {
   font-family: var(--mono-font);
   font-size: 18px;
@@ -114,3 +112,6 @@
   white-space: nowrap;
 }
 .hw-row-dest { font-weight: 600; color: var(--text-secondary); }
+
+/* The Δ heading sits over its figures, which are right-aligned in their column. */
+.hw-table-head > :nth-child(3) { text-align: right; }
