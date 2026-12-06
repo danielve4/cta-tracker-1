@@ -4,6 +4,10 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.10.0 (2026-12-06)
+- Arrival times are bigger and read in AM and PM. The first arrival's time sits large under its countdown.
+- Later arrivals show their minutes and arrival time in larger type, with taller rows to fit.
+
 ## 1.9.0 (2026-12-06)
 - The bus stop list now marks stops a detour skips, crossed out with the date the detour ends, and stops a detour adds for a while.
 - Stops that share a name, like the two Damen & Roosevelt stops, now show their stop number (the one on the sign) and which side each is on.

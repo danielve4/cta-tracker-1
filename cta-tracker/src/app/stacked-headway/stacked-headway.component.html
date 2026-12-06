@@ -32,12 +32,15 @@
                [queryParams]="hero.link.queryParams">
               <span class="hw-hero-main">
                 <span class="hw-t">T–</span><span class="hw-big">{{ countdownDigits(hero.countdown) }}</span><span class="hw-unit">MIN</span>
-                <span class="hw-dest hw-hero-meta">{{ heroMeta(hero) }}</span>
+                <span class="hw-hero-clock">{{ clock(hero.arrivalEpochMs) }}</span>
+                @if (heroDistance(hero); as distance) {
+                  <span class="hw-dest hw-hero-meta">{{ distance }}</span>
+                }
               </span>
               <span class="hw-hero-side">
                 <span class="hw-dest" [class.off-route]="isOffRoute(panel, hero)">To {{ hero.destNm }}</span>
                 @if (hero.destination; as destination) {
-                  <span class="hw-dest hw-dest-eta">→ {{ destination.name }} {{ clock24(destination.epochMs) }}, {{ destination.rideMinutes }} min ride</span>
+                  <span class="hw-dest hw-dest-eta">→ {{ destination.name }} {{ clock(destination.epochMs) }}, {{ destination.rideMinutes }} min ride</span>
                 }
                 @if (hero.note; as note) {
                   <span class="hw-dest hw-note">{{ note }}</span>
@@ -87,7 +90,7 @@
                      [routerLink]="arrival.link.commands"
                      [queryParams]="arrival.link.queryParams">
                     <span class="hw-row-eta">{{ arrival.countdown }}</span>
-                    <span class="hw-row-arr">{{ clock24(arrival.arrivalEpochMs) }}@if (arrival.flag) { {{ arrival.flag }}}</span>
+                    <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}@if (arrival.flag) {<span class="hw-row-flag">{{ arrival.flag }}</span>}</span>
                     <span class="hw-row-gap" [class.wide]="gap !== null && gap >= wideGapMin">{{ gap === null ? '' : '+' + gap }}</span>
                     @if (showsDestination(panel, arrival) || arrival.destination || arrival.note) {
                       <span class="hw-row-notes">
@@ -95,7 +98,7 @@
                           <span class="hw-row-alt" [class.off-route]="isOffRoute(panel, arrival)">To {{ arrival.destNm }}</span>
                         }
                         @if (arrival.destination; as destination) {
-                          <span class="hw-row-alt hw-row-dest">→ {{ destination.name }} {{ clock24(destination.epochMs) }}</span>
+                          <span class="hw-row-alt hw-row-dest">→ {{ destination.name }} {{ clock(destination.epochMs) }}</span>
                         }
                         @if (arrival.note; as note) {
                           <span class="hw-row-alt">{{ note }}</span>
@@ -113,7 +116,7 @@
                      [routerLink]="arrival.link.commands"
                      [queryParams]="arrival.link.queryParams">
                     <span class="hw-row-eta">{{ arrival.countdown }}</span>
-                    <span class="hw-row-arr">{{ clock24(arrival.arrivalEpochMs) }}</span>
+                    <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}</span>
                     <span class="hw-row-gap">CXL</span>
                     <span class="hw-row-notes"><span class="hw-row-alt">Canceled, to {{ arrival.destNm }}</span></span>
                   </a>

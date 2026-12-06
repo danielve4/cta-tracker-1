@@ -55,3 +55,35 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
+
+/* Arrival times are read at a glance, so they are large and in AM/PM. The first arrival's time
+   sits under its countdown, a size down from it; a later row's minutes and time grow with it, and
+   the row grows taller rather than shrink them. */
+.hw-hero-clock {
+  display: block;
+  margin-top: 10px;
+  font-family: var(--mono-font);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hw-hero-main .hw-hero-meta { margin-top: 4px; font-size: 12px; }
+.hw-table-head,
+.hw-row { grid-template-columns: 68px 100px 36px minmax(0, 1fr); }
+.hw-row { padding: 14px 0; }
+.hw-row-eta { font-size: 38px; }
+.hw-row-arr {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.hw-row-flag { font-size: 11px; font-weight: 600; color: var(--status-scheduled); }
+.hw-row-gap { font-size: 14px; }
+.hw-row[data-status="delayed"] .hw-row-flag { color: var(--pink); }
