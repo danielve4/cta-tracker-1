@@ -66,7 +66,7 @@ const stops: DetourStop[] = [
 ];
 
 describe('detourStops', () => {
-  it('lists the stops one detour skips and adds, in route order', () => {
+  it('lists the stops one detour skips and adds, in the order CTA lists them', () => {
     expect(detourStops('7001', stops)).toEqual({
       skipped: ['Damen & Roosevelt', 'Damen & 14th Street'],
       added: ['Western & Lake']

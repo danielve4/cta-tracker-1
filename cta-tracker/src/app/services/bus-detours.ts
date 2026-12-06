@@ -61,13 +61,13 @@ export interface DetourContext {
   routeName?: string;
   /** The direction being viewed, like "Northbound". */
   direction?: string;
-  /** The route's stops in that direction, from `getstops`, in route order. */
+  /** The route's stops in that direction, from `getstops`, in the order CTA lists them. */
   stops?: DetourStop[];
   /** The stop on screen. */
   stopId?: string;
 }
 
-/** The stops one detour skips and adds, in route order, from `getstops`' `dtrrem` and `dtradd`. */
+/** The stops one detour skips and adds, in the order CTA lists them, from `getstops`' `dtrrem` and `dtradd`. */
 export function detourStops(detourId: string, stops: DetourStop[] | undefined): { skipped: string[]; added: string[] } {
   const named = (ids: string[] | undefined) => (ids ?? []).includes(detourId);
   const list = stops ?? [];
