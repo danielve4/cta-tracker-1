@@ -133,6 +133,9 @@
 .art-credit { flex: 1; min-width: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.35; }
 .art-credit > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .art-credit i { font-family: var(--serif-font); font-size: 13.5px; font-style: italic; }
+/* The stop's chips (Destination, and a train's Swap), at the right of the row that credits the picture. */
+.header-chips { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-left: auto; min-width: 0; max-width: 100%; }
+.header-chips:empty { display: none; }
 
 /* ---- The arrivals: one sheet of linen per direction, a row per vehicle. ---- */
 .arrivals-list {

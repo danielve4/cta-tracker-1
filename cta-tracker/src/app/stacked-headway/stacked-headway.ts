@@ -119,6 +119,8 @@ export interface BusHeadwayInput extends Prd {
   arrivalEpochMs: number;
   distance: string;
   change: BusChange | null;
+  /** Set only for a bus predicted to reach the rider's chosen destination stop. */
+  destination?: { name: string; epochMs: number; rideMinutes: number };
 }
 
 export function busStatus(bus: BusHeadwayInput): HeadwayStatus {
@@ -132,9 +134,10 @@ export function busStatus(bus: BusHeadwayInput): HeadwayStatus {
 }
 
 /**
- * One panel per route and direction, ordered by direction (`rtdir`) and then route, numbers in
- * number order. A stop usually has one direction, but a shared stop can serve several routes.
- * Canceled buses stay in their panel, after the rest.
+ * One panel per route and direction. With a destination picked, the panels whose buses reach it
+ * come first, the same rule as the trains' Stacked order; otherwise, and within that, by direction
+ * (`rtdir`) and then route, numbers in number order. A stop usually has one direction, but a shared
+ * stop can serve several routes. Canceled buses stay in their panel, after the rest.
  */
 export function busHeadwayGroups(
   buses: readonly BusHeadwayInput[],
@@ -162,10 +165,12 @@ export function busHeadwayGroups(
     (arrival.status === 'canceled' ? panel.canceled : panel.arrivals).push(arrival);
   }
   const collator = new Intl.Collator('en', { numeric: true });
+  const reachesDestination = (panel: HeadwayPanelGroup) => panel.arrivals.some(arrival => !!arrival.destination);
   return [...panels.values()].sort((a, b) => {
     const [aRoute, ...aDir] = a.key.split('_');
     const [bRoute, ...bDir] = b.key.split('_');
-    return collator.compare(aDir.join('_'), bDir.join('_')) || collator.compare(aRoute, bRoute);
+    return Number(reachesDestination(b)) - Number(reachesDestination(a))
+      || collator.compare(aDir.join('_'), bDir.join('_')) || collator.compare(aRoute, bRoute);
   });
 }
 
@@ -183,7 +188,9 @@ function busArrival(bus: BusHeadwayInput, stopId: number | string): HeadwayArriv
     note: bus.change && bus.change.kind !== 'canceled' && bus.change.kind !== 'delayed' ? bus.change.label : null,
     distance: bus.distance,
     link: { commands: ['/follow', bus.vid], queryParams: { from: stopId } },
-    ariaLabel: spoken(label, bus.prdctdn, bus.des, status)
+    ariaLabel: spoken(label, bus.prdctdn, bus.des, status, status === 'canceled' ? undefined : bus.destination),
+    // A canceled bus reaches nothing, whatever CTA still predicts for it.
+    ...(bus.destination && status !== 'canceled' && { destination: bus.destination })
   };
 }
 

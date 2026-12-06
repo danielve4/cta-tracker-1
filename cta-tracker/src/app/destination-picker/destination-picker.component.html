@@ -1,0 +1,54 @@
+<button class="destination-chip" type="button" [class.active]="!!selected()"
+        aria-haspopup="dialog" [attr.aria-label]="selected() ? 'Destination: ' + selected()!.name + '. Change' : 'Pick a destination ' + noun()"
+        (click)="openPicker()">
+  <svg class="chip-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+    <circle cx="12" cy="10" r="3"></circle>
+  </svg>
+  <span class="chip-text">{{ chipText() }}</span>
+</button>
+
+<dialog #picker class="picker" [attr.aria-labelledby]="uid + '-title'"
+        (close)="open.set(false)" (click)="onDialogClick($event)">
+  <div class="picker-body">
+    <div class="picker-head">
+      <h3 class="picker-title" [id]="uid + '-title'">Where are you going?</h3>
+      <button class="picker-close" type="button" (click)="close()">Close</button>
+    </div>
+    <form class="search-form picker-search" role="search" (submit)="pickFirst($event)">
+      <input #search class="search-input" type="search" [id]="uid + '-search'" autocomplete="off"
+             autocapitalize="off" spellcheck="false" enterkeyhint="go" required autofocus
+             [attr.aria-controls]="uid + '-list'"
+             (input)="query.set(search.value)" />
+      <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <label class="search-label" [for]="uid + '-search'">Search {{ noun() }}s</label>
+    </form>
+    @if (open()) {
+      <ul class="picker-list" [id]="uid + '-list'">
+        @if (selected() && !query().trim()) {
+          <li>
+            <button class="picker-option picker-clear" type="button" (click)="pick(null)">No destination</button>
+          </li>
+        }
+        @for (option of results(); track option.id) {
+          <li>
+            <button class="picker-option" type="button" [attr.aria-pressed]="option.id === selected()?.id"
+                    (click)="pick(option.id)">
+              <span class="picker-name">{{ option.name }}</span>
+              @if (option.id === selected()?.id) {
+                <svg class="picker-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                  <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+              }
+            </button>
+          </li>
+        } @empty {
+          <li class="picker-empty" role="status">No {{ noun() }} matches “{{ query().trim() }}”</li>
+        }
+      </ul>
+    }
+  </div>
+</dialog>

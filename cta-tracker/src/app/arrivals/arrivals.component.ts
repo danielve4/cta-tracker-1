@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
@@ -26,6 +26,9 @@ import { ThemeService } from '../services/theme.service';
 import { ArtPlateComponent } from '../art-plate/art-plate.component';
 import { StackedHeadwayComponent } from '../stacked-headway/stacked-headway.component';
 import { BusHeadwayInput, busHeadwayGroups } from '../stacked-headway/stacked-headway';
+import { DestinationPickerComponent } from '../destination-picker/destination-picker.component';
+import { busDestinationEta, busDestinationStops, matchBusDestination } from '../services/bus-destination';
+import { shortStationName } from '../train-arrivals/destination-eta';
 
 interface BusArrivalDisplay extends BusHeadwayInput {
   apiArrivalTime: string;
@@ -48,7 +51,7 @@ interface BusArrivalDisplay extends BusHeadwayInput {
     '[style.--title-mark]': 'ground().titleMark'
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, AlertsBannerComponent, ArtPlateComponent, StackedHeadwayComponent]
+  imports: [DatePipe, AlertsBannerComponent, ArtPlateComponent, StackedHeadwayComponent, DestinationPickerComponent]
 })
 export class ArrivalsComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -93,6 +96,42 @@ export class ArrivalsComponent {
   private readonly arrivalsResource = httpResource<BustimeResponse>(() => {
     const stopId = this.forStopId();
     return stopId ? this.busService.arrivalsUrl(stopId) : undefined;
+  });
+
+  /**
+   * The rider's pick, a stop further along this route and direction. Favorites restore and save it;
+   * any other stop keeps it only for the visit. Read through `destination`, which drops a stored id
+   * that is no longer on this route's list.
+   */
+  private readonly destinationId = signal<string | null>(null);
+
+  // The picker's list: the saved route stop list the Stops screen already uses, so opening a stop
+  // usually asks CTA for nothing more.
+  private readonly stopsResource = rxResource({
+    params: () => {
+      const route = this.forRoute();
+      const direction = this.forDirection();
+      return route && direction ? { route, direction } : undefined;
+    },
+    stream: ({ params }) => this.busService.stops(params.route, params.direction)
+  });
+
+  destinationOptions = computed(() => busDestinationStops(
+    this.stopsResource.hasValue() ? this.stopsResource.value().stops : null, this.forStopId()));
+  destination = computed(() => {
+    const id = this.destinationId();
+    return id ? this.destinationOptions().find(option => option.id === id) ?? null : null;
+  });
+  destinationChipText = computed(() => {
+    const destination = this.destination();
+    return destination ? `To ${shortStationName(destination.name)}` : 'Destination';
+  });
+
+  // The destination's own predictions, asked alongside this stop's while one is picked. Like alerts,
+  // a side channel: a failed fetch only leaves the buses without a destination time.
+  private readonly destinationResource = httpResource<BustimeResponse>(() => {
+    const destination = this.destination();
+    return destination ? this.busService.arrivalsUrl(+destination.id) : undefined;
   });
 
   private readonly alertsResource = httpResource<CtaAlertsResponse>(() => {
@@ -140,15 +179,25 @@ export class ArrivalsComponent {
     }
     const receivedAt = this.lastRefreshed()?.getTime() ?? Date.now();
     const now = this.clock.now();
+    const destination = this.destination();
+    const atDestination = destination && this.destinationResource.hasValue()
+      ? this.destinationResource.value()?.prd ?? []
+      : [];
     // CTA's invalidated trips are dropped and canceled buses listed after the ones still coming.
     return forRiders(response.prd.filter(p => p.vid))
-      .map(p => ({
-        ...p,
-        ...busArrivalTimes(p, receivedAt, now),
-        // dstp is linear feet remaining along the route pattern, straight from the API.
-        distance: formatDistance(p.dstp),
-        change: busChange(p)
-      }));
+      .map(p => {
+        const times = busArrivalTimes(p, receivedAt, now);
+        const there = destination ? matchBusDestination(p, atDestination) : undefined;
+        const reaches = there && busDestinationEta(p, times.arrivalEpochMs, there, shortStationName(destination!.name), receivedAt);
+        return {
+          ...p,
+          ...times,
+          // dstp is linear feet remaining along the route pattern, straight from the API.
+          distance: formatDistance(p.dstp),
+          change: busChange(p),
+          ...(reaches && { destination: reaches })
+        };
+      });
   });
 
   /**
@@ -195,12 +244,16 @@ export class ArrivalsComponent {
       }
     });
 
-    // Keep the favorite flag in sync with the current stop.
+    // Keep the favorite flag in sync with the current stop. Runs on every stop change, so it also
+    // clears the last stop's destination, or restores the one saved on this favorite.
     effect(() => {
       const stop = this.favoriteStop();
-      this.favoritesService.search(stop)
+      this.favoritesService.findFavorite(stop)
         .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe((index: number) => this.isFavorite.set(index >= 0));
+        .subscribe(favorite => {
+          this.isFavorite.set(!!favorite);
+          this.destinationId.set(favorite?.destStationId ?? null);
+        });
     });
 
     const intervalId = setInterval(() => this.reload(), this.refreshInterval);
@@ -218,10 +271,22 @@ export class ArrivalsComponent {
     this.arrivalsResource.reload();
     this.alertsResource.reload();
     this.detoursResource.reload();
+    this.destinationResource.reload();
+  }
+
+  setDestination(id: string | null): void {
+    const destinationId = id || null;
+    this.destinationId.set(destinationId);
+    if (this.isFavorite()) {
+      this.favoritesService.setDestination(this.favoriteStop(), destinationId);
+    }
   }
 
   addToFavorite(): void {
-    this.favoritesService.addToFavorites(this.favoriteStop())
+    // A destination picked before favoriting is kept with the new favorite.
+    const destination = this.destination();
+    const stop = destination ? { ...this.favoriteStop(), destStationId: destination.id } : this.favoriteStop();
+    this.favoritesService.addToFavorites(stop)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((wasAdded: boolean) => {
         this.favorited.set(wasAdded);

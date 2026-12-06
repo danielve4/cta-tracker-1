@@ -4,6 +4,10 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.6.0 (2026-12-06)
+- Bus stops now have a Destination chip too. Pick a stop further along the route and each bus shows when it gets there and how long the ride is, and the route that gets there is listed first. A favorite stop remembers its destination.
+- The destination list is now searchable, for buses and trains. Type part of a name, like "clark div", to find a stop or station quickly.
+
 ## 1.5.1 (2026-12-06)
 - Searching bus routes no longer makes the screen jump as results narrow. The search box moves to the top when you tap it, so results show above the keyboard.
 
