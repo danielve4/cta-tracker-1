@@ -85,5 +85,5 @@
   white-space: nowrap;
 }
 .hw-row-flag { font-size: 11px; font-weight: 600; color: var(--status-scheduled); }
-.hw-row-gap { font-size: 14px; }
+.hw-row-gap { font-size: 14px; align-self: center; }
 .hw-row[data-status="delayed"] .hw-row-flag { color: var(--pink); }
