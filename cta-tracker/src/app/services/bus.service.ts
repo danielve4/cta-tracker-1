@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BustimeResponse, Direction } from '../busResponse';
-import { Observable, of } from 'rxjs';
-import { map, tap } from 'rxjs/operators';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+import { storedList } from './stored-list';
 import { environment } from '../../environments/environment';
 
 @Injectable({
@@ -21,32 +22,17 @@ export class BusService {
   constructor(private http: HttpClient) {}
 
   routes(getCached = true): Observable<BustimeResponse> {
-    return (getCached && this.getCached(this.routesPath)) ||
-      this.http.get<BustimeResponse>(this.routesURL).pipe(tap((response: BustimeResponse) => {
-        if (!response.error) {
-          localStorage.setItem(this.routesPath, JSON.stringify(response));
-        }
-      }));
+    return this.stored(this.routesPath, this.routesURL, getCached);
   }
 
   directions(route: string, getCached = true): Observable<BustimeResponse> {
     const path = `${this.routeDirectionsPath}?route=${route}`;
-    return ((getCached && this.getCached(path)) ||
-      this.http.get<BustimeResponse>(`${this.baseURL}/${path}`).pipe(tap((response: BustimeResponse) => {
-        if (!response.error) {
-          localStorage.setItem(path, JSON.stringify(response));
-        }
-      }))).pipe(map(withDirectionIds));
+    return this.stored(path, `${this.baseURL}/${path}`, getCached).pipe(map(withDirectionIds));
   }
 
   stops(route: string, direction: string, getCached = true): Observable<BustimeResponse> {
     const path = `${this.routeStopsPath}?route=${route}&direction=${direction}`;
-    return (getCached && this.getCached(path)) ||
-      this.http.get<BustimeResponse>(`${this.baseURL}/${path}`).pipe(tap((response: BustimeResponse) => {
-        if (!response.error) {
-          localStorage.setItem(path, JSON.stringify(response));
-        }
-      }));
+    return this.stored(path, `${this.baseURL}/${path}`, getCached);
   }
 
   arrivalsUrl(stopId: number): string {
@@ -66,16 +52,14 @@ export class BusService {
     return `${this.detoursURL}?${params}`;
   }
 
-  private getCached(item: string): Observable<BustimeResponse> | null {
-    const cachedResult = localStorage.getItem(item);
-    if (cachedResult) {
-      try {
-        return of(JSON.parse(cachedResult) as BustimeResponse);
-      } catch {
-        console.log('Unable to cast and return cached ' + item);
-      }
-    }
-    return null;
+  /** A route, direction or stop list: the saved copy, refreshed in the background once a day old. */
+  private stored(key: string, url: string, useSaved: boolean): Observable<BustimeResponse> {
+    return storedList({
+      key,
+      fetch: () => this.http.get<BustimeResponse>(url),
+      isValid: response => !response.error,
+      useSaved
+    });
   }
 }
 
