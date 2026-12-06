@@ -1,15 +1,15 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BustimeResponse } from '../busResponse';
+import { BustimeResponse, Direction } from '../busResponse';
 import { Observable, of } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { map, tap } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
 
 @Injectable({
   providedIn: 'root'
 })
 export class BusService {
-  private readonly baseURL = environment.baseURL;
+  private readonly baseURL = environment.ctaBaseURL;
   private readonly routesPath = 'busroutes';
   private readonly routesURL = `${this.baseURL}/${this.routesPath}`;
   private readonly routeDirectionsPath = 'busroutedirections';
@@ -30,12 +30,12 @@ export class BusService {
 
   directions(route: string, getCached = true): Observable<BustimeResponse> {
     const path = `${this.routeDirectionsPath}?route=${route}`;
-    return (getCached && this.getCached(path)) ||
+    return ((getCached && this.getCached(path)) ||
       this.http.get<BustimeResponse>(`${this.baseURL}/${path}`).pipe(tap((response: BustimeResponse) => {
         if (!response.error) {
           localStorage.setItem(path, JSON.stringify(response));
         }
-      }));
+      }))).pipe(map(withDirectionIds));
   }
 
   stops(route: string, direction: string, getCached = true): Observable<BustimeResponse> {
@@ -67,4 +67,19 @@ export class BusService {
     }
     return null;
   }
+}
+
+/**
+ * Bus Tracker v3 sends each direction as `{ id, name }`; v2 sent `{ dir }`, and lists cached in
+ * localStorage before the move to v3 still look like that. Either becomes `{ id, name }`.
+ */
+function withDirectionIds(response: BustimeResponse): BustimeResponse {
+  if (!response.directions) {
+    return response;
+  }
+  const directions = (response.directions as Array<Partial<Direction> & { dir?: string }>).map(direction => {
+    const id = direction.id ?? direction.dir ?? '';
+    return { id, name: direction.name ?? id };
+  });
+  return { ...response, directions };
 }

@@ -7,7 +7,8 @@ A real-time Chicago Transit Authority (CTA) bus and train tracker. The applicati
 The project is split into two parts:
 
 - **Frontend** (`cta-tracker/`): An Angular single-page application
-- **Backend** (`node/`): A Node.js Express API server that proxies CTA public APIs and manages favorites persistence
+- **Backend** (`node/`): A Node.js Express API server that manages favorites persistence (its CTA proxy routes are superseded by the API proxy below)
+- **API proxy** (`workers/api-proxy/`): A Cloudflare Worker that serves the app's bus (Bus Tracker v3) and train (Train Tracker 1.0) calls, with no caching
 - **Alerts proxy** (`workers/alerts-proxy/`): A Cloudflare Worker in front of the CTA Customer Alerts API, which sends no CORS headers
 - **Device proxy** (`workers/device-proxy/`): A Cloudflare Worker that serves compact train arrivals to the eLBus e-ink keychain (firmware lives in its own repo)
 
@@ -38,6 +39,7 @@ The frontend is built and its output is copied into the backend's `public/` dire
 - Google Cloud App Engine (runtime: `nodejs22`)
 - Configuration in `node/app.yaml`
 - Alerts proxy: Cloudflare Workers (`cta-alerts-proxy.danve4.workers.dev`), configured in `workers/alerts-proxy/wrangler.toml`
+- API proxy: Cloudflare Workers (`cta-api-proxy.danve4.workers.dev`), configured in `workers/api-proxy/wrangler.toml`; needs the `CTA_BUS_KEY` and `CTA_TRAIN_KEY` secrets
 - Device proxy: Cloudflare Workers (`cta-device-proxy.danve4.workers.dev`), configured in `workers/device-proxy/wrangler.toml`; needs the `CTA_TRAIN_KEY` secret
 
 ## Project Structure
@@ -91,6 +93,7 @@ cta-tracker-1/
 │   ├── app.yaml                  # App Engine deployment config
 │   └── package.json              # Backend dependencies
 ├── workers/
+│   ├── api-proxy/                # Cloudflare Worker: the app's bus (v3) and train calls, no caching (own package, tests)
 │   ├── alerts-proxy/             # Cloudflare Worker: CORS + edge cache for CTA alerts (own package, tests)
 │   └── device-proxy/             # Cloudflare Worker: compact train arrivals for the eLBus keychain (own package, tests)
 ├── build_and_move.sh             # Build script: compiles Angular, copies to node/public
@@ -517,30 +520,33 @@ reads the arrivals stylesheet and `styles.css`, so a colour that breaks contrast
 `npx tsc -p tsconfig.spec.json --noEmit`; `tsconfig.app.json` does not include them, so they never
 reach the bundle.
 
-The Worker has its own suite: `cd workers/alerts-proxy && npm test`. Its handler takes the upstream
+Each Worker has its own suite: `cd workers/<name> && npm test`. Its handler takes the upstream
 `fetch` as a parameter, so the tests run on plain Node with no Workers runtime.
 
 There are no component or integration tests. Anything involving the router, IndexedDB or
 geolocation is verified by driving a real browser instead.
 
 ### Backend Patterns
-- **API proxy**: The backend proxies all requests to the CTA Bus Tracker API and CTA Train Tracker API, keeping API keys server-side.
+- **API proxy**: Bus and train calls go to the Worker in `workers/api-proxy/` (`environment.ctaBaseURL`), which keeps the CTA keys as secrets and caches nothing. The same routes in `node/` are the older v2 proxy and no longer used by the app.
 - **Native fetch**: Uses Node.js built-in `fetch()` for HTTP requests (no external HTTP client library).
 - **Static file serving**: Express serves the compiled Angular app from the `public/` directory.
 - **SPA fallback**: Unmatched GET routes fall through to `index.html` for Angular's client-side routing.
 
 ## API Endpoints
 
+Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); favorites by `node/` (`environment.baseURL`).
+
 ### Bus
 - `GET /busroutes` — All CTA bus routes
-- `GET /busroutedirections?route={id}` — Directions for a route
-- `GET /busroutestops?route={id}&direction={dir}` — Stops for a route/direction
+- `GET /busroutedirections?route={id}` — Directions for a route, each `{ id, name }` (v3); `BusService` also accepts v2's `{ dir }` from older localStorage
+- `GET /busroutestops?route={id}&direction={id}` — Stops for a route/direction (the direction's v3 id)
 - `GET /busstoparrivals?stopId={id}` — Real-time arrival predictions for a stop
 - `GET /busfollow?vehicleId={id}` — Track a specific bus
 
 ### Train
 - `GET /trainstoparrivals?stopId={id}` — Real-time train arrivals
 - `GET /trainfollow?vehicleId={id}` — Track a specific train
+- `GET /traindata` — Stations and lines (passed through from a Cloud Run function)
 
 ### Alerts (Cloudflare Worker, `environment.alertsBaseURL`)
 - `GET /alerts?routeid={ids}` — Active alerts for train lines / bus routes (comma list)

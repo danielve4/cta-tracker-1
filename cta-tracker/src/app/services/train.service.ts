@@ -9,7 +9,7 @@ import { environment } from '../../environments/environment';
   providedIn: 'root'
 })
 export class TrainService {
-  private readonly baseURL = environment.baseURL;
+  private readonly baseURL = environment.ctaBaseURL;
   private readonly trainDataPath = 'traindata';
   private readonly trainDataURL = `${this.baseURL}/${this.trainDataPath}`;
   private readonly arrivalsURL = `${this.baseURL}/trainstoparrivals`;

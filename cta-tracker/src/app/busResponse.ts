@@ -20,6 +20,10 @@ export interface Prd {
   dly: boolean;
   prdctdn: string;
   zone: string;
+  /** v3 only: CTA's dynamic action (0 none, 1 canceled, 4 expressed, 9 partial trip, ...). */
+  dyn?: number;
+  /** v3 only: -1 unknown, 0 normal stop, 1 pickup and discharge, 2 discharge only. */
+  flagstop?: number;
 }
 
 export interface Stop {
@@ -29,8 +33,15 @@ export interface Stop {
   lon: number;
 }
 
+/**
+ * Bus Tracker v3 names a direction twice: `id` goes back to CTA (getstops' `dir`) and into URLs,
+ * `name` is what riders read. For CTA both are the English name ("Northbound"). v2 sent only
+ * `dir`, and lists cached in localStorage before the move still have that shape;
+ * `BusService.directions` turns either into this.
+ */
 export interface Direction {
-  dir: string;
+  id: string;
+  name: string;
 }
 
 export interface Route {

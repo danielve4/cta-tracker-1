@@ -30,17 +30,6 @@
   ],
   "dataGroups": [
     {
-      "name": "api",
-      "urls": [
-        "/busstoparrivals"
-      ],
-      "cacheConfig": {
-        "maxSize": 1,
-        "maxAge": "3s",
-        "strategy": "performance"
-      }
-    },
-    {
       "name": "alerts",
       "urls": [
         "https://cta-alerts-proxy.danve4.workers.dev/alerts**"
