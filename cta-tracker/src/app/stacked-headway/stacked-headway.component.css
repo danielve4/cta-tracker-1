@@ -1,0 +1,29 @@
+/* Only what stacking adds to the Headway style's own stylesheet (listed before this one). */
+
+/* Directions one above the other, each full width. */
+.stack { display: flex; flex-direction: column; gap: 28px; transition: opacity var(--duration-medium) var(--ease-standard); }
+.stack.refreshing { opacity: 0.72; }
+
+/* A full-width panel has room for the larger countdown the single-direction column uses. */
+.hw-big { font-size: 96px; }
+
+.hw-note { margin-top: 4px; color: var(--status-scheduled); font-weight: 700; }
+.hw-hero[data-status="delayed"] .hw-note { color: var(--pink); }
+.hw-none {
+  margin-top: 14px;
+  font-family: var(--mono-font);
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* A canceled bus is listed, crossed out, and counts toward nothing. */
+.hw-row[data-status="canceled"] .hw-row-eta,
+.hw-row[data-status="canceled"] .hw-row-arr { text-decoration: line-through; color: var(--text-tertiary); }
+.hw-row[data-status="canceled"] .hw-row-gap { color: var(--pink); font-weight: 800; }
+
+.hw-foot-src { margin-top: 2px; }
+
+/* A full-width row would put Δ at the right edge, under the floating buttons; keep it beside ARR. */
+.hw-table-head,
+.hw-row { grid-template-columns: 44px 64px 40px minmax(0, 1fr); }

@@ -45,7 +45,7 @@
                     } @else if (arrival.isSch === '1') {
                       <span class="flag flag-scheduled"> · Scheduled</span>
                     }
-                    <span class="meta-extra">@if (prefs.showApiTimestamp()) {<span>API {{ arrival.apiArrivalTime }}</span>}@if (prefs.showDistance() && arrival.distance) {<span>{{ arrival.distance }}</span>}</span>
+                    <span class="meta-extra">@if (prefs.showDistance() && arrival.distance) {<span>{{ arrival.distance }}</span>}</span>
                   </span>
                 </span>
               </a>

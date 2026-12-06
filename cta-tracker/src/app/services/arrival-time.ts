@@ -85,11 +85,13 @@ export function busArrivalTimes(
   prd: BusPrediction,
   receivedAt: number,
   now: number
-): { prdctdn: string; apiArrivalTime: string } {
+): { prdctdn: string; apiArrivalTime: string; arrivalEpochMs: number } {
   const baseMinutes = prd.dly ? busMinutesBetween(prd.tmstmp, prd.prdtm) : parseInt(prd.prdctdn, 10);
   const arrivalEpochMs = receivedAt + baseMinutes * 60_000;
   return {
     prdctdn: isNaN(baseMinutes) ? prd.prdctdn : countdownLabel(arrivalEpochMs - now),
-    apiArrivalTime: formatClockTime(parseBusTime(prd.prdtm))
+    apiArrivalTime: formatClockTime(parseBusTime(prd.prdtm)),
+    // NaN when the countdown could not be read; the board styles print it as `--:--`.
+    arrivalEpochMs
   };
 }

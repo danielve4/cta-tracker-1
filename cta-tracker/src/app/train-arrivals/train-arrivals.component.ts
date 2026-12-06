@@ -1,22 +1,23 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { TrainService } from '../services/train.service';
-import { TrainApiResponse, TRAIN_LINE_CSS_MAP, TRAIN_ROUTE_ID_TO_LINE_NAME } from '../trainResponse';
+import { TrainApiResponse, TRAIN_LINE_CSS_MAP, TRAIN_LINE_TEXT_COLOR_MAP, TRAIN_ROUTE_ID_TO_LINE_NAME } from '../trainResponse';
 import { FavoritesService } from '../services/favorites.service';
 import { ClockService } from '../services/clock.service';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
 import { parseTrainTime, formatClockTime, countdownLabel } from '../services/arrival-time';
 import { trainDistanceLabel } from '../services/distance';
 import { Favorite } from '../services/Favorite';
-import { TimeuntilPipe } from '../timeuntil.pipe';
 import { StopViewTrackerService } from '../services/prediction/stop-view-tracker.service';
 import { ArrivalGroup, TrainArrivalDisplay, groupTrainArrivals } from './train-arrival-groups';
 import { destinationStations, matchDestinationArrival, shortStationName } from './destination-eta';
 import { TrainArrivalColumnsComponent } from './columns/train-arrival-columns.component';
 import { ApproachComponent } from './approach/approach.component';
+import { StackedHeadwayComponent } from '../stacked-headway/stacked-headway.component';
+import { trainHeadwayGroups } from '../stacked-headway/stacked-headway';
 import { isSideBySide } from '../services/arrivals-layout';
 import { AlertsService } from '../services/alerts.service';
 import {
@@ -26,14 +27,10 @@ import { AlertsBannerComponent } from '../alerts-banner/alerts-banner.component'
 import { ArtService } from '../services/art.service';
 import { artworkByline } from '../services/art/art-catalog';
 import { linePaint } from '../services/art/art-paint';
-import { ROW_MARK_ASPECT, galleryGround } from '../services/art/gallery-ground';
-import { countdownMinutes, soonestArrival } from '../services/art/art-moment';
-import { arrivalMark } from '../services/texture/brush-stroke';
+import { galleryGround } from '../services/art/gallery-ground';
+import { soonestArrival } from '../services/art/art-moment';
 import { ThemeService } from '../services/theme.service';
 import { ArtPlateComponent } from '../art-plate/art-plate.component';
-
-/** How a listed train is drawn. The first that applies wins, in this order. */
-type ArrivalStatus = 'due' | 'delayed' | 'scheduled' | 'live';
 
 @Component({
   selector: 'app-train-arrivals',
@@ -51,7 +48,7 @@ type ArrivalStatus = 'due' | 'delayed' | 'scheduled' | 'live';
     '[style.--title-mark]': 'ground().titleMark'
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, TimeuntilPipe, RouterLink, TrainArrivalColumnsComponent, ApproachComponent, AlertsBannerComponent, ArtPlateComponent]
+  imports: [DatePipe, TrainArrivalColumnsComponent, ApproachComponent, StackedHeadwayComponent, AlertsBannerComponent, ArtPlateComponent]
 })
 export class TrainArrivalsComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -134,8 +131,6 @@ export class TrainArrivalsComponent {
     const id = this.destinationId();
     return id ? this.destinationOptions().find(option => option.id === id) ?? null : null;
   });
-  /** For the list's own destination line; the other layouts use `destinationTimeLabel`. */
-  readonly clockTime = formatClockTime;
   destinationChipText = computed(() => {
     const destination = this.destination();
     return destination ? `To ${shortStationName(destination.name)}` : 'Destination';
@@ -197,8 +192,8 @@ export class TrainArrivalsComponent {
       });
 
       // Read inside the callback so flipping the setting re-orders the groups live: the column and
-      // approach layouts need a direction on the same side at every station, the list keeps its
-      // A-Z order. The swap is per line, so it holds at every station on this line and no other.
+      // approach layouts need a direction on the same side at every station. Stacked re-orders
+      // its panels itself (destination first, then trDr; see stackedTrainOrder). The swap is per line, so it holds at every station on this line and no other.
       const order = isSideBySide(this.prefs.arrivalsLayout()) ? 'direction' : 'label';
       const swapped = order === 'direction' && this.prefs.isLineSwapped(this.routeId());
       return { groups: groupTrainArrivals(displays, order, swapped), error: undefined };
@@ -207,6 +202,9 @@ export class TrainArrivalsComponent {
   });
 
   arrivalGroups = computed(() => this.processed().groups);
+  /** The Stacked layout's panels: the Headway look, one direction above the other. */
+  headwayGroups = computed(() => trainHeadwayGroups(this.arrivalGroups() ?? [], this.stationId(),
+    rt => TRAIN_LINE_TEXT_COLOR_MAP[rt] ?? '#FFFFFF'));
   /** The soonest train in either direction; the art plate is scaled to this wait. */
   nextArrival = computed(() => soonestArrival((this.arrivalGroups() ?? []).flatMap(group =>
     group.arrivals.map(arrival => ({ countdown: arrival.countdown, destination: arrival.destNm })))));
@@ -255,23 +253,6 @@ export class TrainArrivalsComponent {
 
     const intervalId = setInterval(() => this.reload(), this.refreshInterval);
     this.destroyRef.onDestroy(() => clearInterval(intervalId));
-  }
-
-  protected statusOf(arrival: TrainArrivalDisplay): ArrivalStatus {
-    return arrival.countdown === 'DUE' ? 'due'
-      : arrival.isDly === '1' ? 'delayed'
-      : arrival.isSch === '1' ? 'scheduled'
-      : 'live';
-  }
-
-  /**
-   * The mark under a train's countdown. Seeded by the run, so a train keeps its own stroke all the
-   * way in, and loaded by the wait, so the stroke fills as it gets closer. A run that is only on
-   * the timetable is hatched in pencil instead.
-   */
-  protected markFor(arrival: TrainArrivalDisplay): string {
-    const kind = this.statusOf(arrival) === 'scheduled' ? 'pencil' : 'paint';
-    return arrivalMark(`${arrival.rt}:${arrival.rn}`, kind, countdownMinutes(arrival.countdown), ROW_MARK_ASPECT);
   }
 
   getArrivals(): void {

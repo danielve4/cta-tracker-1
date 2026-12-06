@@ -20,83 +20,51 @@
   }
   <app-alerts-banner [alerts]="alerts()" />
 </div>
-<ul class="cols-4 arrivals-list">
-  @defer (on idle) {
-    @if (isInitialLoading()) {
-      @for (card of skeletonCards; track card) {
-        <li class="arrival-card skeleton-card" aria-hidden="true">
-          <div class="arrival-link">
-          <div class="arrival-count skeleton-count"></div>
-          <div class="arrival-details skeleton-details">
-            <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
-            <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
-          </div>
-        </div>
-      </li>
+@defer (on idle) {
+  @if (isInitialLoading()) {
+    <app-stacked-headway class="cols-4" [loading]="true" vehicle="bus" />
+  } @else {
+    @if (error(); as errors) {
+      @for (anError of errors; track anError.msg) {
+        <p class="cols-4 error-message">{{ anError.msg }}</p>
       }
     }
-    @if (!isInitialLoading()) {
-      @if (error(); as errors) {
-        @for (anError of errors; track anError.msg) {
-          <li class="error-message">{{ anError.msg }}</li>
-        }
-      }
-      @if (vehicles(); as vehicles) {
-        @for (vehicle of vehicles; track vehicle.vid) {
-          <li class="arrival-card" [class.loading]="refreshing()"
-              [attr.data-status]="statusOf(vehicle)" [style.--mark]="markFor(vehicle)">
-            <a [routerLink]="['/follow', vehicle.vid]" [queryParams]="{from: forStopId()}" class="arrival-link">
-              <div class="arrival-count">
-                <span class="countdown-value">{{ vehicle.prdctdn === 'DUE' ? 'Due' : vehicle.prdctdn }}</span>
-                <span class="countdown-unit">{{ vehicle.prdctdn | timeuntil:'minutes' }}</span>
-              </div>
-              <div class="arrival-details">
-                <span class="arrival-destination">To {{ vehicle.des }}</span>
-                <span class="arrival-route">Route {{ vehicle.rt }}</span>
-                <span class="arrival-time">{{ vehicle.prdctdn | timeuntil:'time' }}</span>
-                @if (prefs.showApiTimestamp()) {
-                  <span class="arrival-meta">API {{ vehicle.apiArrivalTime }}</span>
-                }
-                @if (prefs.showDistance() && vehicle.distance) {
-                  <span class="arrival-meta">{{ vehicle.distance }}</span>
-                }
-                @if (vehicle.change; as change) {
-                  <span class="arrival-status" [class]="'status-' + change.kind">{{ change.label }}</span>
-                }
-              </div>
-            </a>
-          </li>
-        }
-      }
+    @if (vehicles()) {
+      <app-stacked-headway class="cols-4" [groups]="headwayGroups()" vehicle="bus"
+                           [refreshing]="refreshing()" />
     }
-  } @placeholder {
-    @for (card of skeletonCards; track card) {
-      <li class="arrival-card skeleton-card" aria-hidden="true">
-        <div class="arrival-link">
-          <div class="arrival-count skeleton-count"></div>
-          <div class="arrival-details skeleton-details">
-            <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
-            <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
-          </div>
-        </div>
-      </li>
-    }
-  } @loading {
-    @for (card of skeletonCards; track card) {
-      <li class="arrival-card skeleton-card" aria-hidden="true">
-        <div class="arrival-link">
-          <div class="arrival-count skeleton-count"></div>
-          <div class="arrival-details skeleton-details">
-            <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
-            <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
-          </div>
-        </div>
-      </li>
-    }
-  } @error {
-    <li class="error-message">Could not load arrivals.</li>
   }
-</ul>
+} @placeholder {
+  <ul class="cols-4 arrivals-list">
+    @for (card of skeletonCards; track card) {
+      <li class="arrival-card skeleton-card" aria-hidden="true">
+        <div class="arrival-link">
+          <div class="arrival-count skeleton-count"></div>
+          <div class="arrival-details skeleton-details">
+            <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
+            <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
+          </div>
+        </div>
+      </li>
+    }
+  </ul>
+} @loading {
+  <ul class="cols-4 arrivals-list">
+    @for (card of skeletonCards; track card) {
+      <li class="arrival-card skeleton-card" aria-hidden="true">
+        <div class="arrival-link">
+          <div class="arrival-count skeleton-count"></div>
+          <div class="arrival-details skeleton-details">
+            <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
+            <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
+          </div>
+        </div>
+      </li>
+    }
+  </ul>
+} @error {
+  <p class="cols-4 error-message">Could not load arrivals.</p>
+}
 @if (!isFavorite()) {
   <button class="fab button-favorite" [class.favorited]="favorited()" (click)="addToFavorite()" aria-label="Add to favorites">
     <svg class="fab-icon" viewBox="0 0 24 24" fill="currentColor">

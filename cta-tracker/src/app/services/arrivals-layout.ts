@@ -11,7 +11,8 @@ export const TRAIN_ARRIVALS_COLUMN_STYLE_KEY = 'train-arrivals-column-style';
 export const TRAIN_ARRIVALS_SWAPPED_LINES_KEY = 'train-arrivals-swapped-lines';
 
 /**
- * `'list'` is the stacked cards; `'columns'` puts each direction in its own column, drawn in one
+ * `'list'` is Stacked: the Headway column style's look with the directions one above the other
+ * (`stacked-headway/`), the one layout bus arrivals use too; `'columns'` puts each direction in its own column, drawn in one
  * of the column styles below; `'approach'` draws the line itself, with the station in the middle
  * and each direction's trains closing in from its own side.
  */
@@ -21,7 +22,7 @@ export const DEFAULT_ARRIVALS_LAYOUT: ArrivalsLayout = 'list';
 
 /** The layout picker's source of truth, in the order Settings shows them. */
 export const ARRIVALS_LAYOUTS: ReadonlyArray<{ id: ArrivalsLayout; title: string; blurb: string }> = [
-  { id: 'list',     title: 'Stacked',  blurb: 'One card per train, directions one above the other.' },
+  { id: 'list',     title: 'Stacked',  blurb: 'The Headway look, directions one above the other. Buses always use it.' },
   { id: 'columns',  title: 'Columns',  blurb: 'Each direction side by side, in the style below.' },
   { id: 'approach', title: 'Approach', blurb: 'The line itself, with trains closing in on your station.' }
 ];
@@ -64,7 +65,7 @@ export function parseColumnStyle(raw: string | null | undefined): ColumnStyle {
     : DEFAULT_COLUMN_STYLE;
 }
 
-/** Only `'list'` keeps the A-Z order; every other layout places each direction on a fixed side. */
+/** Only `'list'` stacks its directions; every other layout places each direction on a fixed side. */
 export function isSideBySide(layout: ArrivalsLayout): boolean {
   return layout !== 'list';
 }

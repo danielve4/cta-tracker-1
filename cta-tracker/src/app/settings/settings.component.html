@@ -15,15 +15,15 @@
 <!-- Arrivals -->
 <section class="cols-4 settings-section">
   <h2 class="section-title">Arrivals</h2>
-  <p class="section-description">Extra detail beneath each arrival: the raw time reported by the CTA API, and how far the vehicle still is from the stop. Train distances are straight-line estimates, shown with a ~. The train layout sets how a station's two directions are shown: stacked, side by side in columns (pick a style below), or drawn on the line as trains approach.</p>
+  <p class="section-description">How far the vehicle still is from the stop, and on the follow screens the raw time reported by the CTA API. Train distances are straight-line estimates, shown with a ~. The train layout sets how a station's two directions are shown: stacked, side by side in columns (pick a style below), or drawn on the line as trains approach.</p>
   <div class="settings-row">
     <div class="settings-row-label">
-      <span class="settings-row-title">Show API Timestamp</span>
+      <span class="settings-row-title">API Time on Follow Screens</span>
       <span class="settings-row-subtitle">{{ prefs.showApiTimestamp() ? 'On' : 'Off' }}</span>
     </div>
     <app-toggle-switch
       [checked]="prefs.showApiTimestamp()"
-      label="Show API timestamp"
+      label="Show API time on follow screens"
       (toggled)="prefs.toggleApiTimestamp()" />
   </div>
   <div class="settings-row">

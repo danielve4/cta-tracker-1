@@ -2,7 +2,7 @@
   @case ('card') { <app-alert-card [alerts]="alerts()" /> }
   @case ('capsule') { <app-alert-capsule [alerts]="alerts()" /> }
   @case ('margin-note') { <app-alert-margin-note [alerts]="alerts()" /> }
-  @case ('counter') { <app-alert-counter [alerts]="alerts()" /> }
+  @case ('ticker') { <app-alert-ticker [alerts]="alerts()" /> }
   @case ('toast') { <app-alert-toast [alerts]="alerts()" /> }
-  @default { <app-alert-ticker [alerts]="alerts()" /> }
+  @default { <app-alert-counter [alerts]="alerts()" /> }
 }

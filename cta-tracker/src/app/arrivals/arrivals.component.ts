@@ -1,10 +1,10 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { BusService } from '../services/bus.service';
-import { BustimeResponse, Prd, Error } from '../busResponse';
+import { BustimeResponse, Error } from '../busResponse';
 import { FavoritesService } from '../services/favorites.service';
 import { ClockService } from '../services/clock.service';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
@@ -13,7 +13,6 @@ import { BusChange, busChange, forRiders, isCanceled } from '../services/bus-cha
 import { formatDistance } from '../services/distance';
 import { BusDetoursResponse, activeDetours, detourAlerts } from '../services/bus-detours';
 import { Favorite } from '../services/Favorite';
-import { TimeuntilPipe } from '../timeuntil.pipe';
 import { StopViewTrackerService } from '../services/prediction/stop-view-tracker.service';
 import { AlertsService } from '../services/alerts.service';
 import { CtaAlertsResponse, ServiceAlert, normalizeAlerts, sortBySeverity } from '../services/alerts/alert-model';
@@ -21,15 +20,15 @@ import { AlertsBannerComponent } from '../alerts-banner/alerts-banner.component'
 import { ArtService } from '../services/art.service';
 import { artworkByline } from '../services/art/art-catalog';
 import { busPaint } from '../services/art/art-paint';
-import { ROW_MARK_ASPECT, galleryGround } from '../services/art/gallery-ground';
-import { countdownMinutes, soonestArrival } from '../services/art/art-moment';
-import { arrivalMark } from '../services/texture/brush-stroke';
+import { galleryGround } from '../services/art/gallery-ground';
+import { soonestArrival } from '../services/art/art-moment';
 import { ThemeService } from '../services/theme.service';
 import { ArtPlateComponent } from '../art-plate/art-plate.component';
+import { StackedHeadwayComponent } from '../stacked-headway/stacked-headway.component';
+import { BusHeadwayInput, busHeadwayGroups } from '../stacked-headway/stacked-headway';
 
-interface BusArrivalDisplay extends Prd {
+interface BusArrivalDisplay extends BusHeadwayInput {
   apiArrivalTime: string;
-  distance: string;
   /** What CTA changed about this bus (canceled, express, short trip...), or null. */
   change: BusChange | null;
 }
@@ -49,7 +48,7 @@ interface BusArrivalDisplay extends Prd {
     '[style.--title-mark]': 'ground().titleMark'
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, TimeuntilPipe, RouterLink, AlertsBannerComponent, ArtPlateComponent]
+  imports: [DatePipe, AlertsBannerComponent, ArtPlateComponent, StackedHeadwayComponent]
 })
 export class ArrivalsComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -152,6 +151,12 @@ export class ArrivalsComponent {
       }));
   });
 
+  /**
+   * The Stacked layout's panels: the Headway look, one per route and direction. A bus has no line
+   * colour, so the ticks and code chip take the artwork's paint, with the wall as their ink.
+   */
+  headwayGroups = computed(() => busHeadwayGroups(this.vehicles() ?? [], this.forStopId(), this.paint(), this.ground().wall));
+
   /** The soonest bus that is still coming; the art plate is scaled to this wait. */
   nextArrival = computed(() => soonestArrival((this.vehicles() ?? [])
     .filter(vehicle => !isCanceled(vehicle))
@@ -200,21 +205,6 @@ export class ArrivalsComponent {
 
     const intervalId = setInterval(() => this.reload(), this.refreshInterval);
     this.destroyRef.onDestroy(() => clearInterval(intervalId));
-  }
-
-  protected statusOf(vehicle: BusArrivalDisplay): 'canceled' | 'due' | 'delayed' | 'live' {
-    if (vehicle.change?.kind === 'canceled') {
-      return 'canceled';
-    }
-    return vehicle.prdctdn === 'DUE' ? 'due' : vehicle.change?.kind === 'delayed' ? 'delayed' : 'live';
-  }
-
-  /**
-   * The mark under a bus's countdown. Seeded by the vehicle, so a bus keeps its own stroke all the
-   * way in, and loaded by the wait, so the stroke fills as it gets closer.
-   */
-  protected markFor(vehicle: BusArrivalDisplay): string {
-    return arrivalMark(`bus:${vehicle.vid}`, 'paint', countdownMinutes(vehicle.prdctdn), ROW_MARK_ASPECT);
   }
 
   getArrivals(): void {

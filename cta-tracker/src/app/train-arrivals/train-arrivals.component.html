@@ -59,19 +59,7 @@
     } @else if (prefs.arrivalsLayout() === 'approach') {
       <app-train-arrival-approach class="cols-4" [loading]="true" [stationId]="stationId()" />
     } @else {
-      <ul class="cols-4 arrivals-list">
-        @for (card of skeletonCards; track card) {
-          <li class="arrival-card skeleton-card" aria-hidden="true">
-            <div class="arrival-link">
-          <div class="arrival-count skeleton-count"></div>
-          <div class="arrival-details skeleton-details">
-            <span class="skeleton-line skeleton-line-title skeleton-surface"></span>
-            <span class="skeleton-line skeleton-line-time skeleton-surface"></span>
-          </div>
-        </div>
-      </li>
-        }
-      </ul>
+      <app-stacked-headway class="cols-4" [loading]="true" vehicle="train" />
     }
   }
   @if (!isInitialLoading()) {
@@ -86,42 +74,8 @@
         <app-train-arrival-approach class="cols-4" [groups]="groups"
                                     [stationId]="stationId()" [refreshing]="refreshing()" />
       } @else {
-        @for (group of groups; track group.key) {
-          <h3 class="cols-4 direction-label">{{ group.directionLabel }}</h3>
-          <ul class="cols-4 arrivals-list">
-            @for (arrival of group.arrivals; track arrival.rn + arrival.stpId) {
-              <li class="arrival-card" [class.loading]="refreshing()"
-                  [attr.data-status]="statusOf(arrival)" [style.--mark]="markFor(arrival)">
-                <a [routerLink]="['/train-follow', arrival.rn]" [queryParams]="{from: stationId(), rt: arrival.rt}" class="arrival-link">
-                  <div class="arrival-count">
-                    <span class="countdown-value">{{ arrival.countdown === 'DUE' ? 'Due' : arrival.countdown }}</span>
-                    <span class="countdown-unit">{{ arrival.countdown | timeuntil:'minutes' }}</span>
-                  </div>
-                  <div class="arrival-details">
-                    <span class="arrival-destination">To {{ arrival.destNm }}</span>
-                    <span class="arrival-time">{{ arrival.countdown | timeuntil:'time' }}</span>
-                    @if (prefs.showApiTimestamp()) {
-                      <span class="arrival-meta">API {{ arrival.apiArrivalTime }}</span>
-                    }
-                    @if (prefs.showDistance() && arrival.distance) {
-                      <span class="arrival-meta">{{ arrival.distance }}</span>
-                    }
-                    @if (arrival.isDly === '1') {
-                      <span class="arrival-status status-delayed">Delayed</span>
-                    } @else if (arrival.isFlt === '1') {
-                      <span class="arrival-status status-scheduled">Tracking fault, may not be running</span>
-                    } @else if (arrival.isSch === '1') {
-                      <span class="arrival-status status-scheduled">Scheduled time, not live</span>
-                    }
-                    @if (arrival.destination; as destination) {
-                      <span class="arrival-dest-eta">Reaches {{ destination.name }} <span class="nowrap">at {{ clockTime(destination.epochMs) }},</span> <span class="nowrap">a {{ destination.rideMinutes }} min ride</span></span>
-                    }
-                  </div>
-                </a>
-              </li>
-            }
-          </ul>
-        }
+        <app-stacked-headway class="cols-4" [groups]="headwayGroups()" vehicle="train"
+                             [refreshing]="refreshing()" />
       }
     }
   }

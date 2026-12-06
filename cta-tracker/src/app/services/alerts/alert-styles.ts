@@ -9,18 +9,19 @@ export const TOAST_DISMISSED_KEY = 'arrivals-alert-toast-dismissed';
 
 export type AlertStyle = 'ticker' | 'card' | 'capsule' | 'margin-note' | 'counter' | 'toast';
 
-export const DEFAULT_ALERT_STYLE: AlertStyle = 'ticker';
+export const DEFAULT_ALERT_STYLE: AlertStyle = 'counter';
 
 /**
  * The Settings picker's source of truth, in the order it shows them. Keep it in sync with the
- * switcher in `alerts-banner`: a style listed here but not handled there renders the default.
+ * switcher in `alerts-banner`: a style listed here but not handled there renders the default
+ * (Counter).
  */
 export const ALERT_STYLES: ReadonlyArray<{ id: AlertStyle; title: string; blurb: string }> = [
+  { id: 'counter',     title: 'Counter',     blurb: 'A count by the stop name. Tap for details.' },
   { id: 'ticker',      title: 'Ticker',      blurb: 'One quiet line. Headlines take turns.' },
   { id: 'card',        title: 'Card',        blurb: 'Grouped rows with a severity rail.' },
   { id: 'capsule',     title: 'Capsule',     blurb: 'A black pill that opens into a panel.' },
   { id: 'margin-note', title: 'Margin Note', blurb: 'No box. An editorial note in serif.' },
-  { id: 'counter',     title: 'Counter',     blurb: 'A count by the stop name. Tap for details.' },
   { id: 'toast',       title: 'Toast',       blurb: 'Drops in from the top, then tucks away.' }
 ];
 

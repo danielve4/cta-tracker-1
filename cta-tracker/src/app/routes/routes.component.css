@@ -99,3 +99,11 @@ a {
   display:flex;
   align-items:center;
 }
+
+/* Where the search box lands when it is scrolled to the top on focus: a little air above it, and
+   room for its floating label. */
+.search-form { scroll-margin-top: 24px; }
+
+/* While searching, the list holds a screen's height so the page never shrinks under the scroll
+   position as results narrow (see RoutesComponent.holdSpace). dvh where supported, vh before. */
+.route-results.holding-space { min-height: 100vh; min-height: 100dvh; }
