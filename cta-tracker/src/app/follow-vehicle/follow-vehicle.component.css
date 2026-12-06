@@ -153,6 +153,12 @@ a.prediction-row:focus-visible {
   font-weight: 700;
 }
 
+/* A moved time is only small print; the other changes mean the rider should not count on the bus. */
+.delayed.shifted {
+  background-color: transparent;
+  color: var(--text-secondary);
+}
+
 .loading {
   animation: loading 0.5s linear 1;
 }

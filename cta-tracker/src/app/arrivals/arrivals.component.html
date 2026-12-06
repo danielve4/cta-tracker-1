@@ -60,8 +60,8 @@
                 @if (prefs.showDistance() && vehicle.distance) {
                   <span class="arrival-meta">{{ vehicle.distance }}</span>
                 }
-                @if (vehicle.dly) {
-                  <span class="arrival-status status-delayed">Delayed</span>
+                @if (vehicle.change; as change) {
+                  <span class="arrival-status" [class]="'status-' + change.kind">{{ change.label }}</span>
                 }
               </div>
             </a>
