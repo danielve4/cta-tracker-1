@@ -23,3 +23,7 @@
 .hw-row[data-status="canceled"] .hw-row-gap { color: var(--pink); font-weight: 800; }
 
 .hw-foot-src { margin-top: 2px; }
+
+/* A full-width row would put Δ at the right edge, under the floating buttons; keep it beside ARR. */
+.hw-table-head,
+.hw-row { grid-template-columns: 44px 64px 40px minmax(0, 1fr); }
