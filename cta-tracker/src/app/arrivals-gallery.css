@@ -147,7 +147,7 @@
   background-image: var(--linen);
 }
 /* Room for the two floating buttons and the nav under the last sheet. */
-.arrivals-list:last-of-type { margin-bottom: calc(56px + 32px); }
+.arrivals-list:last-of-type { margin-bottom: calc(56px + 48px); }
 
 .error-message { padding: 16px; color: var(--note-delayed); font-size: 15px; font-weight: 600; line-height: 1.4; }
 
@@ -289,7 +289,7 @@
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 /* Floating buttons */
-.button-favorite { bottom: calc(72px + 16px + 52px + 12px); }
+.button-favorite { bottom: calc(72px + 16px + 16px + 52px + 12px); }
 .favorited { animation: favorited 0.5s var(--ease-decelerate) 1; }
 .refreshing { animation: refreshSpin 0.6s var(--ease-decelerate) 1; }
 @keyframes favorited { 0% { transform: scale(1); } 20% { transform: scale(1.4); } 85%, 100% { transform: scale(0); } }

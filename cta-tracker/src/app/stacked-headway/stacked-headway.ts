@@ -220,12 +220,35 @@ export function countdownDigits(countdown: string): string {
 }
 
 /** The hero's line under the countdown, with no dot separators: "TO HOWARD, ARRIVES 14:32". */
-export function heroLine(arrival: HeadwayArrival, showDistance: boolean): string {
-  const parts = [`To ${arrival.destNm}`, `arrives ${clock24(arrival.arrivalEpochMs)}`];
+export function heroMeta(arrival: HeadwayArrival, showDistance: boolean): string {
+  const parts = [`Arrives ${clock24(arrival.arrivalEpochMs)}`];
   if (showDistance && arrival.distance) {
     parts.push(arrival.distance);
   }
   return parts.join(', ');
+}
+
+/**
+ * Where a panel's arrivals normally go, so one going somewhere else can be marked: the terminal the
+ * header names ("Forest Park-bound" is Forest Park), else the one most of them share. Null when no
+ * destination stands out, in which case none is marked.
+ */
+export function usualDestination(label: string, arrivals: readonly { destNm: string }[]): string | null {
+  const counts = new Map<string, number>();
+  for (const { destNm } of arrivals) {
+    counts.set(destNm, (counts.get(destNm) ?? 0) + 1);
+  }
+  const named = label.toLowerCase();
+  for (const destNm of counts.keys()) {
+    if (destNm && named.startsWith(destNm.toLowerCase())) {
+      return destNm;
+    }
+  }
+  const ranked = [...counts].sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 0 || (ranked.length > 1 && ranked[0][1] === ranked[1][1])) {
+    return null;
+  }
+  return ranked[0][0];
 }
 
 /** The Δ column for `later[index]`: minutes after the arrival before it, or null. */
