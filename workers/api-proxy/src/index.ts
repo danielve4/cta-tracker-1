@@ -40,6 +40,8 @@ const UNREACHABLE = 'Unable to reach CTA services.';
 const ROUTE_PATTERN = /^[A-Za-z0-9]{1,6}$/;
 const DIRECTION_PATTERN = /^[A-Za-z0-9 ]{1,40}$/;
 const ID_PATTERN = /^\d{1,8}$/;
+// Bus Tracker's getpredictions takes up to ten stop ids at once.
+const BUS_STOPS_PATTERN = /^\d{1,8}(,\d{1,8}){0,9}$/;
 // Train Tracker takes up to four comma-separated station map ids (or stop ids) at once.
 const TRAIN_STOPS_PATTERN = /^\d{1,8}(,\d{1,8}){0,3}$/;
 // ttpositions takes up to eight line codes (Red, Blue, Brn, G, Org, P, Pink, Y).
@@ -88,14 +90,21 @@ const ROUTES: Record<string, ApiRoute> = {
     params: { route: ROUTE_PATTERN, direction: DIRECTION_PATTERN },
     call: (q, env, upstream) => bus('getstops', { rt: q.route, dir: q.direction }, env, upstream)
   },
+  // One stop for the arrivals screen, or up to ten for follow-a-bus when CTA loses the bus by id.
   '/busstoparrivals': {
-    params: { stopId: ID_PATTERN },
+    params: { stopId: BUS_STOPS_PATTERN },
     call: (q, env, upstream) => bus('getpredictions', { stpid: q.stopId }, env, upstream)
   },
   // Seconds in the timestamps, as node/bus.js asked for; the Holiday Bus reads them.
   '/busfollow': {
     params: { vehicleId: ID_PATTERN },
     call: (q, env, upstream) => bus('getpredictions', { vid: q.vehicleId, tmres: 's' }, env, upstream)
+  },
+  // Every stop pattern of a route, in route order (getstops lists stops by name). The app keeps a
+  // copy for a day, like its stop lists; nothing is cached here.
+  '/buspatterns': {
+    params: { route: ROUTE_PATTERN },
+    call: (q, env, upstream) => bus('getpatterns', { rt: q.route }, env, upstream)
   },
   '/trainstoparrivals': {
     params: { stopId: TRAIN_STOPS_PATTERN },

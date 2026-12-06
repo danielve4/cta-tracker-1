@@ -4,6 +4,7 @@ import { BustimeResponse, Direction } from '../busResponse';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { storedList } from './stored-list';
+import { PatternsResponse, slimPatterns } from './bus-follow-fallback';
 import { environment } from '../../environments/environment';
 
 @Injectable({
@@ -18,6 +19,7 @@ export class BusService {
   private readonly arrivalsURL = `${this.baseURL}/busstoparrivals`;
   private readonly followURL = `${this.baseURL}/busfollow`;
   private readonly detoursURL = `${this.baseURL}/busdetours`;
+  private readonly patternsPath = 'buspatterns';
 
   constructor(private http: HttpClient) {}
 
@@ -42,6 +44,24 @@ export class BusService {
 
   arrivalsUrl(stopId: number): string {
     return `${this.arrivalsURL}?stopId=${stopId}`;
+  }
+
+  /** Arrivals at up to ten stops in one call, for following a bus that CTA lost by id. */
+  stopsArrivalsUrl(stopIds: readonly string[]): string {
+    return `${this.arrivalsURL}?stopId=${stopIds.join(',')}`;
+  }
+
+  /**
+   * A route's stop patterns, in the order buses serve the stops: the saved copy, refreshed in the
+   * background once it is a day old, like the stop lists.
+   */
+  patterns(route: string): Observable<PatternsResponse> {
+    const path = `${this.patternsPath}?route=${route}`;
+    return storedList<PatternsResponse>({
+      key: path,
+      fetch: () => this.http.get<PatternsResponse>(`${this.baseURL}/${path}`).pipe(map(slimPatterns)),
+      isValid: response => !response.error && !!response.ptr?.length
+    });
   }
 
   followUrl(vehicleId: number): string {

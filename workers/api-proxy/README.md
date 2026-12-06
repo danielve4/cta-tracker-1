@@ -20,7 +20,8 @@ base URL (`environment.ctaBaseURL`).
 | `GET /busroutes` | v3 `getroutes` |
 | `GET /busroutedirections?route=22` | v3 `getdirections` (answers `{ id, name }` per direction) |
 | `GET /busroutestops?route=22&direction=Northbound` | v3 `getstops` (`dir` is the direction's id) |
-| `GET /busstoparrivals?stopId=8388` | v3 `getpredictions?stpid=` |
+| `GET /busstoparrivals?stopId=8388` | v3 `getpredictions?stpid=` (up to ten ids, comma-separated) |
+| `GET /buspatterns?route=77` | v3 `getpatterns?rt=` (stops in route order; the app keeps a copy for a day) |
 | `GET /busfollow?vehicleId=4374` | v3 `getpredictions?vid=&tmres=s` |
 | `GET /trainstoparrivals?stopId=40570,40790` | `ttarrivals.aspx?mapid=` (up to four ids) |
 | `GET /trainfollow?vehicleId=1225` | `ttfollow.aspx?runnumber=` |

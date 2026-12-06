@@ -187,7 +187,9 @@ function busArrival(bus: BusHeadwayInput, stopId: number | string): HeadwayArriv
     // Canceled and delayed already show as the row's status; the rest need their words.
     note: bus.change && bus.change.kind !== 'canceled' && bus.change.kind !== 'delayed' ? bus.change.label : null,
     distance: bus.distance,
-    link: { commands: ['/follow', bus.vid], queryParams: { from: stopId } },
+    // The route, direction and destination ride along so the follow screen can name the bus, and
+    // look it up at nearby stops, even when CTA stops answering for it by number.
+    link: { commands: ['/follow', bus.vid], queryParams: { from: stopId, rt: bus.rt, dir: bus.rtdir, des: bus.des } },
     ariaLabel: spoken(label, bus.prdctdn, bus.des, status, status === 'canceled' ? undefined : bus.destination),
     // A canceled bus reaches nothing, whatever CTA still predicts for it.
     ...(bus.destination && status !== 'canceled' && { destination: bus.destination })

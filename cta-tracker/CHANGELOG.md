@@ -4,6 +4,11 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.11.0 (2026-12-06)
+
+- When CTA stops answering for a bus you follow, the follow screen now finds it in the arrivals at up to 10 stops along its route and lists those stops, with a note that says so and when CTA last heard from the bus.
+- The follow screen keeps the route, direction and destination at the top even when CTA has nothing on the bus, and says so in plain words instead of showing CTA's error.
+
 ## 1.9.0 (2026-12-06)
 - The bus stop list now marks stops a detour skips, crossed out with the date the detour ends, and stops a detour adds for a while.
 - Stops that share a name, like the two Damen & Roosevelt stops, now show their stop number (the one on the sign) and which side each is on.

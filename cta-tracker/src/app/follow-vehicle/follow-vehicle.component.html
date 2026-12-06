@@ -1,13 +1,29 @@
 <h2 class="cols-4">
-  <span class="route-number">RT {{ routeNumber() }}</span>
+  @if (routeNumber()) {
+    <span class="route-number">RT {{ routeNumber() }}</span>
+  }
   Bus #{{ vehicleId() }} {{ direction() }}
 </h2>
-<p class="cols-4 subheader">To {{ destination() }}</p>
+@if (destination()) {
+  <p class="cols-4 subheader">To {{ destination() }}</p>
+}
+@if (usingFallback()) {
+  <p class="cols-4 fallback-note" role="status">
+    CTA stopped answering for this bus by its number, so these times come from the arrivals at up to
+    {{ fallbackStopLimit }} stops along its route, and only those stops are listed.
+    @if (lastHeardAt()) {
+      CTA last heard from the bus at {{ lastHeardAt() }}.
+    }
+  </p>
+}
 <ul class="cols-4 predictions-list">
   @defer (on idle) {
-    @if (error(); as errors) {
-      @for (anError of errors; track anError.msg) {
-        <li>{{ anError.msg }}</li>
+    @if (message(); as message) {
+      <li class="message">{{ message }}</li>
+    }
+    @if (lookingElsewhere() && !predictions()) {
+      @for (n of placeholderRows; track n) {
+        <li class="a-prediction skeleton-row" aria-hidden="true"></li>
       }
     }
     @if (predictions(); as predictions) {

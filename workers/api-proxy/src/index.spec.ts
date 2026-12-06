@@ -34,6 +34,8 @@ describe('bus calls go to Bus Tracker v3', () => {
     ['/busroutedirections?route=22', 'getdirections', { rt: '22' }],
     ['/busroutestops?route=22&direction=Northbound', 'getstops', { rt: '22', dir: 'Northbound' }],
     ['/busstoparrivals?stopId=8388', 'getpredictions', { stpid: '8388' }],
+    ['/busstoparrivals?stopId=1,2,3,4,5,6,7,8,9,10', 'getpredictions', { stpid: '1,2,3,4,5,6,7,8,9,10' }],
+    ['/buspatterns?route=77', 'getpatterns', { rt: '77' }],
     ['/busfollow?vehicleId=4374', 'getpredictions', { vid: '4374', tmres: 's' }]
   ])('%s asks v3 %s', async (path, call, params) => {
     const upstream = upstreamAnswering({ 'bustime-response': { prd: [] } });
@@ -134,6 +136,8 @@ describe('failures', () => {
     '/busroutestops?route=22',
     '/busroutestops?route=22&direction=North%26bound',
     '/busstoparrivals?stopId=12a',
+    '/busstoparrivals?stopId=1,2,3,4,5,6,7,8,9,10,11',
+    '/buspatterns',
     '/busfollow?vehicleId=',
     '/trainstoparrivals?stopId=1,2,3,4,5',
     '/trainfollow?vehicleId=12%2034',
