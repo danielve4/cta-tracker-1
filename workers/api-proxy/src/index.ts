@@ -3,8 +3,10 @@
 // the app only changes its base URL. The differences: buses come from Bus Tracker v3 (node used v2
 // for everything but /busfollow), every CTA call is https, and the keys are Worker secrets.
 //
-// Nothing is cached anywhere: CTA is asked fresh on every request (`cache: 'no-store'`), and every
-// answer carries `Cache-Control: no-store` so neither the browser nor Cloudflare keeps a copy.
+// Detours are the one thing cached: Cloudflare keeps CTA's getdetours answer for five minutes per
+// route and direction (`DETOUR_CACHE`), since detours change rarely. Everything else is asked fresh on
+// every request (`cache: 'no-store'`). Every answer to the app carries `Cache-Control: no-store`, so the
+// browser never keeps a copy.
 
 import { decodeFeed, type FeedKind } from './gtfs-rt';
 
@@ -58,6 +60,12 @@ const CORS_HEADERS = {
 
 const NO_STORE: RequestInit = { cache: 'no-store' };
 
+/** Cloudflare's own cache for CTA's detours answer: five minutes, successful answers only. */
+export const DETOUR_CACHE_SECONDS = 300;
+const DETOUR_CACHE = {
+  cf: { cacheTtlByStatus: { '200-299': DETOUR_CACHE_SECONDS, '300-599': 0 }, cacheEverything: true }
+} as RequestInit;
+
 type Params = Record<string, string>;
 
 /** One path of the app's API: which query parameters it needs, and how it calls CTA. */
@@ -108,7 +116,7 @@ const ROUTES: Record<string, ApiRoute> = {
           params.rtdir = q.direction;
         }
       }
-      return bus('getdetours', params, env, upstream);
+      return bus('getdetours', params, env, upstream, DETOUR_CACHE);
     }
   },
   '/trainpositions': {
@@ -158,7 +166,7 @@ export async function handleRequest(request: Request, env: Env, upstream: Upstre
 }
 
 /** Bus Tracker v3, answered without its `bustime-response` wrapper, as node/bus.js did. */
-async function bus(call: string, params: Params, env: Env, upstream: Upstream): Promise<Response> {
+async function bus(call: string, params: Params, env: Env, upstream: Upstream, init: RequestInit = NO_STORE): Promise<Response> {
   const url = new URL(`${BUS_URL}/${call}`);
   url.searchParams.set('key', env.CTA_BUS_KEY);
   for (const [name, value] of Object.entries(params)) {
@@ -166,7 +174,10 @@ async function bus(call: string, params: Params, env: Env, upstream: Upstream): 
   }
   url.searchParams.set('format', 'json');
 
-  const response = await upstream(url.toString(), NO_STORE);
+  const response = await upstream(url.toString(), init);
+  if (init !== NO_STORE) {
+    console.log(`${call} cache: ${response.headers.get('cf-cache-status') ?? 'none'}`);
+  }
   if (!response.ok) {
     return jsonError(503, UNREACHABLE);
   }

@@ -266,7 +266,7 @@ Things to know before changing any of it:
 CTA's Customer Alerts API (`transitchicago.com/api/1.0/alerts.aspx`) needs no key but sends no CORS
 headers, so the browser reaches it through the Worker in `workers/alerts-proxy/`, never through
 `node/`. The app reads the Worker's URL from `environment.alertsBaseURL`. The Worker is a thin
-passthrough: it whitelists `routeid` / `stationid`, adds CORS and a 30 s edge cache, and returns
+passthrough: it whitelists `routeid` / `stationid`, adds CORS and a 90 s edge cache, and returns
 CTA's body unchanged. All parsing happens in `services/alerts/alert-model.ts`, so it is unit-tested.
 
 Things to know before changing any of it:
@@ -568,7 +568,7 @@ There are no component or integration tests. Anything involving the router, Inde
 geolocation is verified by driving a real browser instead.
 
 ### Backend Patterns
-- **API proxy**: Bus and train calls go to the Worker in `workers/api-proxy/` (`environment.ctaBaseURL`), which keeps the CTA keys as secrets and caches nothing. The same routes in `node/` are the older v2 proxy and no longer used by the app.
+- **API proxy**: Bus and train calls go to the Worker in `workers/api-proxy/` (`environment.ctaBaseURL`), which keeps the CTA keys as secrets and caches nothing except detours (five minutes in Cloudflare's cache). The same routes in `node/` are the older v2 proxy and no longer used by the app.
 - **Native fetch**: Uses Node.js built-in `fetch()` for HTTP requests (no external HTTP client library).
 - **Static file serving**: Express serves the compiled Angular app from the `public/` directory.
 - **SPA fallback**: Unmatched GET routes fall through to `index.html` for Angular's client-side routing.
@@ -583,7 +583,7 @@ Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); fav
 - `GET /busroutestops?route={id}&direction={id}` — Stops for a route/direction (the direction's v3 id)
 - `GET /busstoparrivals?stopId={id}` — Real-time arrival predictions for a stop
 - `GET /busfollow?vehicleId={id}` — Track a specific bus
-- `GET /busdetours?route={id}&direction={id}` — Bus Tracker v3 detours (both optional; `direction` needs `route`), unwrapped to `{ dtrs }`
+- `GET /busdetours?route={id}&direction={id}` — Bus Tracker v3 detours (both optional; `direction` needs `route`), unwrapped to `{ dtrs }`; Cloudflare caches CTA's answer for five minutes
 
 ### Train
 - `GET /trainstoparrivals?stopId={id}` — Real-time train arrivals

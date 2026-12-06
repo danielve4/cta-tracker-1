@@ -174,6 +174,15 @@ describe('detours, train positions and GTFS Realtime', () => {
     expect(await response.json()).toEqual({ dtrs: [] });
   });
 
+  it('lets Cloudflare cache a successful getdetours answer for five minutes', async () => {
+    const upstream = upstreamAnswering({ 'bustime-response': { dtrs: [] } });
+    const response = await handleRequest(get('/busdetours?route=22'), ENV, upstream);
+    expect(upstream.mock.calls[0][1]).toEqual({
+      cf: { cacheTtlByStatus: { '200-299': 300, '300-599': 0 }, cacheEverything: true }
+    });
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
   it('sends a direction to getdetours only with a route', async () => {
     const upstream = upstreamAnswering({ 'bustime-response': { dtrs: [] } });
     await handleRequest(get('/busdetours?direction=Northbound'), ENV, upstream);

@@ -4,7 +4,7 @@
 export type Upstream = (input: string, init?: RequestInit) => Promise<Response>;
 
 const CTA_ALERTS_URL = 'https://www.transitchicago.com/api/1.0/alerts.aspx';
-const CACHE_SECONDS = 30;
+const CACHE_SECONDS = 90;
 const ALLOWED_METHODS = 'GET, OPTIONS';
 
 // Route ids (Red, Brn, 22, X9), station map ids (40990) and comma lists of them.
