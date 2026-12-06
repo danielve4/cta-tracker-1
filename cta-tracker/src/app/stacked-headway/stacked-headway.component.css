@@ -87,3 +87,30 @@
 .hw-row-flag { font-size: 11px; font-weight: 600; color: var(--status-scheduled); }
 .hw-row-gap { font-size: 14px; align-self: center; }
 .hw-row[data-status="delayed"] .hw-row-flag { color: var(--pink); }
+
+/* With a destination picked, the time it gets there is what the rider plans around, so it gets
+   its own line in the same large AM/PM type, under the destination's name. */
+.hw-hero-side .hw-dest-eta + .hw-dest-clock { margin-top: -4px; }
+.hw-dest-clock {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  font-family: var(--mono-font);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.hw-dest-ride { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); }
+.hw-row-dest-clock {
+  font-family: var(--mono-font);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hw-row-dest { font-weight: 600; color: var(--text-secondary); }

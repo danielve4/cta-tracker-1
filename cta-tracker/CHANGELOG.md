@@ -7,6 +7,7 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 ## 1.10.0 (2026-12-06)
 - Arrival times are bigger and read in AM and PM. The first arrival's time sits large under its countdown.
 - Later arrivals show their minutes and arrival time in larger type, with taller rows to fit.
+- With a destination picked, the time each train or bus gets there is large too, on its own line under the destination's name.
 
 ## 1.9.0 (2026-12-06)
 - The bus stop list now marks stops a detour skips, crossed out with the date the detour ends, and stops a detour adds for a while.
