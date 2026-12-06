@@ -218,6 +218,18 @@
 .arrival-status { flex: 1 0 100%; font-family: var(--serif-font); font-size: 14px; font-style: italic; line-height: 1.3; }
 .status-delayed { color: var(--note-delayed); }
 .status-scheduled { color: var(--note-scheduled); }
+/* A bus CTA changed after the schedule (Bus Tracker v3's dyn). Anything that means the rider
+   should not count on it is in the delayed note's ink; a moved time is only small print. */
+.status-canceled,
+.status-drop-off-only,
+.status-short-trip { color: var(--note-delayed); }
+.status-shifted { color: var(--text-secondary); }
+/* Canceled: still listed, so the rider knows not to wait for it, but crossed out and its paint dried. */
+[data-status="canceled"] :is(.countdown-value, .countdown-unit, .arrival-destination, .arrival-time) {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+[data-status="canceled"] .arrival-count::after { opacity: 0.35; }
 
 /* The soonest arrival on a sheet is the main piece; the rest sit smaller under it. */
 .arrival-card:first-child .arrival-link { padding-top: 18px; padding-bottom: 16px; }

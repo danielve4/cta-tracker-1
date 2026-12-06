@@ -18,8 +18,8 @@
               <span class="stop-name">{{ prediction.stpnm }}</span>
               <span class="stop-id">
                 Stop #{{ prediction.stpid }}
-                @if (prediction.dly) {
-                  <span class="delayed">DELAYED</span>
+                @if (prediction.change; as change) {
+                  <span class="delayed" [class.shifted]="change.kind === 'shifted'">{{ change.label }}</span>
                 }
               </span>
             </div>

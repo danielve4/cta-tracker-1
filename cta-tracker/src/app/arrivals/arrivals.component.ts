@@ -9,6 +9,7 @@ import { FavoritesService } from '../services/favorites.service';
 import { ClockService } from '../services/clock.service';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
 import { busArrivalTimes } from '../services/arrival-time';
+import { BusChange, busChange, forRiders, isCanceled } from '../services/bus-change';
 import { formatDistance } from '../services/distance';
 import { Favorite } from '../services/Favorite';
 import { TimeuntilPipe } from '../timeuntil.pipe';
@@ -28,6 +29,8 @@ import { ArtPlateComponent } from '../art-plate/art-plate.component';
 interface BusArrivalDisplay extends Prd {
   apiArrivalTime: string;
   distance: string;
+  /** What CTA changed about this bus (canceled, express, short trip...), or null. */
+  change: BusChange | null;
 }
 
 @Component({
@@ -116,19 +119,21 @@ export class ArrivalsComponent {
     }
     const receivedAt = this.lastRefreshed()?.getTime() ?? Date.now();
     const now = this.clock.now();
-    return response.prd
-      .filter(p => p.vid)
+    // CTA's invalidated trips are dropped and canceled buses listed after the ones still coming.
+    return forRiders(response.prd.filter(p => p.vid))
       .map(p => ({
         ...p,
         ...busArrivalTimes(p, receivedAt, now),
         // dstp is linear feet remaining along the route pattern, straight from the API.
-        distance: formatDistance(p.dstp)
+        distance: formatDistance(p.dstp),
+        change: busChange(p)
       }));
   });
 
-  /** The soonest bus; the art plate is scaled to this wait. */
-  nextArrival = computed(() => soonestArrival((this.vehicles() ?? []).map(vehicle =>
-    ({ countdown: vehicle.prdctdn, destination: vehicle.des }))));
+  /** The soonest bus that is still coming; the art plate is scaled to this wait. */
+  nextArrival = computed(() => soonestArrival((this.vehicles() ?? [])
+    .filter(vehicle => !isCanceled(vehicle))
+    .map(vehicle => ({ countdown: vehicle.prdctdn, destination: vehicle.des }))));
 
   error = computed<Error[] | null>(() => {
     if (this.arrivalsResource.error()) {
@@ -175,8 +180,11 @@ export class ArrivalsComponent {
     this.destroyRef.onDestroy(() => clearInterval(intervalId));
   }
 
-  protected statusOf(vehicle: BusArrivalDisplay): 'due' | 'delayed' | 'live' {
-    return vehicle.prdctdn === 'DUE' ? 'due' : vehicle.dly ? 'delayed' : 'live';
+  protected statusOf(vehicle: BusArrivalDisplay): 'canceled' | 'due' | 'delayed' | 'live' {
+    if (vehicle.change?.kind === 'canceled') {
+      return 'canceled';
+    }
+    return vehicle.prdctdn === 'DUE' ? 'due' : vehicle.change?.kind === 'delayed' ? 'delayed' : 'live';
   }
 
   /**

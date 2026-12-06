@@ -6,6 +6,7 @@ import { BusService } from '../services/bus.service';
 import { ClockService } from '../services/clock.service';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
 import { busArrivalTimes } from '../services/arrival-time';
+import { BusChange, busChange, isHiddenPrediction } from '../services/bus-change';
 import { formatDistance } from '../services/distance';
 import { busStopCommands } from '../services/follow-stop-link';
 import { BustimeResponse, Prd, Error } from '../busResponse';
@@ -14,6 +15,8 @@ import { TimeuntilPipe } from '../timeuntil.pipe';
 interface BusPredictionDisplay extends Prd {
   apiArrivalTime: string;
   distance: string;
+  /** What CTA changed at this stop (canceled, drop-off only, short trip...), or null. */
+  change: BusChange | null;
 }
 
 @Component({
@@ -55,11 +58,13 @@ export class FollowVehicleComponent {
     }
     const receivedAt = this.lastRefreshed()?.getTime() ?? Date.now();
     const now = this.clock.now();
-    return response.prd.map(p => ({
+    // Stops stay in route order; only CTA's invalidated predictions are dropped.
+    return response.prd.filter(p => !isHiddenPrediction(p)).map(p => ({
       ...p,
       ...busArrivalTimes(p, receivedAt, now),
       // dstp is linear feet remaining along the route pattern, straight from the API.
-      distance: formatDistance(p.dstp)
+      distance: formatDistance(p.dstp),
+      change: busChange(p)
     }));
   });
 

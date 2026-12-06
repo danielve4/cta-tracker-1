@@ -174,6 +174,17 @@ cta-tracker-1/
     Cache and server sync with no extra key.
   - Shown in the list, Approach's list and Headway; the other column styles do not show it yet.
 
+### Bus changes (Bus Tracker v3 `dyn`)
+
+Bus predictions carry CTA's `dyn` (the change dispatch made to a trip) and `flagstop`.
+`services/bus-change.ts` (Angular-free, unit-tested) turns them into one note per bus, most serious
+first: Canceled (1, 18), "Drop-off only, won't pick up" (4, or `flagstop` 2), "Short trip, may end
+early" (9, 10), "Time changed" (3), and Delayed (14, 15, or `dly`). Invalidated trips (16, 17) are
+dropped, as CTA says they must not be shown; 12 ("delayed cancel") is shown as a normal bus for the
+same reason. The bus arrivals screen lists canceled buses after the rest, crossed out, and leaves
+them out of the next arrival the art plate is scaled to. Follow-a-bus keeps route order and shows
+the note beside the stop.
+
 ### Holiday Train & Bus
 
 `/holiday-train` (the "Holiday Train & Bus" screen) follows the CTA Holiday Train and Holiday Bus live. CTA runs it as **run #1225** (for December 25)
@@ -509,7 +520,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/bus-change.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
