@@ -4,11 +4,15 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
-## 1.7.0 (2026-12-06)
+## 1.8.0 (2026-12-06)
 - The first arrival takes less room: when it reaches your stop and how far it is sit under the countdown, and where it is headed and its status sit beside it.
 - Later arrivals put their destination and notes beside the time instead of under it, so each row is shorter.
 - A train or bus headed somewhere other than where that direction normally goes is underlined in the line's colour.
 - The refresh and favorite buttons sit a little higher, clear of the navigation bar.
+
+## 1.7.0 (2026-12-06)
+- Bus detours now say which route and direction are detoured and list the stops the detour skips and any temporary stops it adds, read from CTA's stop list.
+- When the stop you're viewing is skipped by a detour, the alert says so first and is marked as a major alert.
 
 ## 1.6.0 (2026-12-06)
 - Bus stops now have a Destination chip too. Pick a stop further along the route and each bus shows when it gets there and how long the ride is, and the route that gets there is listed first. A favorite stop remembers its destination.

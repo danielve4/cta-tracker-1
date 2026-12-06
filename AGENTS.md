@@ -251,7 +251,13 @@ The bus arrivals screen also asks `/busdetours?route=&direction=` and turns the 
 (`st` 1, inside `startdt`..`enddt`, on this route and direction) into alerts for the same banner
 (`services/bus-detours.ts`, Angular-free, unit-tested). A detour whose text a Customer Alert on the
 route already carries is left out, so one reroute is not listed twice. A failed fetch shows none and
-never touches arrivals.
+never touches arrivals. CTA's `desc` is usually an internal code ("050_NB_B594-26REV"), so the
+headline is built from the route's name and direction, and `desc` is shown only when it contains a
+space. While a detour is in force the screen also fetches the direction's live stop list
+(`/busroutestops`, not the saved copy): v3 marks each stop's `dtrrem` (detour ids that skip it) and
+`dtradd` (ids that add it), and those become the alert's skipped and temporary stop lists. A detour
+that skips the open stop says so first and is raised to major. Nothing in the wording is written for a
+particular route.
 
 ### Train faults (Train Tracker `isFlt`)
 
