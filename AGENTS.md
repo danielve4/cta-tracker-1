@@ -131,6 +131,7 @@ cta-tracker-1/
 - **Prerendering**: `''`, `routes` and `favorites` are prerendered. Anything reading `localStorage`, IndexedDB or `navigator` must be guarded with `isPlatformBrowser` and deferred to `afterNextRender()`.
 - **Zoneless change detection**: Uses `provideZonelessChangeDetection()`; Zone.js is not installed and `polyfills` is empty.
 - **Signals**: Components expose `signal()`/`computed()` state, with `toSignal`, `rxResource` and `httpResource` bridging async sources. `FavoritesService` is the one remaining Observable-based service.
+- **Saved lists**: Bus routes, directions and stops (`BusService`) and train lines and stations (`TrainService`) go through `services/stored-list.ts`. The saved copy in `localStorage` shows at once; once it is a day old (`LIST_REFRESH_MS`) the next read also fetches a fresh one in the background and saves it, keeping the saved copy if that fails. The save time sits under `savedAt:<key>`, a prefix of its own so scans for `busroutestops?` keys never meet it. Settings → Clear Cache still wipes both.
 - **providedIn root services**: Services use `@Injectable({ providedIn: 'root' })` for tree-shakable singletons.
 - **Train arrivals layout**: The train arrivals screen has three layouts, picked in Settings and
   stored under `train-arrivals-layout`: Stacked (`'list'`, the default; see Stacked Headway
