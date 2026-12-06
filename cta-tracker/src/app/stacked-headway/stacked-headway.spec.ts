@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ArrivalGroup, TrainArrivalDisplay } from '../train-arrivals/train-arrival-groups';
 import {
-  BusHeadwayInput, busHeadwayGroups, busStatus, countdownDigits, gapBeforeLater, heroLine, labelParts,
-  stackedTrainOrder, trainHeadwayGroups, trainStatus
+  BusHeadwayInput, busHeadwayGroups, busStatus, countdownDigits, gapBeforeLater, heroMeta, labelParts,
+  stackedTrainOrder, trainHeadwayGroups, trainStatus, usualDestination
 } from './stacked-headway';
 
 function train(overrides: Partial<TrainArrivalDisplay> = {}): TrainArrivalDisplay {
@@ -160,8 +160,8 @@ describe('wording', () => {
 
   it('writes the hero line with commas, no dot separators', () => {
     const [panel] = busHeadwayGroups([bus()], 1917, 'p', 't');
-    expect(heroLine(panel.arrivals[0], true)).toBe('To Howard, arrives 16:08, 0.2 mi');
-    expect(heroLine(panel.arrivals[0], false)).toBe('To Howard, arrives 16:08');
+    expect(heroMeta(panel.arrivals[0], true)).toBe('Arrives 16:08, 0.2 mi');
+    expect(heroMeta(panel.arrivals[0], false)).toBe('Arrives 16:08');
   });
 
   it('gives the gap to the arrival before each later one', () => {
@@ -171,5 +171,27 @@ describe('wording', () => {
 
   it('splits a label for line breaks at its underscores', () => {
     expect(labelParts('Forest Park-bound')).toEqual(['FOREST', 'PARK', 'BOUND']);
+  });
+
+  describe('usualDestination', () => {
+    const to = (...names: string[]) => names.map(destNm => ({ destNm }));
+
+    it('takes the terminal the header names, even when a short trip comes first', () => {
+      expect(usualDestination('Forest Park-bound', to('UIC-Halsted', 'Forest Park', 'Forest Park'))).toBe('Forest Park');
+      expect(usualDestination('Forest Park-bound', to('UIC-Halsted', 'UIC-Halsted', 'Forest Park'))).toBe('Forest Park');
+    });
+
+    it('otherwise takes the destination most arrivals share', () => {
+      expect(usualDestination('Northbound', to('Howard', 'Belmont', 'Howard'))).toBe('Howard');
+    });
+
+    it('marks nothing when no destination stands out', () => {
+      expect(usualDestination('Northbound', to('Howard', 'Belmont'))).toBeNull();
+      expect(usualDestination('Northbound', [])).toBeNull();
+    });
+
+    it('is the only destination when all share one', () => {
+      expect(usualDestination('Northbound', to('Howard', 'Howard'))).toBe('Howard');
+    });
   });
 });
