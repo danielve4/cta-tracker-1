@@ -202,13 +202,16 @@ draws it in pencil, and the list says "Tracking fault, may not be running".
 ### Line Status (Settings switch, off by default)
 
 `/line-status`, opened from Settings once "Show Line Status" is on (`line-status-page`, in
-`PRESERVED_KEYS`). One train line or bus route at a time:
+`PRESERVED_KEYS`). One train line at a time (no buses: bus arrivals already mark canceled trips
+from `dyn`, and CTA sends no bus crowding):
 - Running now: every train on the line from Train Tracker's `ttpositions` (`/trainpositions`),
-  grouped by `trDr`, each linking to Follow.
+  grouped by `trDr`, each linking to Follow, refreshed every 30 s.
 - How full, and canceled trips: from CTA's GTFS Realtime feeds (`/gtfsrt`), which CTA labels beta.
   Crowding is VehiclePositions `occupancy_status`, matched to a train by run number (vehicle label,
   zero padding dropped). Canceled trips are TripUpdates with `CANCELED`, due from 30 minutes ago to
-  3 hours out; trips with `SKIPPED` stops are counted. For buses the GTFS vehicles are the count.
+  3 hours out; trips with `SKIPPED` stops are counted. Both feeds refresh every 3 minutes (and on
+  the refresh button), since each pull decodes CTA's citywide feed. CTA sent no occupancy for any
+  vehicle when checked in December 2026.
 - CTA did not accept the Bus or Train Tracker key for the GTFS Realtime feeds (December 2026), so
   until a GTFS Realtime key is set on the proxy as `CTA_GTFS_KEY`, `/gtfsrt` answers 503 with
   `needsKey` and the page says so and shows the trains alone. Which fields CTA fills in (occupancy,

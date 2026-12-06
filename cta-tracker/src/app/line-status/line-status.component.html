@@ -5,122 +5,94 @@
   }
 </div>
 
-<div class="cols-4 mode-picker" role="group" aria-label="Transit mode">
-  @for (option of modes; track option.id) {
-    <button type="button" class="mode-option" [class.active]="mode() === option.id"
-            [attr.aria-pressed]="mode() === option.id" (click)="mode.set(option.id)">
-      {{ option.label }}
+<div class="cols-4 line-picker" role="group" aria-label="Train line">
+  @for (option of lines; track option.id) {
+    <button type="button" class="line-option" [class.active]="line() === option.id"
+            [attr.aria-pressed]="line() === option.id" [style.--line]="option.color"
+            (click)="line.set(option.id)">
+      <span class="line-dot" aria-hidden="true"></span>{{ option.name }}
     </button>
   }
 </div>
 
-@if (mode() === 'train') {
-  <div class="cols-4 line-picker" role="group" aria-label="Train line">
-    @for (option of lines; track option.id) {
-      <button type="button" class="line-option" [class.active]="line() === option.id"
-              [attr.aria-pressed]="line() === option.id" [style.--line]="option.color"
-              (click)="line.set(option.id)">
-        <span class="line-dot" aria-hidden="true"></span>{{ option.name }}
-      </button>
-    }
-  </div>
-} @else {
-  <section class="cols-4 search-form">
-    <input class="search-input" id="line-status-route" #routeInput [value]="busRoute()"
-           (change)="setBusRoute(routeInput.value)" (keyup.enter)="setBusRoute(routeInput.value)"
-           inputmode="text" autocomplete="off" required/>
-    <label class="search-label" for="line-status-route">Bus route, like 22</label>
-  </section>
-}
-
 <div class="cols-4 status-body" [class.loading]="refreshing()">
-  @if (mode() === 'train') {
-    <section class="status-section" [style.--line]="lineColor()">
-      <h2 class="status-title">Running now</h2>
-      @if (isInitialLoading()) {
-        <p class="status-note">Finding trains…</p>
-      } @else if (trainError(); as error) {
-        <p class="status-note">{{ error }}</p>
-      } @else if (trains(); as trains) {
-        <p class="status-lede">{{ trains.length }} {{ trains.length === 1 ? 'train' : 'trains' }} on the {{ lineName() }}</p>
-        @for (group of directions(); track group.direction) {
-          <h3 class="direction-title">{{ group.label }}, {{ group.trains.length }}</h3>
-          <ul class="train-list">
-            @for (train of group.trains; track train.run) {
-              <li>
-                <a class="train-row" [routerLink]="['/train-follow', train.run]">
-                  <span class="train-main">
-                    <span class="train-dest">To {{ train.destination }}</span>
-                    <span class="train-next">{{ train.approaching ? 'Arriving at' : 'Next' }} {{ train.nextStation }}</span>
-                  </span>
-                  <span class="train-side">
-                    @if (train.delayed) {
-                      <span class="train-flag delayed">Delayed</span>
-                    }
-                    @if (train.crowding; as crowding) {
-                      <span class="train-flag crowding" [attr.data-level]="crowding.level">{{ crowding.label }}</span>
-                    }
-                    <span class="train-run">Run {{ train.run }}</span>
-                  </span>
-                </a>
-              </li>
+  <section class="status-section" [style.--line]="lineColor()">
+    <h2 class="status-title">Running now</h2>
+    @if (isInitialLoading()) {
+      <p class="status-note">Finding trains…</p>
+    } @else if (trainError(); as error) {
+      <p class="status-note">{{ error }}</p>
+    } @else if (trains(); as trains) {
+      <p class="status-lede">{{ trains.length }} {{ trains.length === 1 ? 'train' : 'trains' }} on the {{ lineName() }}</p>
+      @for (group of directions(); track group.direction) {
+        <h3 class="direction-title">{{ group.label }}, {{ group.trains.length }}</h3>
+        <ul class="train-list">
+          @for (train of group.trains; track train.run) {
+            <li>
+              <a class="train-row" [routerLink]="['/train-follow', train.run]">
+                <span class="train-main">
+                  <span class="train-dest">To {{ train.destination }}</span>
+                  <span class="train-next">{{ train.approaching ? 'Arriving at' : 'Next' }} {{ train.nextStation }}</span>
+                </span>
+                <span class="train-side">
+                  @if (train.delayed) {
+                    <span class="train-flag delayed">Delayed</span>
+                  }
+                  @if (train.crowding; as crowding) {
+                    <span class="train-flag crowding" [attr.data-level]="crowding.level">{{ crowding.label }}</span>
+                  }
+                  <span class="train-run">Run {{ train.run }}</span>
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+
+  @switch (feedState()) {
+    @case ('needs-key') {
+      <section class="status-section">
+        <h2 class="status-title">Crowding and cancellations</h2>
+        <p class="status-note">These come from CTA's GTFS Realtime feeds, which need a key of their own. CTA hasn't accepted the app's Train or Bus Tracker keys for them, so they will show here once a GTFS Realtime key is added to the API proxy.</p>
+      </section>
+    }
+    @case ('unavailable') {
+      <section class="status-section">
+        <h2 class="status-title">Crowding and cancellations</h2>
+        <p class="status-note">CTA's GTFS Realtime feeds aren't answering right now.</p>
+      </section>
+    }
+    @case ('ready') {
+      <section class="status-section">
+        <h2 class="status-title">How full</h2>
+        @if (crowdingCounts().length) {
+          <ul class="crowding-list">
+            @for (entry of crowdingCounts(); track entry.level) {
+              <li [attr.data-level]="entry.level"><span class="crowding-count">{{ entry.count }}</span> {{ entry.label }}</li>
             }
           </ul>
+        } @else {
+          <p class="status-note">CTA isn't reporting how full trains are on this line right now.</p>
         }
-      }
-    </section>
-  }
-
-  @if (route()) {
-    @switch (feedState()) {
-      @case ('needs-key') {
-        <section class="status-section">
-          <h2 class="status-title">Crowding and cancellations</h2>
-          <p class="status-note">These come from CTA's GTFS Realtime feeds, which need a key of their own. CTA hasn't accepted the app's Train or Bus Tracker keys for them, so they will show here once a GTFS Realtime key is added to the API proxy.</p>
-        </section>
-      }
-      @case ('unavailable') {
-        <section class="status-section">
-          <h2 class="status-title">Crowding and cancellations</h2>
-          <p class="status-note">CTA's GTFS Realtime feeds aren't answering right now.</p>
-        </section>
-      }
-      @case ('ready') {
-        @if (mode() === 'bus') {
-          <section class="status-section">
-            <h2 class="status-title">Running now</h2>
-            <p class="status-lede">{{ busCount() ?? 0 }} {{ busCount() === 1 ? 'bus' : 'buses' }} on route {{ busRoute() }}</p>
-          </section>
+      </section>
+      <section class="status-section">
+        <h2 class="status-title">Canceled trips</h2>
+        @if (canceled().length) {
+          <p class="status-lede">{{ canceled().length }} {{ canceled().length === 1 ? 'trip' : 'trips' }} canceled from 30 minutes ago to 3 hours out. Expect longer gaps around these times.</p>
+          <ul class="canceled-list">
+            @for (trip of canceled(); track trip.tripId) {
+              <li>{{ trip.startsAt | date:'h:mm a' }} departure</li>
+            }
+          </ul>
+        } @else {
+          <p class="status-note">None in the next 3 hours.</p>
         }
-        <section class="status-section">
-          <h2 class="status-title">How full</h2>
-          @if (crowdingCounts().length) {
-            <ul class="crowding-list">
-              @for (entry of crowdingCounts(); track entry.level) {
-                <li [attr.data-level]="entry.level"><span class="crowding-count">{{ entry.count }}</span> {{ entry.label }}</li>
-              }
-            </ul>
-          } @else {
-            <p class="status-note">CTA isn't reporting how full vehicles are on this {{ mode() === 'train' ? 'line' : 'route' }} right now.</p>
-          }
-        </section>
-        <section class="status-section">
-          <h2 class="status-title">Canceled trips</h2>
-          @if (canceled().length) {
-            <p class="status-lede">{{ canceled().length }} {{ canceled().length === 1 ? 'trip' : 'trips' }} canceled from 30 minutes ago to 3 hours out. Expect longer gaps around these times.</p>
-            <ul class="canceled-list">
-              @for (trip of canceled(); track trip.tripId) {
-                <li>{{ trip.startsAt | date:'h:mm a' }} departure</li>
-              }
-            </ul>
-          } @else {
-            <p class="status-note">None in the next 3 hours.</p>
-          }
-          @if (skipping() > 0) {
-            <p class="status-note">{{ skipping() }} {{ skipping() === 1 ? 'trip is' : 'trips are' }} skipping stops.</p>
-          }
-        </section>
-      }
+        @if (skipping() > 0) {
+          <p class="status-note">{{ skipping() }} {{ skipping() === 1 ? 'trip is' : 'trips are' }} skipping stops.</p>
+        }
+      </section>
     }
   }
 </div>

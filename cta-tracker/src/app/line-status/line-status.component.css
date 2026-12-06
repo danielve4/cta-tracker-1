@@ -4,22 +4,6 @@
   font-size: 11px; font-weight: 500; margin-bottom: 12px;
 }
 
-/* Trains | Buses, as on the Alerts page */
-.mode-picker {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
-  border-radius: 14px; background: var(--surface-card); margin-bottom: 12px;
-}
-.mode-option {
-  width: 100%; height: auto;
-  padding: 9px 12px; border: none; border-radius: 10px; cursor: pointer;
-  background: transparent; color: var(--text-secondary);
-  font: inherit; font-size: 14px; font-weight: 700;
-  -webkit-tap-highlight-color: transparent;
-  transition: background var(--duration-medium) var(--ease-standard),
-              color var(--duration-medium) var(--ease-standard);
-}
-.mode-option.active { background: var(--surface-elevated); color: var(--text-primary); }
-
 /* The eight lines, each named beside a dot of its colour. */
 .line-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
 .line-option {
