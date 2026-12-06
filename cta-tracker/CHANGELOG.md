@@ -4,6 +4,9 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.2.0 (2026-12-06)
+- Saved route, stop and station lists now update themselves once a day in the background, so new CTA routes and stops show up without clearing the cache.
+
 ## 1.1.0 (2026-12-06)
 - Settings shows the app's real version, and What's New lists the changes in each release.
 
