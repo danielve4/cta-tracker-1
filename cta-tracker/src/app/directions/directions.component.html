@@ -6,9 +6,9 @@
     }
   }
   @if (directions(); as directions) {
-    @for (direction of directions; track direction.dir) {
+    @for (direction of directions; track direction.id) {
       <li class="bus-direction">
-        <a routerLink="/stops/{{ forRoute() }}/{{ direction.dir }}">{{ direction.dir }}</a>
+        <a routerLink="/stops/{{ forRoute() }}/{{ direction.id }}">{{ direction.name }}</a>
       </li>
     }
   }

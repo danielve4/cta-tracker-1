@@ -1,0 +1,177 @@
+// Serves the web app's bus and train calls straight from CTA, in place of the App Engine server in
+// node/. The paths, query parameters and response bodies match node/bus.js and node/train.js, so
+// the app only changes its base URL. The differences: buses come from Bus Tracker v3 (node used v2
+// for everything but /busfollow), every CTA call is https, and the keys are Worker secrets.
+//
+// Nothing is cached anywhere: CTA is asked fresh on every request (`cache: 'no-store'`), and every
+// answer carries `Cache-Control: no-store` so neither the browser nor Cloudflare keeps a copy.
+
+export interface Env {
+  CTA_BUS_KEY: string;
+  CTA_TRAIN_KEY: string;
+}
+
+export type Upstream = (input: string, init?: RequestInit) => Promise<Response>;
+
+const BUS_URL = 'https://www.ctabustracker.com/bustime/api/v3';
+// Train Tracker 1.0 is still CTA's newest train API (docs revised Aug 2024).
+const TRAIN_URL = 'https://lapi.transitchicago.com/api/1.0';
+// The station and line list node/train.js passes through; not a CTA API.
+const TRAIN_DATA_URL = 'https://getcomprehensivectadata-nzqfu6lp7a-uc.a.run.app/';
+
+const ALLOWED_METHODS = 'GET, OPTIONS';
+const UNREACHABLE = 'Unable to reach CTA services.';
+
+// Bus routes (22, X9, J14), direction ids ("Northbound"), and the numeric stop, vehicle and run ids.
+const ROUTE_PATTERN = /^[A-Za-z0-9]{1,6}$/;
+const DIRECTION_PATTERN = /^[A-Za-z0-9 ]{1,40}$/;
+const ID_PATTERN = /^\d{1,8}$/;
+// Train Tracker takes up to four comma-separated station map ids (or stop ids) at once.
+const TRAIN_STOPS_PATTERN = /^\d{1,8}(,\d{1,8}){0,3}$/;
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': ALLOWED_METHODS,
+  'Access-Control-Allow-Headers': 'Content-Type, Cache-Control',
+  'Access-Control-Max-Age': '86400'
+};
+
+const NO_STORE: RequestInit = { cache: 'no-store' };
+
+type Params = Record<string, string>;
+
+/** One path of the app's API: which query parameters it needs, and how it calls CTA. */
+interface ApiRoute {
+  params: Record<string, RegExp>;
+  call: (query: Params, env: Env, upstream: Upstream) => Promise<Response>;
+}
+
+const ROUTES: Record<string, ApiRoute> = {
+  '/busroutes': {
+    params: {},
+    call: (_, env, upstream) => bus('getroutes', {}, env, upstream)
+  },
+  '/busroutedirections': {
+    params: { route: ROUTE_PATTERN },
+    call: (q, env, upstream) => bus('getdirections', { rt: q.route }, env, upstream)
+  },
+  // v3 wants the direction's id here; for CTA the id is the English name ("Northbound").
+  '/busroutestops': {
+    params: { route: ROUTE_PATTERN, direction: DIRECTION_PATTERN },
+    call: (q, env, upstream) => bus('getstops', { rt: q.route, dir: q.direction }, env, upstream)
+  },
+  '/busstoparrivals': {
+    params: { stopId: ID_PATTERN },
+    call: (q, env, upstream) => bus('getpredictions', { stpid: q.stopId }, env, upstream)
+  },
+  // Seconds in the timestamps, as node/bus.js asked for; the Holiday Bus reads them.
+  '/busfollow': {
+    params: { vehicleId: ID_PATTERN },
+    call: (q, env, upstream) => bus('getpredictions', { vid: q.vehicleId, tmres: 's' }, env, upstream)
+  },
+  '/trainstoparrivals': {
+    params: { stopId: TRAIN_STOPS_PATTERN },
+    call: (q, env, upstream) => train('ttarrivals.aspx', { mapid: q.stopId }, env, upstream)
+  },
+  '/trainfollow': {
+    params: { vehicleId: ID_PATTERN },
+    call: (q, env, upstream) => train('ttfollow.aspx', { runnumber: q.vehicleId }, env, upstream)
+  },
+  '/traindata': {
+    params: {},
+    call: (_, __, upstream) => passThrough(TRAIN_DATA_URL, upstream)
+  }
+};
+
+export async function handleRequest(request: Request, env: Env, upstream: Upstream): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+
+  const url = new URL(request.url);
+  const route = ROUTES[url.pathname];
+  if (!route) {
+    return jsonError(404, 'Not found.');
+  }
+  if (request.method !== 'GET') {
+    return jsonError(405, 'Method not allowed.', { Allow: ALLOWED_METHODS });
+  }
+
+  const query: Params = {};
+  for (const [name, pattern] of Object.entries(route.params)) {
+    const value = url.searchParams.get(name) ?? '';
+    if (!pattern.test(value)) {
+      return jsonError(400, `Invalid ${name}.`);
+    }
+    query[name] = value;
+  }
+
+  try {
+    return await route.call(query, env, upstream);
+  } catch {
+    // Same status and body node/ answered when CTA could not be reached.
+    return jsonError(503, UNREACHABLE);
+  }
+}
+
+/** Bus Tracker v3, answered without its `bustime-response` wrapper, as node/bus.js did. */
+async function bus(call: string, params: Params, env: Env, upstream: Upstream): Promise<Response> {
+  const url = new URL(`${BUS_URL}/${call}`);
+  url.searchParams.set('key', env.CTA_BUS_KEY);
+  for (const [name, value] of Object.entries(params)) {
+    url.searchParams.set(name, value);
+  }
+  url.searchParams.set('format', 'json');
+
+  const response = await upstream(url.toString(), NO_STORE);
+  if (!response.ok) {
+    return jsonError(503, UNREACHABLE);
+  }
+  const body = await response.json() as { 'bustime-response'?: unknown };
+  const bustime = body['bustime-response'];
+  if (!bustime) {
+    return jsonError(503, UNREACHABLE);
+  }
+  return json(JSON.stringify(bustime));
+}
+
+/** Train Tracker, answered exactly as CTA sent it, as node/train.js did. */
+async function train(call: string, params: Params, env: Env, upstream: Upstream): Promise<Response> {
+  const url = new URL(`${TRAIN_URL}/${call}`);
+  url.searchParams.set('key', env.CTA_TRAIN_KEY);
+  for (const [name, value] of Object.entries(params)) {
+    url.searchParams.set(name, value);
+  }
+  url.searchParams.set('outputType', 'JSON');
+  return passThrough(url.toString(), upstream);
+}
+
+async function passThrough(url: string, upstream: Upstream): Promise<Response> {
+  const response = await upstream(url, NO_STORE);
+  if (!response.ok) {
+    return jsonError(503, UNREACHABLE);
+  }
+  return json(await response.text());
+}
+
+function json(body: string, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(body, {
+    status,
+    headers: {
+      ...CORS_HEADERS,
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...extra
+    }
+  });
+}
+
+function jsonError(status: number, message: string, extra: Record<string, string> = {}): Response {
+  return json(JSON.stringify({ error: message }), status, extra);
+}
+
+export default {
+  fetch(request: Request, env: Env): Promise<Response> {
+    return handleRequest(request, env, (input, init) => fetch(input, init));
+  }
+} satisfies ExportedHandler<Env>;

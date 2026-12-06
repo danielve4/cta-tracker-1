@@ -1,0 +1,7 @@
+name = "cta-api-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+# Secrets (set with `npx wrangler secret put <NAME>`, never committed):
+#   CTA_BUS_KEY    Bus Tracker API key
+#   CTA_TRAIN_KEY  Train Tracker API key
