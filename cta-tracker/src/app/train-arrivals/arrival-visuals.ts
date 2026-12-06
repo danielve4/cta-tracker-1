@@ -21,8 +21,13 @@ export const STRIP_WINDOW_MIN = 30;
 /** A gap this long gets hatched: long enough that a rider would change plans over it. */
 export const WIDE_GAP_MIN = 12;
 
-export interface StripTick {
-  arrival: TrainArrivalDisplay;
+/** Anything with a countdown can go on the strip: a train, or a bus on the stacked layout. */
+export interface Countdown {
+  countdown: string;
+}
+
+export interface StripTick<T extends Countdown = TrainArrivalDisplay> {
+  arrival: T;
   minutes: number;
   /** Position along the strip, 0–100. */
   percent: number;
@@ -47,8 +52,8 @@ export function stripPercent(minutes: number): number {
  * Arrivals whose countdown cannot be read have no position, so they are left off rather than
  * drawn at zero, where they would read as due.
  */
-export function headwayStrip(arrivals: TrainArrivalDisplay[]): { ticks: StripTick[]; gaps: StripGap[] } {
-  const ticks: StripTick[] = [];
+export function headwayStrip<T extends Countdown>(arrivals: readonly T[]): { ticks: StripTick<T>[]; gaps: StripGap[] } {
+  const ticks: StripTick<T>[] = [];
   for (const arrival of arrivals) {
     const minutes = minutesAway(arrival.countdown);
     if (minutes !== null) {
@@ -69,7 +74,7 @@ export function headwayStrip(arrivals: TrainArrivalDisplay[]): { ticks: StripTic
 }
 
 /** Minutes after the train before, for the table's Δ column; null for the first or an unreadable one. */
-export function headwayBefore(arrivals: TrainArrivalDisplay[], index: number): number | null {
+export function headwayBefore(arrivals: readonly Countdown[], index: number): number | null {
   if (index <= 0) {
     return null;
   }
@@ -230,6 +235,6 @@ export function placeName(label: string): string {
  * splits between Ashland/63rd and Cottage Grove, and the Blue Line short-turns. The styles that
  * name a destination only once use this to label the rest.
  */
-export function hasMixedDestinations(arrivals: TrainArrivalDisplay[]): boolean {
+export function hasMixedDestinations(arrivals: readonly { destNm: string }[]): boolean {
   return new Set(arrivals.map(arrival => arrival.destNm)).size > 1;
 }

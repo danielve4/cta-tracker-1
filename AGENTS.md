@@ -78,6 +78,7 @@ cta-tracker-1/
 │   │   │   ├── art-plate/        # The stop's artwork: a framed picture hung beside the stop's name, and its gallery view
 │   │   │   ├── arrivals-gallery.css # The gallery look both arrivals screens share: painted wall, stop lettering, linen sheets
 │   │   │   ├── follow-vehicle/   # Individual vehicle tracking
+│   │   │   ├── stacked-headway/  # The Stacked layout: Headway panels one above the other, buses and trains
 │   │   │   ├── holiday-train/    # Live CTA Holiday Train (run #1225) and Holiday Bus (#4374), seasonal card
 │   │   │   ├── routes/           # Route listing with search
 │   │   │   ├── stops/            # Stop listing for a route/direction
@@ -132,7 +133,8 @@ cta-tracker-1/
 - **Signals**: Components expose `signal()`/`computed()` state, with `toSignal`, `rxResource` and `httpResource` bridging async sources. `FavoritesService` is the one remaining Observable-based service.
 - **providedIn root services**: Services use `@Injectable({ providedIn: 'root' })` for tree-shakable singletons.
 - **Train arrivals layout**: The train arrivals screen has three layouts, picked in Settings and
-  stored under `train-arrivals-layout`: a stacked list (the default), side-by-side direction
+  stored under `train-arrivals-layout`: Stacked (`'list'`, the default; see Stacked Headway
+  below), side-by-side direction
   columns in one of six styles (`train-arrivals-column-style`), and Approach, which draws the line
   with the station in the middle and each direction's trains closing in from its own side. A Swap
   chip in the stop header flips a line's two sides in both side-by-side layouts, stored per line
@@ -179,8 +181,20 @@ cta-tracker-1/
     `train-arrivals/train-arrival-groups.ts`; the geometry and labels the styles draw from (headway
     gaps, Approach's square-root track positions, the seven-segment map, 24-hour clock, label
     casing, lane assignment) are in `train-arrivals/arrival-visuals.ts`. The layouts order the same groups
-    differently (A-Z for the list, CTA's `trDr` for the side-by-side layouts, so a direction keeps
-    the same side at every station on a line).
+    differently (Stacked puts the direction that reaches the picked destination first, then CTA's
+    `trDr`; the side-by-side layouts use `trDr` and the per-line swap, so a direction keeps the
+    same side at every station on a line).
+- **Stacked Headway** (`stacked-headway/`): the Stacked layout on train arrivals and the only
+  layout on bus arrivals. It is the Headway column style's look (header band, T– countdown, the
+  NOW to +30 strip, the ETA/ARR/Δ table) with each panel full width, one above the other.
+  `stacked-headway.ts` (Angular-free, unit-tested) builds the panels: `trainHeadwayGroups` (one
+  per direction, ordered by `stackedTrainOrder`) and `busHeadwayGroups` (one per route and
+  `rtdir`, canceled buses listed crossed out after the rest and kept off the strip and the hero).
+  The component lists `columns/columns-shared.css` and `columns/headway.component.css` before its
+  own stylesheet, so a change to the Headway style shows in both; its own CSS only stacks. A bus
+  panel's ticks and code chip use the artwork's paint (`--paint`) with the wall as their ink. The
+  stop header, art plate and gallery wall above it are unchanged, and the `.arrival-card` rows in
+  `arrivals-gallery.css` now only draw the loading placeholder.
 - **Destination ETA**: a "Destination" chip in the stop header picks a station on the same line.
   `/trainstoparrivals?stopId=origin,dest` passes the comma list straight to CTA's `mapid` (it takes
   up to four), so one request covers both and the node proxy needs nothing. Things to know:
@@ -193,7 +207,7 @@ cta-tracker-1/
   - The pick is saved as `destStationId` on the favorite only, restored whenever that stop opens,
     and lives in memory for any other stop. It rides the `'favorites'` key, so it survives Clear
     Cache and server sync with no extra key.
-  - Shown in the list, Approach's list and Headway; the other column styles do not show it yet.
+  - Shown in Stacked, Approach's list and Headway; the other column styles do not show it yet.
 
 ### Bus changes (Bus Tracker v3 `dyn`)
 
@@ -202,8 +216,8 @@ Bus predictions carry CTA's `dyn` (the change dispatch made to a trip) and `flag
 first: Canceled (1, 18), "Drop-off only, won't pick up" (4, or `flagstop` 2), "Short trip, may end
 early" (9, 10), "Time changed" (3), and Delayed (14, 15, or `dly`). Invalidated trips (16, 17) are
 dropped, as CTA says they must not be shown; 12 ("delayed cancel") is shown as a normal bus for the
-same reason. The bus arrivals screen lists canceled buses after the rest, crossed out, and leaves
-them out of the next arrival the art plate is scaled to. Follow-a-bus keeps route order and shows
+same reason. The bus arrivals screen lists canceled buses after the rest of their panel, crossed out, and
+leaves them out of the strip, the countdown and the next arrival the art plate is scaled to. Follow-a-bus keeps route order and shows
 the note beside the stop.
 
 ### Bus detours (Bus Tracker v3 `getdetours`)
@@ -388,7 +402,8 @@ Things to know before changing any of it:
   stylesheets hold only what is theirs (the train's header chips and direction caption). The stop's
   name is lettered straight onto the wall, and each direction's arrivals are rows on one sheet of
   linen, the soonest one larger. A row is an `.arrival-card` with `data-status`
-  (`due` / `delayed` / `scheduled` / `live`).
+  (`due` / `delayed` / `scheduled` / `live`). Since the Stacked layout became Stacked Headway these
+  rows only draw the loading placeholder; the arrivals themselves are Headway panels.
 - **Each screen's host binds its room** and the stylesheet draws it: `--wall`, `--paint`,
   `--plaster`, `--linen` and `--title-mark` (see `galleryGround` and `art-paint.ts`), and each row
   binds `--mark`. The stylesheet's own values for these are only what shows before the bindings
@@ -574,7 +589,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and

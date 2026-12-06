@@ -1,0 +1,232 @@
+// The model the stacked Headway layout draws, for buses and trains alike: one panel per direction
+// (train) or route and direction (bus), stacked top to bottom. Angular-free so the grouping, order
+// and wording are unit-tested; StackedHeadwayComponent only draws what this returns.
+
+import type { Prd } from '../busResponse';
+import type { BusChange } from '../services/bus-change';
+import { formatClockTime } from '../services/arrival-time';
+import { ArrivalGroup, TrainArrivalDisplay, directionSortKey } from '../train-arrivals/train-arrival-groups';
+import { clock24, headwayBefore, minutesAway, snakeLabel } from '../train-arrivals/arrival-visuals';
+
+/** Bound as `data-status`. `canceled` is a bus CTA has called off: listed, never counted. */
+export type HeadwayStatus = 'due' | 'delayed' | 'scheduled' | 'canceled' | '';
+
+export interface HeadwayArrival {
+  /** Stable across refreshes, for `track`. */
+  id: string;
+  /** `'DUE'`, a minute count, or something unreadable (`'--'`, a bus's `'DLY'`). */
+  countdown: string;
+  /** The device-clock instant, printed as a 24-hour time; NaN when unknown. */
+  arrivalEpochMs: number;
+  destNm: string;
+  status: HeadwayStatus;
+  /** A short mark after the row's time: `DLY`, `SCH`. Empty for none. */
+  flag: string;
+  /** One sentence for a change the status cannot carry ("Short trip, may end early"), or null. */
+  note: string | null;
+  /** How far the vehicle still is, already worded; empty when unknown. */
+  distance: string;
+  /** Where tapping the arrival goes: a router link and its query params. */
+  link: { commands: readonly unknown[]; queryParams: Record<string, string | number> };
+  /** What a screen reader hears. */
+  ariaLabel: string;
+  /** Set only for a train predicted to reach the rider's chosen destination. */
+  destination?: { name: string; epochMs: number; rideMinutes: number };
+}
+
+export interface HeadwayPanelGroup {
+  key: string;
+  /** The header band's words, as CTA names the direction: "Howard-bound", "Northbound". */
+  label: string;
+  /** The header's code chip: `DIR_1` for a train direction, `RT_22` for a bus route. */
+  code: string;
+  /** The ticks' and code chip's colour: the line's, or the artwork's paint for a bus. */
+  color: string;
+  /** Text on the code chip. */
+  textColor: string;
+  /** Arrivals still coming, soonest first. The hero, the strip and the Δ column read these. */
+  arrivals: HeadwayArrival[];
+  /** Arrivals CTA has canceled, listed crossed out after the rest. */
+  canceled: HeadwayArrival[];
+}
+
+// ── Trains ──
+
+/** The same rule every column style uses: a due train is due whatever else the API says. */
+export function trainStatus(arrival: TrainArrivalDisplay): HeadwayStatus {
+  if (arrival.countdown === 'DUE') {
+    return 'due';
+  }
+  return arrival.isDly === '1' ? 'delayed' : arrival.isSch === '1' ? 'scheduled' : '';
+}
+
+/**
+ * Stacked order: with a destination picked, the direction whose trains reach it comes first;
+ * otherwise CTA's own `trDr` order ('1' then '5'), so a line reads the same way at every station.
+ * Stable within a tie, so the order never shuffles on a refresh.
+ */
+export function stackedTrainOrder(groups: readonly ArrivalGroup[]): ArrivalGroup[] {
+  const reachesDestination = (group: ArrivalGroup) => group.arrivals.some(arrival => !!arrival.destination);
+  return groups
+    .map((group, index) => ({ group, index }))
+    .sort((a, b) =>
+      Number(reachesDestination(b.group)) - Number(reachesDestination(a.group))
+      || directionSortKey(a.group.trDr) - directionSortKey(b.group.trDr)
+      || a.index - b.index)
+    .map(({ group }) => group);
+}
+
+export function trainHeadwayGroups(
+  groups: readonly ArrivalGroup[],
+  stationId: string,
+  textColorFor: (rt: string) => string
+): HeadwayPanelGroup[] {
+  return stackedTrainOrder(groups).map(group => ({
+    key: group.key,
+    label: group.directionLabel,
+    code: `DIR_${group.trDr}`,
+    color: group.arrivals[0]?.lineColor || 'var(--cta-grey)',
+    textColor: textColorFor(group.arrivals[0]?.rt ?? ''),
+    arrivals: group.arrivals.map(arrival => trainArrival(group, arrival, stationId)),
+    canceled: []
+  }));
+}
+
+function trainArrival(group: ArrivalGroup, arrival: TrainArrivalDisplay, stationId: string): HeadwayArrival {
+  const status = trainStatus(arrival);
+  const note = arrival.isFlt === '1' ? 'Tracking fault, may not be running'
+    : arrival.isSch === '1' ? 'Scheduled time, not live'
+    : null;
+  return {
+    id: `${arrival.rn}:${arrival.stpId}`,
+    countdown: arrival.countdown,
+    arrivalEpochMs: arrival.arrivalEpochMs,
+    destNm: arrival.destNm,
+    status,
+    flag: arrival.isDly === '1' ? 'DLY' : arrival.isSch === '1' ? 'SCH' : '',
+    note,
+    distance: arrival.distance,
+    link: { commands: ['/train-follow', arrival.rn], queryParams: { from: stationId, rt: arrival.rt } },
+    ariaLabel: spoken(group.directionLabel, arrival.countdown, arrival.destNm, status, arrival.destination),
+    ...(arrival.destination && { destination: arrival.destination })
+  };
+}
+
+// ── Buses ──
+
+/** What the bus arrivals screen hands over: a prediction with its countdown already decayed. */
+export interface BusHeadwayInput extends Prd {
+  arrivalEpochMs: number;
+  distance: string;
+  change: BusChange | null;
+}
+
+export function busStatus(bus: BusHeadwayInput): HeadwayStatus {
+  if (bus.change?.kind === 'canceled') {
+    return 'canceled';
+  }
+  if (bus.prdctdn === 'DUE') {
+    return 'due';
+  }
+  return bus.change?.kind === 'delayed' || bus.dly ? 'delayed' : '';
+}
+
+/**
+ * One panel per route and direction, ordered by direction (`rtdir`) and then route, numbers in
+ * number order. A stop usually has one direction, but a shared stop can serve several routes.
+ * Canceled buses stay in their panel, after the rest.
+ */
+export function busHeadwayGroups(
+  buses: readonly BusHeadwayInput[],
+  stopId: number | string,
+  paint: string,
+  paintText: string
+): HeadwayPanelGroup[] {
+  const panels = new Map<string, HeadwayPanelGroup>();
+  for (const bus of buses) {
+    const key = `${bus.rt}_${bus.rtdir}`;
+    let panel = panels.get(key);
+    if (!panel) {
+      panel = {
+        key,
+        label: bus.rtdir || `Route ${bus.rt}`,
+        code: `RT_${bus.rt}`,
+        color: paint,
+        textColor: paintText,
+        arrivals: [],
+        canceled: []
+      };
+      panels.set(key, panel);
+    }
+    const arrival = busArrival(bus, stopId);
+    (arrival.status === 'canceled' ? panel.canceled : panel.arrivals).push(arrival);
+  }
+  const collator = new Intl.Collator('en', { numeric: true });
+  return [...panels.values()].sort((a, b) => {
+    const [aRoute, ...aDir] = a.key.split('_');
+    const [bRoute, ...bDir] = b.key.split('_');
+    return collator.compare(aDir.join('_'), bDir.join('_')) || collator.compare(aRoute, bRoute);
+  });
+}
+
+function busArrival(bus: BusHeadwayInput, stopId: number | string): HeadwayArrival {
+  const status = busStatus(bus);
+  const label = bus.rtdir ? `Route ${bus.rt} ${bus.rtdir}` : `Route ${bus.rt}`;
+  return {
+    id: `${bus.vid}:${bus.tatripid}`,
+    countdown: bus.prdctdn,
+    arrivalEpochMs: bus.arrivalEpochMs,
+    destNm: bus.des,
+    status,
+    flag: status === 'delayed' ? 'DLY' : '',
+    // Canceled and delayed already show as the row's status; the rest need their words.
+    note: bus.change && bus.change.kind !== 'canceled' && bus.change.kind !== 'delayed' ? bus.change.label : null,
+    distance: bus.distance,
+    link: { commands: ['/follow', bus.vid], queryParams: { from: stopId } },
+    ariaLabel: spoken(label, bus.prdctdn, bus.des, status)
+  };
+}
+
+// ── Wording ──
+
+function spoken(
+  label: string,
+  countdown: string,
+  destination: string,
+  status: HeadwayStatus,
+  reaches?: { name: string; epochMs: number }
+): string {
+  const minutes = minutesAway(countdown);
+  const when = status === 'canceled' ? 'canceled'
+    : countdown === 'DUE' ? 'due now'
+    : minutes === null ? 'time unknown'
+    : `${minutes} min`;
+  const extra = status === 'delayed' ? ', delayed' : status === 'scheduled' ? ', scheduled' : '';
+  const arrives = reaches ? `, reaches ${reaches.name} at ${formatClockTime(reaches.epochMs)}` : '';
+  return `${label}: ${when} to ${destination}${extra}${arrives}`;
+}
+
+/** Two digits, the way a countdown clock shows it: `T– 04`. */
+export function countdownDigits(countdown: string): string {
+  const minutes = minutesAway(countdown);
+  return minutes === null ? '--' : String(minutes).padStart(2, '0');
+}
+
+/** The hero's line under the countdown, with no dot separators: "TO HOWARD, ARRIVES 14:32". */
+export function heroLine(arrival: HeadwayArrival, showDistance: boolean): string {
+  const parts = [`To ${arrival.destNm}`, `arrives ${clock24(arrival.arrivalEpochMs)}`];
+  if (showDistance && arrival.distance) {
+    parts.push(arrival.distance);
+  }
+  return parts.join(', ');
+}
+
+/** The Δ column for `later[index]`: minutes after the arrival before it, or null. */
+export function gapBeforeLater(arrivals: readonly HeadwayArrival[], index: number): number | null {
+  return headwayBefore(arrivals, index + 1);
+}
+
+/** `Howard-bound` → `HOWARD_BOUND` split at its underscores, so the header can break after each. */
+export function labelParts(label: string): string[] {
+  return snakeLabel(label).split('_');
+}
