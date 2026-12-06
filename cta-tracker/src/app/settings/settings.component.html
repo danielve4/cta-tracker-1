@@ -224,6 +224,33 @@
   </button>
 </section>
 
+<!-- What's New -->
+@if (releases.length) {
+  <section class="cols-4 settings-section">
+    <h2 class="section-title">What's New</h2>
+    @for (release of releases; track release.version; let first = $first) {
+      @if (first || showOlderReleases()) {
+        <div class="release">
+          <div class="release-heading">
+            <span class="settings-row-title">Version {{ release.version }}</span>
+            <span class="settings-row-subtitle">{{ release.label }}</span>
+          </div>
+          <ul class="release-changes">
+            @for (change of release.changes; track $index) {
+              <li>{{ change }}</li>
+            }
+          </ul>
+        </div>
+      }
+    }
+    @if (releases.length > 1) {
+      <button type="button" class="settings-btn" (click)="showOlderReleases.set(!showOlderReleases())">
+        {{ showOlderReleases() ? 'Hide Earlier Versions' : 'Show Earlier Versions' }}
+      </button>
+    }
+  </section>
+}
+
 <!-- Version -->
 <footer class="cols-4 settings-footer">
   <span class="version-text">CTA Tracker v{{ appVersion }}</span>
