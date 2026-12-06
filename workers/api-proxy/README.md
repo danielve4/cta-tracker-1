@@ -5,8 +5,9 @@ App Engine server in `node/`. Favorites stay on App Engine.
 
 - **Bus Tracker v3** (`https://www.ctabustracker.com/bustime/api/v3/`) for every bus call.
 - **Train Tracker 1.0** (`https://lapi.transitchicago.com/api/1.0/`), still CTA's newest train API.
-- **No caching anywhere.** CTA is asked fresh on every request (`cache: 'no-store'`) and every
-  answer carries `Cache-Control: no-store`.
+- **Only detours are cached.** Cloudflare keeps CTA's `getdetours` answer for five minutes per
+  route and direction. Every other call asks CTA fresh (`cache: 'no-store'`), and every answer to
+  the app carries `Cache-Control: no-store`.
 - Keys are Worker secrets, never in the code.
 
 ## Endpoints

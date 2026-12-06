@@ -2,7 +2,7 @@
 
 Cloudflare Worker in front of the [CTA Customer Alerts API](https://www.transitchicago.com/developers/alerts/).
 CTA sends no CORS headers, so the browser can't call it directly. The API needs no key, so this
-Worker only adds `Access-Control-Allow-Origin: *` and a 30-second edge cache.
+Worker only adds `Access-Control-Allow-Origin: *` and a 90-second edge cache (the browser may also keep the answer for 90 seconds).
 
 Deployed at `https://cta-alerts-proxy.danve4.workers.dev`.
 

@@ -44,20 +44,20 @@ describe('GET /alerts', () => {
     expect(await response.text()).toBe(RED_LINE_BODY);
   });
 
-  it('sets CORS, JSON and 30s cache headers', async () => {
+  it('sets CORS, JSON and 90s cache headers', async () => {
     const response = await handleRequest(get('/alerts?routeid=Red'), okUpstream());
 
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(response.headers.get('Content-Type')).toBe('application/json; charset=utf-8');
-    expect(response.headers.get('Cache-Control')).toBe('public, max-age=30');
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=90');
   });
 
-  it('asks Cloudflare to edge-cache the upstream response for 30s', async () => {
+  it('asks Cloudflare to edge-cache the upstream response for 90s', async () => {
     const upstream = okUpstream();
     await handleRequest(get('/alerts?routeid=Red'), upstream);
 
     const init = upstream.mock.calls[0][1] as RequestInit & { cf?: Record<string, unknown> };
-    expect(init?.cf).toEqual({ cacheTtl: 30, cacheEverything: true });
+    expect(init?.cf).toEqual({ cacheTtl: 90, cacheEverything: true });
   });
 
   it('forwards a comma-separated routeid list', async () => {
