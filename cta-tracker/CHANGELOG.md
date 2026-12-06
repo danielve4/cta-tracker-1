@@ -1,0 +1,14 @@
+# Changelog
+
+Every change that ships bumps `version` in `package.json` and adds an entry at the top of this file,
+in this format. Settings lists these entries under What's New, so write them for a rider: plain
+sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
+
+## 1.1.0 (2026-12-06)
+- Settings shows the app's real version, and What's New lists the changes in each release.
+
+## 1.0.0 (2026-12-06)
+- Everything before the changelog started: bus and train arrivals with follow screens, favorites
+  with phone sync, stop suggestions, service alerts in six styles, three train layouts with six
+  column styles, destination times, art at every stop, the Holiday Train and Bus, Bus Tracker v3
+  changes and detours, and the Line Status page.

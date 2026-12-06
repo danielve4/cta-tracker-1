@@ -230,3 +230,17 @@
   display: flex; align-items: center; justify-content: center;
   margin-top: 12px; text-decoration: none;
 }
+
+/* What's New: one block per release, newest first. */
+.release + .release { margin-top: 16px; }
+.release-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.release-changes {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.release-changes li + li { margin-top: 4px; }
+.release ~ .settings-btn { margin-top: 16px; }

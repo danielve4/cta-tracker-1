@@ -2,6 +2,26 @@
 
 A real-time Chicago Transit Authority (CTA) bus and train tracker. The application allows users to browse transit routes, view stops, check real-time vehicle arrival predictions, and manage favorite stops. It is built as a Progressive Web App (PWA) for mobile-first offline-capable usage.
 
+## Versions and the changelog (every change)
+
+**Every change that ships to the app bumps the version and adds a changelog entry, in the same PR.**
+This applies to every agent (Claude Code, Codex, anyone) and to every feature, fix or visible change
+under `cta-tracker/`:
+
+1. Bump `version` in `cta-tracker/package.json` (and the two matching `version` fields at the top of
+   `cta-tracker/package-lock.json`). Semver: a new feature or a visible change is a minor bump
+   (1.1.0 to 1.2.0), a fix with no new behaviour is a patch (1.2.0 to 1.2.1).
+2. Add an entry at the top of `cta-tracker/CHANGELOG.md`: a `## <version> (<YYYY-MM-DD>)` heading
+   and one `- ` bullet per change, written for a rider in plain sentences (no em dashes).
+3. If several commits go into one PR, give each its own bump and entry, or fold them into one; the
+   top entry must match `package.json` either way.
+
+Settings shows the version from `package.json` and lists `CHANGELOG.md` under What's New (the file
+is imported as text through `angular.json`'s `loader`, parsed by `services/changelog/changelog.ts`).
+`changelog.spec.ts` fails if the top entry's version is not `package.json`'s, if versions are out
+of order or repeated, or if an entry has no changes. Changes only to `workers/` or `node/` that the
+app does not show need no bump.
+
 ## Architecture
 
 The project is split into two parts:
@@ -82,7 +102,8 @@ cta-tracker-1/
 │   ├── angular.json              # Angular CLI build config
 │   ├── tsconfig.json             # TypeScript config
 │   ├── tsconfig.app.json         # App-specific TS config
-│   ├── package.json              # Frontend dependencies
+│   ├── package.json              # Frontend dependencies; its version is the one Settings shows
+│   ├── CHANGELOG.md              # One entry per version, shown in Settings under What's New
 │   └── ngsw-config.json          # Service worker caching rules
 ├── node/                         # Express backend
 │   ├── app.js                    # Server entry point, route registration
@@ -553,7 +574,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and

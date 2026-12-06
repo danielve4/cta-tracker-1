@@ -18,6 +18,12 @@ import { AccuracyStats, DID_YOU_MEAN_SESSION_KEY, PredictorService, SuppressionR
 import type { FavoritesService } from '../services/favorites.service';
 import type { Favorite } from '../services/Favorite';
 import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
+import { version as packageVersion } from '../../../package.json';
+import changelogText from '../../../CHANGELOG.md';
+import { formatReleaseDate, parseChangelog } from '../services/changelog/changelog';
+
+/** Read once at build time: the version is package.json's, the entries are CHANGELOG.md's. */
+const RELEASES = parseChangelog(changelogText).map(entry => ({ ...entry, label: formatReleaseDate(entry.date) }));
 
 /**
  * Plain-language version of each gate in PredictorService.
@@ -83,7 +89,10 @@ export class SettingsComponent {
   /** Computed so switching the mode rewords the readout without re-querying the log. */
   suggestionState = computed(() => suppressionText(this.suggestionReason(), this.predictionPrefs.suggestionMode()));
 
-  readonly appVersion = '1.0.0';
+  readonly appVersion = packageVersion;
+  readonly releases = RELEASES;
+  /** What's New shows the latest release open; older ones wait behind a toggle. */
+  readonly showOlderReleases = signal(false);
   readonly arrivalsLayouts = ARRIVALS_LAYOUTS;
   readonly columnStyles = COLUMN_STYLES;
   readonly alertStyles = ALERT_STYLES;
