@@ -108,6 +108,8 @@
                     }
                     @if (arrival.isDly === '1') {
                       <span class="arrival-status status-delayed">Delayed</span>
+                    } @else if (arrival.isFlt === '1') {
+                      <span class="arrival-status status-scheduled">Tracking fault, may not be running</span>
                     } @else if (arrival.isSch === '1') {
                       <span class="arrival-status status-scheduled">Scheduled time, not live</span>
                     }

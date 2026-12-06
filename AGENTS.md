@@ -39,7 +39,7 @@ The frontend is built and its output is copied into the backend's `public/` dire
 - Google Cloud App Engine (runtime: `nodejs22`)
 - Configuration in `node/app.yaml`
 - Alerts proxy: Cloudflare Workers (`cta-alerts-proxy.danve4.workers.dev`), configured in `workers/alerts-proxy/wrangler.toml`
-- API proxy: Cloudflare Workers (`cta-api-proxy.danve4.workers.dev`), configured in `workers/api-proxy/wrangler.toml`; needs the `CTA_BUS_KEY` and `CTA_TRAIN_KEY` secrets
+- API proxy: Cloudflare Workers (`cta-api-proxy.danve4.workers.dev`), configured in `workers/api-proxy/wrangler.toml`; needs the `CTA_BUS_KEY` and `CTA_TRAIN_KEY` secrets, and `CTA_GTFS_KEY` (optional) for GTFS Realtime
 - Device proxy: Cloudflare Workers (`cta-device-proxy.danve4.workers.dev`), configured in `workers/device-proxy/wrangler.toml`; needs the `CTA_TRAIN_KEY` secret
 
 ## Project Structure
@@ -184,6 +184,36 @@ dropped, as CTA says they must not be shown; 12 ("delayed cancel") is shown as a
 same reason. The bus arrivals screen lists canceled buses after the rest, crossed out, and leaves
 them out of the next arrival the art plate is scaled to. Follow-a-bus keeps route order and shows
 the note beside the stop.
+
+### Bus detours (Bus Tracker v3 `getdetours`)
+
+The bus arrivals screen also asks `/busdetours?route=&direction=` and turns the detours in force
+(`st` 1, inside `startdt`..`enddt`, on this route and direction) into alerts for the same banner
+(`services/bus-detours.ts`, Angular-free, unit-tested). A detour whose text a Customer Alert on the
+route already carries is left out, so one reroute is not listed twice. A failed fetch shows none and
+never touches arrivals.
+
+### Train faults (Train Tracker `isFlt`)
+
+`isFlt` is Train Tracker saying it lost track of a run and fell back to the timetable. The train
+arrivals screen treats it as scheduled (`isSch` is set to `'1'` when `isFlt` is), so every layout
+draws it in pencil, and the list says "Tracking fault, may not be running".
+
+### Line Status (Settings switch, off by default)
+
+`/line-status`, opened from Settings once "Show Line Status" is on (`line-status-page`, in
+`PRESERVED_KEYS`). One train line or bus route at a time:
+- Running now: every train on the line from Train Tracker's `ttpositions` (`/trainpositions`),
+  grouped by `trDr`, each linking to Follow.
+- How full, and canceled trips: from CTA's GTFS Realtime feeds (`/gtfsrt`), which CTA labels beta.
+  Crowding is VehiclePositions `occupancy_status`, matched to a train by run number (vehicle label,
+  zero padding dropped). Canceled trips are TripUpdates with `CANCELED`, due from 30 minutes ago to
+  3 hours out; trips with `SKIPPED` stops are counted. For buses the GTFS vehicles are the count.
+- CTA did not accept the Bus or Train Tracker key for the GTFS Realtime feeds (December 2026), so
+  until a GTFS Realtime key is set on the proxy as `CTA_GTFS_KEY`, `/gtfsrt` answers 503 with
+  `needsKey` and the page says so and shows the trains alone. Which fields CTA fills in (occupancy,
+  rail vs bus coverage) is unverified until a key works.
+The logic is in `services/line-status.ts` (Angular-free, unit-tested).
 
 ### Holiday Train & Bus
 
@@ -520,7 +550,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/bus-change.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
@@ -553,11 +583,16 @@ Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); fav
 - `GET /busroutestops?route={id}&direction={id}` — Stops for a route/direction (the direction's v3 id)
 - `GET /busstoparrivals?stopId={id}` — Real-time arrival predictions for a stop
 - `GET /busfollow?vehicleId={id}` — Track a specific bus
+- `GET /busdetours?route={id}&direction={id}` — Bus Tracker v3 detours (both optional; `direction` needs `route`), unwrapped to `{ dtrs }`
 
 ### Train
 - `GET /trainstoparrivals?stopId={id}` — Real-time train arrivals
 - `GET /trainfollow?vehicleId={id}` — Track a specific train
+- `GET /trainpositions?lines={ids}` — Every train on up to eight lines (`ttpositions`)
 - `GET /traindata` — Stations and lines (passed through from a Cloud Run function)
+
+### GTFS Realtime (beta)
+- `GET /gtfsrt?feed={trips|vehicles|alerts}&routes={ids}` — One of CTA's GTFS Realtime feeds, decoded from protobuf to JSON by `workers/api-proxy/src/gtfs-rt.ts` and narrowed to up to ten route ids (empty for all). Uses `CTA_GTFS_KEY`, else tries the Train then Bus Tracker key; answers 503 `{ needsKey: true }` when CTA refuses them all
 
 ### Alerts (Cloudflare Worker, `environment.alertsBaseURL`)
 - `GET /alerts?routeid={ids}` — Active alerts for train lines / bus routes (comma list)

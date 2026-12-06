@@ -24,6 +24,13 @@ base URL (`environment.ctaBaseURL`).
 | `GET /trainstoparrivals?stopId=40570,40790` | `ttarrivals.aspx?mapid=` (up to four ids) |
 | `GET /trainfollow?vehicleId=1225` | `ttfollow.aspx?runnumber=` |
 | `GET /traindata` | The station and line list from the Cloud Run function `node/` used |
+| `GET /busdetours?route=22&direction=Northbound` | v3 `getdetours` (`rt`, `rtdir`; both optional) |
+| `GET /trainpositions?lines=Red,Blue` | `ttpositions.aspx?rt=` (up to eight lines) |
+| `GET /gtfsrt?feed=vehicles&routes=Red` | GTFS Realtime `VehiclePositions.pb`, `TripUpdates.pb` or `ServiceAlerts.pb`, decoded to JSON (`src/gtfs-rt.ts`) and narrowed to up to ten route ids |
+
+`/gtfsrt` is CTA's beta GTFS Realtime. CTA answers a bad key with HTTP 200 and an XML error, so the
+proxy reads that and answers `503 { "error": ..., "needsKey": true }` once every key is refused
+(`CTA_GTFS_KEY`, else the Train and then the Bus Tracker key).
 
 Bus answers drop CTA's `bustime-response` wrapper, as `node/bus.js` did. Train answers are CTA's
 body unchanged. If CTA can't be reached the answer is `503 { "error": "Unable to reach CTA services." }`,
@@ -36,6 +43,7 @@ cd workers/api-proxy
 npm install
 npx wrangler secret put CTA_BUS_KEY
 npx wrangler secret put CTA_TRAIN_KEY
+npx wrangler secret put CTA_GTFS_KEY   # optional: GTFS Realtime key, for /gtfsrt
 npm run deploy   # https://cta-api-proxy.danve4.workers.dev
 ```
 

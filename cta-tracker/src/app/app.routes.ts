@@ -46,6 +46,10 @@ export const routes: Routes = [
     loadComponent: () => import('./alerts/alerts.component').then(m => m.AlertsComponent)
   },
   {
+    path: 'line-status',
+    loadComponent: () => import('./line-status/line-status.component').then(m => m.LineStatusComponent)
+  },
+  {
     path: 'settings',
     loadComponent: () => import('./settings/settings.component').then(m => m.SettingsComponent)
   },

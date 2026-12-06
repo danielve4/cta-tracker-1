@@ -14,6 +14,7 @@ export class TrainService {
   private readonly trainDataURL = `${this.baseURL}/${this.trainDataPath}`;
   private readonly arrivalsURL = `${this.baseURL}/trainstoparrivals`;
   private readonly followURL = `${this.baseURL}/trainfollow`;
+  private readonly positionsURL = `${this.baseURL}/trainpositions`;
 
   constructor(private http: HttpClient) {}
 
@@ -33,6 +34,11 @@ export class TrainService {
 
   followUrl(runNumber: string): string {
     return `${this.followURL}?vehicleId=${runNumber}`;
+  }
+
+  /** Every train on a line right now (Train Tracker `ttpositions`); `line` is a route id like `Red`. */
+  positionsUrl(line: string): string {
+    return `${this.positionsURL}?lines=${encodeURIComponent(line)}`;
   }
 
   private getCached(item: string): Observable<CTAComprehensiveData> | null {

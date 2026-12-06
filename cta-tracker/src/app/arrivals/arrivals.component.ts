@@ -11,6 +11,7 @@ import { DisplayPreferencesService } from '../services/display-preferences.servi
 import { busArrivalTimes } from '../services/arrival-time';
 import { BusChange, busChange, forRiders, isCanceled } from '../services/bus-change';
 import { formatDistance } from '../services/distance';
+import { BusDetoursResponse, activeDetours, detourAlerts } from '../services/bus-detours';
 import { Favorite } from '../services/Favorite';
 import { TimeuntilPipe } from '../timeuntil.pipe';
 import { StopViewTrackerService } from '../services/prediction/stop-view-tracker.service';
@@ -100,17 +101,38 @@ export class ArrivalsComponent {
     return route ? this.alertsService.routeAlertsUrl(route) : undefined;
   });
 
+  private readonly detoursResource = httpResource<BusDetoursResponse>(() => {
+    const route = this.forRoute();
+    return route ? this.busService.detoursUrl(route, this.forDirection()) : undefined;
+  });
+
   // Alerts are a side channel: a failed or malformed fetch shows no banner and never touches arrivals.
-  alerts = computed<ServiceAlert[]>(() => {
+  private readonly routeAlerts = computed<ServiceAlert[]>(() => {
     if (!this.alertsResource.hasValue()) {
       return [];
     }
     try {
-      return sortBySeverity(normalizeAlerts(this.alertsResource.value()));
+      return normalizeAlerts(this.alertsResource.value());
     } catch {
       return [];
     }
   });
+
+  // Live detours from Bus Tracker join the route's alerts, unless an alert already describes them.
+  // Like alerts, a failed fetch just shows none.
+  private readonly detours = computed<ServiceAlert[]>(() => {
+    if (!this.detoursResource.hasValue()) {
+      return [];
+    }
+    try {
+      const inForce = activeDetours(this.detoursResource.value(), this.forRoute(), this.forDirection(), new Date(this.clock.now()));
+      return detourAlerts(inForce, this.forRoute(), this.routeAlerts());
+    } catch {
+      return [];
+    }
+  });
+
+  alerts = computed<ServiceAlert[]>(() => sortBySeverity([...this.routeAlerts(), ...this.detours()]));
 
   vehicles = computed<BusArrivalDisplay[] | null>(() => {
     const response = this.arrivalsResource.hasValue() ? this.arrivalsResource.value() : undefined;
@@ -205,6 +227,7 @@ export class ArrivalsComponent {
   private reload(): void {
     this.arrivalsResource.reload();
     this.alertsResource.reload();
+    this.detoursResource.reload();
   }
 
   addToFavorite(): void {
