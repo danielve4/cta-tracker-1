@@ -8,14 +8,23 @@
     }
   </div>
   <app-art-plate [pick]="art()" [next]="nextArrival()" vehicle="bus" />
-  @if (artCredit(); as credit) {
+  @if (artCredit() || destinationOptions().length) {
     <div class="stop-foot">
-      <p class="art-credit">
-        <i>{{ credit.title }}</i>
-        @if (credit.byline) {
-          <span>{{ credit.byline }}</span>
-        }
-      </p>
+      @if (artCredit(); as credit) {
+        <p class="art-credit">
+          <i>{{ credit.title }}</i>
+          @if (credit.byline) {
+            <span>{{ credit.byline }}</span>
+          }
+        </p>
+      }
+      @if (destinationOptions().length) {
+        <div class="header-chips">
+          <app-destination-picker [options]="destinationOptions()" [selectedId]="destination()?.id ?? null"
+                                  [chipText]="destinationChipText()" noun="stop"
+                                  (picked)="setDestination($event)" />
+        </div>
+      }
     </div>
   }
   <app-alerts-banner [alerts]="alerts()" />

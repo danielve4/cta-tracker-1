@@ -1,0 +1,113 @@
+/* The chip matches the stop header's other chips (train-arrivals' Swap). */
+:host { display: flex; flex-shrink: 1; min-width: 0; max-width: 200px; margin-left: auto; }
+
+.destination-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  /* The global input/button rule makes every button a full-width 56px bar. */
+  width: auto;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--duration-short) var(--ease-standard);
+}
+.destination-chip:active { transform: scale(0.95); }
+.destination-chip.active { color: var(--text-primary); }
+.destination-chip:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.chip-icon { width: 14px; height: 14px; flex-shrink: 0; }
+.chip-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* The list: a sheet from the top, so the search box stays above the phone's keyboard. */
+.picker {
+  width: min(100vw - 24px, 480px);
+  max-width: none;
+  height: min(100dvh - 24px, 720px);
+  max-height: none;
+  margin: 12px auto auto;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+.picker::backdrop { background: rgba(0, 0, 0, 0.6); }
+.picker[open] { animation: pickerIn var(--duration-medium) var(--ease-decelerate); }
+@keyframes pickerIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+.picker-body { display: flex; flex-direction: column; height: 100%; }
+
+.picker-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 20px 14px;
+}
+.picker-title { margin: 0; font-family: var(--serif-font); font-size: 20px; font-style: italic; font-weight: 400; }
+.picker-close {
+  width: auto;
+  height: auto;
+  padding: 4px 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.picker-close:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+
+.picker-search { flex-shrink: 0; width: auto; margin: 8px 20px 12px; }
+/* The browser's own clear button sits where the floating label would; the label is enough. */
+.picker-search .search-input::-webkit-search-cancel-button { display: none; }
+
+.picker-list {
+  flex: 1;
+  margin: 0;
+  padding: 0 0 12px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid color-mix(in srgb, var(--text-primary) 12%, transparent);
+}
+.picker-list > li + li { border-top: 1px solid color-mix(in srgb, var(--text-primary) 8%, transparent); }
+
+.picker-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  padding: 12px 20px;
+  background: none;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.picker-option:hover { background: var(--surface-card-hover); }
+.picker-option:focus-visible { outline: 2px solid var(--focus-color); outline-offset: -2px; }
+.picker-option[aria-pressed="true"] { font-weight: 700; }
+.picker-clear { color: var(--text-secondary); font-family: var(--serif-font); font-style: italic; }
+.picker-mark { width: 18px; height: 18px; flex-shrink: 0; color: var(--focus-color); }
+
+.picker-empty { padding: 20px; color: var(--text-secondary); font-size: 15px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .destination-chip { transition: none; }
+  .picker[open] { animation: none; }
+}

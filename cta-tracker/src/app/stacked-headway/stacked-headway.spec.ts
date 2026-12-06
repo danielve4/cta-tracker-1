@@ -101,6 +101,27 @@ describe('busHeadwayGroups', () => {
     expect(panels[0].textColor).toBe('var(--wall)');
   });
 
+  it('puts the panels whose buses reach the destination first', () => {
+    const reaches = { name: 'Clark & Addison', epochMs: new Date(2026, 11, 6, 16, 17).getTime(), rideMinutes: 9 };
+    const panels = busHeadwayGroups([
+      bus({ rt: '22', rtdir: 'Northbound', vid: '1' }),
+      bus({ rt: '36', rtdir: 'Northbound', vid: '2', destination: reaches })
+    ], 1917, 'p', 't');
+    expect(panels.map(p => p.key)).toEqual(['36_Northbound', '22_Northbound']);
+    expect(panels[0].arrivals[0].destination).toEqual(reaches);
+    expect(panels[0].arrivals[0].ariaLabel).toContain('reaches Clark & Addison at');
+  });
+
+  it('never lets a canceled bus reach the destination', () => {
+    const reaches = { name: 'Clark & Addison', epochMs: 0, rideMinutes: 9 };
+    const panels = busHeadwayGroups([
+      bus({ rt: '22', vid: '1' }),
+      bus({ rt: '36', vid: '2', destination: reaches, change: { kind: 'canceled', label: 'Canceled' } })
+    ], 1917, 'p', 't');
+    expect(panels.map(p => p.key)).toEqual(['22_Northbound', '36_Northbound']);
+    expect(panels[1].canceled[0].destination).toBeUndefined();
+  });
+
   it('keeps canceled buses out of the arrivals and lists them apart', () => {
     const [panel] = busHeadwayGroups([
       bus({ vid: '1', change: { kind: 'canceled', label: 'Canceled' } }),

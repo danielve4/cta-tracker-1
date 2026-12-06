@@ -2,11 +2,8 @@
 /* Counter sits beside the station name and Toast docks into the corner above it; keep the name clear. */
 .stop-header:has(> app-alerts-banner[data-active][data-style="counter"]) h2 { padding-right: 96px; }
 .stop-header:has(> app-alerts-banner[data-active][data-style="toast"]) h2 { padding-right: 64px; }
-/* Header chips: Destination and Swap, at the right of the row that credits the picture. */
-.header-chips { display: flex; flex-shrink: 0; align-items: center; gap: 8px; margin-left: auto; min-width: 0; max-width: 100%; }
-.header-chips:empty { display: none; }
-.swap-columns,
-.header-chip {
+/* Swap, beside the Destination chip at the right of the row that credits the picture. */
+.swap-columns {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -26,26 +23,8 @@
   cursor: pointer;
   transition: transform var(--duration-short) var(--ease-standard);
 }
-.swap-columns:active,
-.header-chip:active { transform: scale(0.95); }
-.swap-icon,
-.chip-icon { width: 14px; height: 14px; flex-shrink: 0; }
-
-/* The select is invisible and covers the chip: the chip shows the pick, the native picker does the choosing. */
-.destination-chip { position: relative; flex-shrink: 1; min-width: 0; max-width: 200px; }
-.destination-chip.active { color: var(--text-primary); }
-.chip-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.destination-select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  /* iOS zooms into a focused control under 16px. */
-  font-size: 16px;
-}
-.destination-chip:has(.destination-select:focus-visible) { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.swap-columns:active { transform: scale(0.95); }
+.swap-icon { width: 14px; height: 14px; flex-shrink: 0; }
 
 /* Direction Label: a caption over its sheet, lettered on the wall. */
 .direction-label {

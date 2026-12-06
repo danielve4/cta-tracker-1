@@ -79,6 +79,7 @@ cta-tracker-1/
 │   │   │   ├── arrivals-gallery.css # The gallery look both arrivals screens share: painted wall, stop lettering, linen sheets
 │   │   │   ├── follow-vehicle/   # Individual vehicle tracking
 │   │   │   ├── stacked-headway/  # The Stacked layout: Headway panels one above the other, buses and trains
+│   │   │   ├── destination-picker/ # The Destination chip and its searchable list, shared by bus and train arrivals
 │   │   │   ├── holiday-train/    # Live CTA Holiday Train (run #1225) and Holiday Bus (#4374), seasonal card
 │   │   │   ├── routes/           # Route listing with search
 │   │   │   ├── stops/            # Stop listing for a route/direction
@@ -212,6 +213,20 @@ cta-tracker-1/
     and lives in memory for any other stop. It rides the `'favorites'` key, so it survives Clear
     Cache and server sync with no extra key.
   - Shown in Stacked, Approach's list and Headway; the other column styles do not show it yet.
+- **The destination picker** (`destination-picker/`) is shared by both arrivals screens: the chip
+  in `.header-chips` opens a native `<dialog>` with a search box over the list. Matching and order
+  are Angular-free and unit-tested in `services/destination-search.ts` (every typed word must start
+  a word of the name, in any order; names that start with the query first, then the list's own
+  order). Enter picks the first match.
+- **Bus destination**: the same chip on bus arrivals lists the route's stops in this direction, from
+  `BusService.stops` (the saved list the Stops screen uses). Bus Tracker lists them by name, not
+  along the route, so a stop the bus has passed can be picked and just gets no time. While one is
+  picked the screen asks `/busstoparrivals` for that stop too, as a side channel like alerts (a
+  failure only drops the times). `matchBusDestination` in `services/bus-destination.ts` takes the
+  same `vid` on the same `tatripid` at the destination, not earlier than here (times are to the
+  minute); a due bus is anchored to when the response landed. Panels whose buses get there come
+  first (`busHeadwayGroups`), and canceled buses never carry a destination. Saved on the favorite
+  as `destStationId` (the stop's stpid), the field trains already use.
 
 ### Bus changes (Bus Tracker v3 `dyn`)
 
@@ -593,7 +608,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and

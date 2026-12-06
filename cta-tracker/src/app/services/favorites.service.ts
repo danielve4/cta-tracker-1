@@ -92,7 +92,7 @@ export class FavoritesService {
     );
   }
 
-  /** Saves or clears a train favorite's destination. A stop that is not a favorite is left alone. */
+  /** Saves or clears a favorite's destination, bus or train. A stop that is not a favorite is left alone. */
   setDestination(stop: Favorite, destStationId: string | null): void {
     this.search(stop).pipe(
       switchMap((index: number) => this.getFavorites().pipe(map(favorites => ({ index, favorites }))))

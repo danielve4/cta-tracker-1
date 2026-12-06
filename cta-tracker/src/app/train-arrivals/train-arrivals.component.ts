@@ -31,6 +31,7 @@ import { galleryGround } from '../services/art/gallery-ground';
 import { soonestArrival } from '../services/art/art-moment';
 import { ThemeService } from '../services/theme.service';
 import { ArtPlateComponent } from '../art-plate/art-plate.component';
+import { DestinationPickerComponent } from '../destination-picker/destination-picker.component';
 
 @Component({
   selector: 'app-train-arrivals',
@@ -48,7 +49,7 @@ import { ArtPlateComponent } from '../art-plate/art-plate.component';
     '[style.--title-mark]': 'ground().titleMark'
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DatePipe, TrainArrivalColumnsComponent, ApproachComponent, StackedHeadwayComponent, AlertsBannerComponent, ArtPlateComponent]
+  imports: [DatePipe, TrainArrivalColumnsComponent, ApproachComponent, StackedHeadwayComponent, AlertsBannerComponent, ArtPlateComponent, DestinationPickerComponent]
 })
 export class TrainArrivalsComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -271,7 +272,7 @@ export class TrainArrivalsComponent {
     this.prefs.toggleLineSwapped(this.routeId());
   }
 
-  setDestination(id: string): void {
+  setDestination(id: string | null): void {
     const destinationId = id || null;
     this.destinationId.set(destinationId);
     if (this.isFavorite()) {
