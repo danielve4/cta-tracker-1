@@ -27,9 +27,12 @@ export interface StoredListOptions<T> {
   now?: () => number;
 }
 
-/** The key that records when `key` was last saved. */
+/**
+ * The key that records when `key` was last saved. It leads with its own prefix so code that scans
+ * keys by a list's prefix (the stop-view tracker reads every `busroutestops?` entry) never meets it.
+ */
 export function savedAtKey(key: string): string {
-  return `${key}:savedAt`;
+  return `savedAt:${key}`;
 }
 
 /**
