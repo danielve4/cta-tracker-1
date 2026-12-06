@@ -463,7 +463,8 @@ input, button {
   padding: 0;
   position: fixed;
   right: 16px;
-  bottom: calc(72px + 16px);
+  /* The nav's 16px inset and its height, then a clear gap, so the button never crowds the nav. */
+  bottom: calc(72px + 16px + 16px);
   -webkit-appearance: none;
   border: 1px solid var(--glass-btn-border);
   border-radius: 16px;

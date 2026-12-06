@@ -24,6 +24,34 @@
 
 .hw-foot-src { margin-top: 2px; }
 
-/* A full-width row would put Δ at the right edge, under the floating buttons; keep it beside ARR. */
+/* The first arrival is one band: the countdown with when it reaches this stop and how far it is on
+   the left, where it is headed and its status on the right. */
+.hw-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 20px;
+  align-items: center;
+}
+.hw-hero-main { display: block; }
+.hw-hero-side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.hw-hero-side .hw-dest { margin-top: 0; }
+.hw-hero-side .hw-box { margin-top: 2px; }
+
+/* A later row keeps its time, ARR and Δ on the left and puts its notes in the space beside them. */
 .hw-table-head,
 .hw-row { grid-template-columns: 44px 64px 40px minmax(0, 1fr); }
+.hw-row { align-items: center; }
+.hw-row-gap { align-self: baseline; }
+.hw-row-notes { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-left: 8px; }
+.hw-row-notes .hw-row-alt { margin-top: 0; }
+
+/* A vehicle headed somewhere other than where this direction's normally go: underlined in the
+   panel's colour, so it is plain without shouting. */
+.off-route {
+  color: var(--text-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--col-color);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}

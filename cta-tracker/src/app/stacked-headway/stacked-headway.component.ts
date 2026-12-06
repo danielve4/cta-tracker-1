@@ -5,7 +5,7 @@ import {
   StripGap, StripTick, WIDE_GAP_MIN, assignLanes, clock24, hasMixedDestinations, headwayStrip
 } from '../train-arrivals/arrival-visuals';
 import {
-  HeadwayArrival, HeadwayPanelGroup, countdownDigits, gapBeforeLater, heroLine, labelParts
+  HeadwayArrival, HeadwayPanelGroup, countdownDigits, gapBeforeLater, heroMeta, labelParts, usualDestination
 } from './stacked-headway';
 
 interface StackedPanel {
@@ -15,6 +15,8 @@ interface StackedPanel {
   ticks: Array<StripTick<HeadwayArrival> & { lane: number }>;
   gaps: Array<StripGap & { labelled: boolean }>;
   mixed: boolean;
+  /** Where this panel's arrivals normally go; one going elsewhere is marked. Null marks none. */
+  usual: string | null;
 }
 
 /**
@@ -75,12 +77,23 @@ export class StackedHeadwayComponent {
         later: group.arrivals.slice(1),
         ticks: ticks.map((tick, i) => ({ ...tick, lane: lanes[i] })),
         gaps: gaps.map(gap => ({ ...gap, labelled: gap.width >= labelPercent(this.gapLabel(gap)) })),
-        mixed: hasMixedDestinations([...group.arrivals, ...group.canceled])
+        mixed: hasMixedDestinations([...group.arrivals, ...group.canceled]),
+        usual: usualDestination(group.label, [...group.arrivals, ...group.canceled])
       };
     }));
 
-  heroLine(arrival: HeadwayArrival): string {
-    return heroLine(arrival, this.prefs.showDistance());
+  heroMeta(arrival: HeadwayArrival): string {
+    return heroMeta(arrival, this.prefs.showDistance());
+  }
+
+  /** Going somewhere other than where this panel's arrivals normally go. */
+  isOffRoute(panel: StackedPanel, arrival: HeadwayArrival): boolean {
+    return panel.usual !== null && arrival.destNm !== panel.usual;
+  }
+
+  /** A later row names its destination when it differs, or when the panel has no usual one. */
+  showsDestination(panel: StackedPanel, arrival: HeadwayArrival): boolean {
+    return panel.mixed && (panel.usual === null || arrival.destNm !== panel.usual);
   }
 
   tickLabel(tick: StripTick<HeadwayArrival>): string {

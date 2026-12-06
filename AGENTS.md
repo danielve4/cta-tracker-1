@@ -193,7 +193,13 @@ cta-tracker-1/
   per direction, ordered by `stackedTrainOrder`) and `busHeadwayGroups` (one per route and
   `rtdir`, canceled buses listed crossed out after the rest and kept off the strip and the hero).
   The component lists `columns/columns-shared.css` and `columns/headway.component.css` before its
-  own stylesheet, so a change to the Headway style shows in both; its own CSS only stacks. A bus
+  own stylesheet, so a change to the Headway style shows in both. Its own CSS stacks the panels and
+  lays them out wider than a column: the first arrival is one band (countdown, then its arrival
+  time at this stop and distance under it, on the left; destination, destination ETA, note and
+  status box on the right), and a later row puts its notes in a fourth column beside ETA/ARR/Δ
+  instead of under them. `usualDestination` picks where a panel's arrivals normally go (the
+  terminal the header names, else the one most share); a vehicle headed elsewhere is underlined
+  in the panel's colour (`.off-route`). A bus
   panel's ticks and code chip use the artwork's paint (`--paint`) with the wall as their ink. The
   stop header, art plate and gallery wall above it are unchanged, and the `.arrival-card` rows in
   `arrivals-gallery.css` now only draw the loading placeholder.
