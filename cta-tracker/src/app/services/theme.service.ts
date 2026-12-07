@@ -6,6 +6,12 @@ export type ResolvedTheme = 'light' | 'dark';
 
 const STORAGE_KEY = 'theme-preference';
 
+/** A colour and a tiled CSS image, painted on <html>. */
+export interface PageGround {
+  colour: string;
+  texture: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   // Must be initialized before the signal fields below, which call into browser APIs.
@@ -18,11 +24,12 @@ export class ThemeService {
   );
 
   /**
-   * The colour a screen paints edge to edge (the arrivals screens' wall), or null for the theme's
-   * own background. It goes on <html> and in the theme-color meta, so the strips under the status
-   * bar, behind Safari's toolbar and in an overscroll match the screen instead of cutting it off.
+   * What a screen paints edge to edge (the arrivals screens' wall: its colour and its plaster), or
+   * null for the theme's own background. It goes on <html>, the one surface iOS Safari draws under
+   * the status bar, behind its toolbar and in an overscroll (a fixed element stops at the bars), and
+   * its colour goes in the theme-color meta.
    */
-  readonly pageGround = signal<string | null>(null);
+  readonly pageGround = signal<PageGround | null>(null);
 
   readonly resolvedTheme = computed<ResolvedTheme>(() => {
     const pref = this.preference();
@@ -45,14 +52,16 @@ export class ThemeService {
         const ground = this.pageGround();
         const root = document.documentElement.style;
         if (ground) {
-          root.setProperty('--page-ground', ground);
+          root.setProperty('--page-ground', ground.colour);
+          root.setProperty('--page-texture', ground.texture);
         } else {
           root.removeProperty('--page-ground');
+          root.removeProperty('--page-texture');
         }
 
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
-          meta.setAttribute('content', ground ?? (theme === 'dark' ? '#000000' : '#f5f5f7'));
+          meta.setAttribute('content', ground?.colour ?? (theme === 'dark' ? '#000000' : '#f5f5f7'));
         }
       });
 

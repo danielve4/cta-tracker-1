@@ -264,8 +264,11 @@ export class ArrivalsComponent {
   }));
 
   constructor() {
-    // The wall runs under the status bar and Safari's toolbar too (ThemeService.pageGround).
-    effect(() => this.theme.pageGround.set(this.ground().wall));
+    // The wall is painted on <html>, so it runs under the status bar and Safari's toolbar too.
+    effect(() => {
+      const { wall, plaster } = this.ground();
+      this.theme.pageGround.set({ colour: wall, texture: plaster });
+    });
     this.destroyRef.onDestroy(() => this.theme.pageGround.set(null));
 
     // Refresh timestamp + haptic feedback on each successful load/reload.

@@ -257,9 +257,11 @@ a,abbr,acronym,address,applet,article,aside,audio,b,big,blockquote,body,canvas,c
 
 html {
   color: var(--text-primary);
-  /* An arrivals screen sets --page-ground to its wall, so the area under the status bar and
-     Safari's toolbar (the page runs there with viewport-fit=cover) and any overscroll match it. */
+  /* An arrivals screen paints its wall here (--page-ground, --page-texture through
+     ThemeService.pageGround), since <html> is what iOS Safari draws under the status bar, behind its
+     toolbar and in an overscroll (the page runs there with viewport-fit=cover). */
   background-color: var(--page-ground, var(--background));
+  background-image: var(--page-texture, none);
   font-family: -apple-system, "SF Pro Display", "SF Pro Text", ".SFNSText-Regular", system-ui, Helvetica, sans-serif;
   font-size: 1.125em;
   line-height: 1.35em;
