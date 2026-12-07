@@ -112,6 +112,18 @@ describe('train legs', () => {
     expect(options[0].alightEpochMs - options[0].boardEpochMs).toBe(18 * MIN);
   });
 
+  it('keeps a later run on the same platform that is not listed at the alight station yet', () => {
+    const options = trainLegOptions(trainResponse([
+      eta('41320', '401', 4, { stpId: '30258' }), eta('40380', '401', 22),
+      eta('41320', '404', 21, { stpId: '30258', isSch: '1' }), // past how far ahead Clark/Lake is listed
+      eta('41320', '405', 30, { stpId: '30257', destNm: 'Kimball' }), // the other platform
+      eta('41320', '406', 2, { stpId: '30258' }) // earlier than one that gets there, so it does not
+    ]), trainLeg, RECEIVED);
+    expect(options.map(o => o.vehicleId)).toEqual(['401', '404']);
+    expect(options[1].alightEpochMs).toBeNaN();
+    expect(options[1].scheduled).toBe(true);
+  });
+
   it('marks a scheduled or faulted run as from the timetable', () => {
     const options = trainLegOptions(trainResponse([
       eta('41320', '401', 4, { isSch: '1' }), eta('40380', '401', 22),

@@ -123,27 +123,41 @@ export function trainLegOptions(
   const onLine = etas.filter(eta => eta.rt === leg.route);
   const atAlight = onLine.filter(eta => eta.staId === leg.alightId);
   const options: LegOption[] = [];
+  const unmatched: { eta: TrainEta; option: LegOption }[] = [];
+  const platforms = new Set<string>();
   for (const eta of onLine) {
     if (eta.staId !== leg.boardId) {
       continue;
     }
-    const there = matchDestinationArrival(eta, atAlight);
-    if (!there) {
-      continue;
-    }
     const boardEpochMs = trainEpoch(eta, response, receivedAt);
-    const alightEpochMs = trainEpoch(there, response, receivedAt);
-    if (!Number.isFinite(boardEpochMs) || !Number.isFinite(alightEpochMs)) {
+    if (!Number.isFinite(boardEpochMs)) {
       continue;
     }
-    options.push({
+    const option: LegOption = {
       vehicleId: eta.rn,
       boardEpochMs,
-      alightEpochMs,
+      alightEpochMs: NaN,
       status: trainOptionStatus(eta),
       headsign: eta.destNm,
       scheduled: eta.isSch === '1' || eta.isFlt === '1'
-    });
+    };
+    const there = matchDestinationArrival(eta, atAlight);
+    const alightEpochMs = there ? trainEpoch(there, response, receivedAt) : NaN;
+    if (Number.isFinite(alightEpochMs)) {
+      options.push({ ...option, alightEpochMs });
+      platforms.add(eta.stpId);
+    } else {
+      unmatched.push({ eta, option });
+    }
+  }
+  // A train on the same platform as one that gets there, but later than every train listed there,
+  // is most likely just past how far ahead CTA lists the far station: keep it with its time there
+  // unknown, as for buses. The platform is what says it runs the right way.
+  const lastMatched = Math.max(-Infinity, ...options.map(option => option.boardEpochMs));
+  for (const { eta, option } of unmatched) {
+    if (platforms.has(eta.stpId) && option.boardEpochMs > lastMatched) {
+      options.push(option);
+    }
   }
   return options.sort((a, b) => a.boardEpochMs - b.boardEpochMs);
 }

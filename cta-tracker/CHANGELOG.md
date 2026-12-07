@@ -10,7 +10,7 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 - A trip's screen shows the whole trip as one line: each stop as a ring with its time, each ride in its route's colour, the walk as dots, and you on it. Above it, the arrival time and a strip of the trip from now to the end, each part as long as it takes.
 - Tap a time to see the trip as if you take that bus or train, then I'm on the one you board. The trip follows that vehicle, so it shows how many stops are left and when you get off, without needing your location.
 - The walk says how much time you will have to spare for the connection, or that it will be tight, and moves on to the next one when you would miss it. A train running from the timetable is never more than tight.
-- A bus too far off for CTA to time it at your stop is still listed, and the connection is picked once it has a time there.
+- A bus or train too far off for CTA to time it where you get off is still listed, and the connection is picked once it has a time there.
 - The walk between the two stops is worked out from how far apart they are, and you can set your own with the minus and plus buttons.
 
 ## 1.17.0 (2026-12-07)
