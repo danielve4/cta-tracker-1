@@ -228,7 +228,7 @@ const MOTIFS: readonly Draw[] = [
 ];
 
 /** How strong a motif is at its truest, by which way the marks go. Dark marks need more to show on a pale ground. */
-const ALPHA = { light: 0.075, dark: 0.085 } as const;
+const ALPHA = { light: 0.11, dark: 0.12 } as const;
 
 /** One month's motif as a tile, at a share of its full strength. Memoised: there are only 12 drawings. */
 const drawings = new Map<number, string>();

@@ -24,11 +24,11 @@ export function seasonalGrain(seed: number, ink: Ink, summer: number): string {
   const grainFreq = f(lerp(1.25, 0.42, summer));
   const grainOctaves = summer < 0.5 ? 1 : 2;
   // Steep (glints) in winter, shallow (an even tooth) in summer. Centre on the noise's mean of 0.5.
-  const grainScale = lerp(1.1, 0.34, summer) * k;
-  const grainOffset = -grainScale * lerp(0.56, 0.36, summer);
+  const grainScale = lerp(0.85, 0.34, summer) * k;
+  const grainOffset = -grainScale * lerp(0.6, 0.36, summer);
 
   const mottleFreq = f(lerp(0.02, 0.0055, summer), 4);
-  const mottleScale = lerp(0.06, 0.26, summer) * k;
+  const mottleScale = lerp(0.06, 0.22, summer) * k;
   const mottleOffset = -mottleScale * 0.42;
 
   const size = 320;
