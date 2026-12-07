@@ -4,6 +4,10 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.16.0 (2026-12-07)
+- The arrivals screens now carry the month's faint pattern too. A train station keeps the wall colour it has now, matched to its line's artwork, with the pattern over it.
+- A bus stop's screen now wears the same background as the rest of the app: the month's colour and pattern, and the day's light. Its artwork still hangs beside the stop's name.
+
 ## 1.15.0 (2026-12-07)
 - Every screen without its own wall now has a faint textured background whose colour comes from the month: shelf ice in January, river green in March, lake turquoise in June, rust in October, and so on. It moves a little closer to the next month every day, so it never jumps.
 - Each month also has a faint pattern of its own, drawn from Chicago that month: cracked shelf ice in January, ripples on the river in March, prairie grass in August, fir sprigs in December. Next month's pattern fades in a little each day as this one fades out.

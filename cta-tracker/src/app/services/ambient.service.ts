@@ -1,8 +1,8 @@
 import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ThemeService } from './theme.service';
-import { ambientGround, ambientPage } from './ambient/ambient';
-import { MONTH_MOTIFS_STYLE } from './ambient/month-motifs';
+import { AmbientPage, ambientGround, ambientMoment, ambientPage } from './ambient/ambient';
+import { MONTH_MOTIFS_STYLE, motifLayers } from './ambient/month-motifs';
 
 /** Whether the page drifts through a colour and a pattern for each month. On unless the rider turned it off. */
 export const AMBIENT_MONTHS_KEY = 'ambient-months';
@@ -35,19 +35,35 @@ export class AmbientService {
   readonly state = computed(() =>
     ambientGround(this.at(), this.theme.resolvedTheme(), { months: this.months(), daylight: this.daylight() }));
 
+  /**
+   * What the screens without a wall of their own wear, or null with both switches off. Bus arrivals
+   * wear it too, so a bus stop's room is painted like the rest of the app.
+   */
+  readonly page = computed<AmbientPage | null>(() => {
+    const months = this.months();
+    const daylight = this.daylight();
+    return months || daylight
+      ? ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, MONTH_MOTIFS_STYLE)
+      : null;
+  });
+
+  /**
+   * The month's pattern alone, as CSS images top first, or null with Months off. Train arrivals lay
+   * it over their own wall, which keeps the colour taken from the line's artwork.
+   */
+  readonly motifs = computed<string | null>(() => {
+    if (!this.months()) {
+      return null;
+    }
+    const layers = motifLayers(ambientMoment(this.at(), this.theme.resolvedTheme(), { months: true, daylight: false }));
+    return layers.length ? layers.map(layer => layer.image).join(', ') : null;
+  });
+
   /** Off until AppComponent starts it after the first render, so the prerender stays neutral. */
   private readonly running = signal(false);
 
   constructor() {
-    effect(() => {
-      const months = this.months();
-      const daylight = this.daylight();
-      if (!this.running() || (!months && !daylight)) {
-        this.theme.ambient.set(null);
-        return;
-      }
-      this.theme.ambient.set(ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, MONTH_MOTIFS_STYLE));
-    });
+    effect(() => this.theme.ambient.set(this.running() ? this.page() : null));
   }
 
   /** Called once from AppComponent's afterNextRender. */

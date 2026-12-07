@@ -303,6 +303,12 @@ Angular-free and unit-tested in `services/ambient/ambient.ts`.
   `AmbientStyle` (`layers` hook) that `AmbientService` hands `ambientPage`; it goes with the Months
   switch, and the drawings are seeded per month so a month looks the same every year. Marks stay
   faint (`ALPHA`), since text sits on them; `month-motifs.spec.ts` checks every month draws.
+- **On the arrivals screens** (owner's ask): train arrivals lay `AmbientService.motifs` (the pattern
+  alone, null with Months off) over their own wall, which keeps its colour from the line's artwork.
+  Bus arrivals have no line colour, so their room is `AmbientService.page` (exactly what the other
+  screens wear, wash included); only with both switches off do they fall back to the artwork's wall.
+  Each screen binds `--wall-texture` (and the bus `--wall-repeat`) for the installed app's fixed
+  `.gallery-wall`, and hands the same images to `ThemeService.pageGround` for the browser.
 
 ### Bus changes (Bus Tracker v3 `dyn`)
 

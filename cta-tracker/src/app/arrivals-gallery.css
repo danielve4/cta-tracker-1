@@ -49,8 +49,8 @@
 
 /*
  * ---- The wall: painted for the piece, rolled by hand. ----
- * In a browser it is drawn on <html>: each screen hands --wall and --plaster to
- * ThemeService.pageGround, because <html> is the only surface iOS Safari paints under its status bar
+ * In a browser it is drawn on <html>: each screen hands its wall colour and images (--wall-texture:
+ * the month's pattern and the plaster over the paint) to ThemeService.pageGround, because <html> is the only surface iOS Safari paints under its status bar
  * and toolbar. The installed app runs without viewport-fit=cover (see index.html), and there the
  * wall is this fixed element, which fills its whole screen. In a browser it is an empty div.
  */
@@ -60,7 +60,8 @@
   z-index: -1;
   pointer-events: none;
   background-color: var(--wall);
-  background-image: var(--plaster);
+  background-image: var(--wall-texture, var(--plaster));
+  background-repeat: var(--wall-repeat, repeat);
   /* The catalog lands a moment after the screen does; the wall takes its colour, it does not snap. */
   transition: background-color 700ms var(--ease-standard);
 }

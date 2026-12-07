@@ -30,6 +30,7 @@ import { linePaint } from '../services/art/art-paint';
 import { galleryGround } from '../services/art/gallery-ground';
 import { soonestArrival } from '../services/art/art-moment';
 import { ThemeService } from '../services/theme.service';
+import { AmbientService } from '../services/ambient.service';
 import { ArtPlateComponent } from '../art-plate/art-plate.component';
 import { DestinationPickerComponent } from '../destination-picker/destination-picker.component';
 
@@ -45,6 +46,7 @@ import { DestinationPickerComponent } from '../destination-picker/destination-pi
     '[style.--paint]': 'paint()',
     '[style.--wall]': 'ground().wall',
     '[style.--plaster]': 'ground().plaster',
+    '[style.--wall-texture]': 'wallTexture()',
     '[style.--linen]': 'ground().linen',
     '[style.--title-mark]': 'ground().titleMark'
   },
@@ -62,6 +64,7 @@ export class TrainArrivalsComponent {
   private readonly alertsService = inject(AlertsService);
   private readonly artService = inject(ArtService);
   private readonly theme = inject(ThemeService);
+  private readonly ambient = inject(AmbientService);
 
   readonly skeletonCards = [0, 1, 2];
   private readonly refreshInterval = 30 * 1000;
@@ -85,6 +88,12 @@ export class TrainArrivalsComponent {
   longName = computed(() => this.stationName().length > 20);
 
   ground = computed(() => galleryGround(this.stationId(), this.art()?.work, this.theme.resolvedTheme()));
+  /** The wall's images, top first: the month's pattern (as on every other screen) over the plaster and the paint. */
+  wallTexture = computed(() => {
+    const { wall, plaster } = this.ground();
+    const motifs = this.ambient.motifs();
+    return `${motifs ? `${motifs}, ` : ''}${plaster}, linear-gradient(${wall}, ${wall})`;
+  });
   paint = computed(() => linePaint(this.routeId(), this.theme.resolvedTheme()));
 
   /**
@@ -236,8 +245,7 @@ export class TrainArrivalsComponent {
     // Safari fills those strips with the flat background colour, so that is the wall as seen
     // through its plaster, and the paint itself goes under the plaster as an image layer.
     effect(() => {
-      const { wall, wallSeen, plaster } = this.ground();
-      this.theme.pageGround.set({ colour: wallSeen, texture: `${plaster}, linear-gradient(${wall}, ${wall})` });
+      this.theme.pageGround.set({ colour: this.ground().wallSeen, texture: this.wallTexture() });
     });
     this.destroyRef.onDestroy(() => this.theme.pageGround.set(null));
 
