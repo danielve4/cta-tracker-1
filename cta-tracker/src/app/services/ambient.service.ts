@@ -1,8 +1,9 @@
 import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ThemeService } from './theme.service';
-import { ambientGround, ambientPage } from './ambient/ambient';
+import { AmbientPage, ambientGround, ambientPage, lineGroundStyle } from './ambient/ambient';
 import { MONTH_MOTIFS_STYLE } from './ambient/month-motifs';
+import { Rgb } from './art/art-paint';
 
 /** Whether the page drifts through a colour and a pattern for each month. On unless the rider turned it off. */
 export const AMBIENT_MONTHS_KEY = 'ambient-months';
@@ -13,8 +14,8 @@ export const AMBIENT_DAYLIGHT_KEY = 'ambient-daylight';
 const TICK_MS = 10 * 60_000;
 
 /**
- * The page's ambient ground everywhere but the arrivals screens, which paint their own wall over
- * it. Pure maths lives in `ambient/ambient.ts`; this only keeps the clock, the two switches and a
+ * The page's ambient ground. Bus arrivals wear `page` as their room and train arrivals wear
+ * `linePage`, the same thing in their line's colour; their pageGround wins over this. Pure maths lives in `ambient/ambient.ts`; this only keeps the clock, the two switches and a
  * preview instant for Settings, and hands the result to ThemeService.
  */
 @Injectable({ providedIn: 'root' })
@@ -35,19 +36,36 @@ export class AmbientService {
   readonly state = computed(() =>
     ambientGround(this.at(), this.theme.resolvedTheme(), { months: this.months(), daylight: this.daylight() }));
 
+  /**
+   * What the screens without a wall of their own wear, or null with both switches off. Bus arrivals
+   * wear it too, so a bus stop's room is painted like the rest of the app.
+   */
+  readonly page = computed<AmbientPage | null>(() => {
+    const months = this.months();
+    const daylight = this.daylight();
+    return months || daylight
+      ? ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, MONTH_MOTIFS_STYLE)
+      : null;
+  });
+
+  /**
+   * `page` with the ground in a train line's colour instead of the month's: the same pattern, light
+   * and plaster as every other screen. Null with both switches off, or for a line with no colour.
+   * Reads the signals, so a computed that calls it follows the clock, the switches and the theme.
+   */
+  linePage(line: Rgb | null | undefined): AmbientPage | null {
+    const months = this.months();
+    const daylight = this.daylight();
+    return line && (months || daylight)
+      ? ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, lineGroundStyle(line, MONTH_MOTIFS_STYLE))
+      : null;
+  }
+
   /** Off until AppComponent starts it after the first render, so the prerender stays neutral. */
   private readonly running = signal(false);
 
   constructor() {
-    effect(() => {
-      const months = this.months();
-      const daylight = this.daylight();
-      if (!this.running() || (!months && !daylight)) {
-        this.theme.ambient.set(null);
-        return;
-      }
-      this.theme.ambient.set(ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, MONTH_MOTIFS_STYLE));
-    });
+    effect(() => this.theme.ambient.set(this.running() ? this.page() : null));
   }
 
   /** Called once from AppComponent's afterNextRender. */

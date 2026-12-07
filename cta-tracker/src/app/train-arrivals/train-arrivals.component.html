@@ -1,4 +1,4 @@
-<div class="gallery-wall" aria-hidden="true"></div>
+<div class="gallery-wall" aria-hidden="true" [style.background-image]="room().texture" [style.background-repeat]="room().repeat"></div>
 <div class="stop-header cols-4">
   <div class="stop-label">
     <h2 [class.long-name]="longName()">{{ stationName() }}</h2>

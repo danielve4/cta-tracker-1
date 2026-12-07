@@ -26,10 +26,11 @@ import {
 import { AlertsBannerComponent } from '../alerts-banner/alerts-banner.component';
 import { ArtService } from '../services/art.service';
 import { artworkByline } from '../services/art/art-catalog';
-import { linePaint } from '../services/art/art-paint';
+import { LINE_COLOURS, linePaint } from '../services/art/art-paint';
 import { galleryGround } from '../services/art/gallery-ground';
 import { soonestArrival } from '../services/art/art-moment';
 import { ThemeService } from '../services/theme.service';
+import { AmbientService } from '../services/ambient.service';
 import { ArtPlateComponent } from '../art-plate/art-plate.component';
 import { DestinationPickerComponent } from '../destination-picker/destination-picker.component';
 
@@ -37,13 +38,13 @@ import { DestinationPickerComponent } from '../destination-picker/destination-pi
   selector: 'app-train-arrivals',
   templateUrl: './train-arrivals.component.html',
   styleUrls: ['../arrivals-gallery.css', './train-arrivals.component.css'],
-  // The room is bound here and drawn in arrivals-gallery.css: the wall's colour comes from the
-  // stop's artwork, the plaster and linen are generated per stop, and the line's colour is only
-  // ever paint, moved as far as contrast needs. --line stays for anything that wants it raw.
+  // The room is bound here and drawn in arrivals-gallery.css: the wall is the app's own background
+  // with its ground in the line's colour (see room), the linen is generated per stop, and the
+  // line's colour at full strength is only ever paint, moved as far as contrast needs. --line stays for anything that wants it raw.
   host: {
     '[style.--line]': 'lineColor()',
     '[style.--paint]': 'paint()',
-    '[style.--wall]': 'ground().wall',
+    '[style.--wall]': 'room().wall',
     '[style.--plaster]': 'ground().plaster',
     '[style.--linen]': 'ground().linen',
     '[style.--title-mark]': 'ground().titleMark'
@@ -62,6 +63,7 @@ export class TrainArrivalsComponent {
   private readonly alertsService = inject(AlertsService);
   private readonly artService = inject(ArtService);
   private readonly theme = inject(ThemeService);
+  private readonly ambient = inject(AmbientService);
 
   readonly skeletonCards = [0, 1, 2];
   private readonly refreshInterval = 30 * 1000;
@@ -85,6 +87,18 @@ export class TrainArrivalsComponent {
   longName = computed(() => this.stationName().length > 20);
 
   ground = computed(() => galleryGround(this.stationId(), this.art()?.work, this.theme.resolvedTheme()));
+  /**
+   * The room: the app's own background (the month's pattern, the day's light, the plaster) with the
+   * ground in the line's colour. With both background switches off it is the artwork's wall.
+   */
+  room = computed(() => {
+    const page = this.ambient.linePage(LINE_COLOURS[this.routeId()]);
+    if (page) {
+      return { wall: page.ground, wallSeen: page.colour, texture: page.texture, repeat: page.repeat };
+    }
+    const { wall, wallSeen, plaster } = this.ground();
+    return { wall, wallSeen, texture: `${plaster}, linear-gradient(${wall}, ${wall})`, repeat: 'repeat' };
+  });
   paint = computed(() => linePaint(this.routeId(), this.theme.resolvedTheme()));
 
   /**
@@ -236,8 +250,8 @@ export class TrainArrivalsComponent {
     // Safari fills those strips with the flat background colour, so that is the wall as seen
     // through its plaster, and the paint itself goes under the plaster as an image layer.
     effect(() => {
-      const { wall, wallSeen, plaster } = this.ground();
-      this.theme.pageGround.set({ colour: wallSeen, texture: `${plaster}, linear-gradient(${wall}, ${wall})` });
+      const { wallSeen, texture, repeat } = this.room();
+      this.theme.pageGround.set({ colour: wallSeen, texture, repeat });
     });
     this.destroyRef.onDestroy(() => this.theme.pageGround.set(null));
 

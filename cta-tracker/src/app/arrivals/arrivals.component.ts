@@ -24,6 +24,7 @@ import { busPaint } from '../services/art/art-paint';
 import { galleryGround } from '../services/art/gallery-ground';
 import { soonestArrival } from '../services/art/art-moment';
 import { ThemeService } from '../services/theme.service';
+import { AmbientService } from '../services/ambient.service';
 import { ArtPlateComponent } from '../art-plate/art-plate.component';
 import { StackedHeadwayComponent } from '../stacked-headway/stacked-headway.component';
 import { BusHeadwayInput, busHeadwayGroups } from '../stacked-headway/stacked-headway';
@@ -47,7 +48,7 @@ interface BusArrivalDisplay extends BusHeadwayInput {
   // colour too, since a bus has no line colour of its own.
   host: {
     '[style.--paint]': 'paint()',
-    '[style.--wall]': 'ground().wall',
+    '[style.--wall]': 'room().wall',
     '[style.--plaster]': 'ground().plaster',
     '[style.--linen]': 'ground().linen',
     '[style.--title-mark]': 'ground().titleMark'
@@ -66,6 +67,7 @@ export class ArrivalsComponent {
   private readonly alertsService = inject(AlertsService);
   private readonly artService = inject(ArtService);
   private readonly theme = inject(ThemeService);
+  private readonly ambient = inject(AmbientService);
 
   readonly skeletonCards = [0, 1, 2];
   private readonly refreshInterval = 30 * 1000;
@@ -93,6 +95,19 @@ export class ArrivalsComponent {
   longName = computed(() => this.forStopName().length > 20);
 
   ground = computed(() => galleryGround(`bus:${this.forStopId()}`, this.art()?.work, this.theme.resolvedTheme()));
+  /**
+   * The wall: a bus has no line colour, so its room wears what every other screen does (the month's
+   * colour and pattern, and the day's light). With both Background switches off it falls back to
+   * the wall painted from the artwork.
+   */
+  room = computed(() => {
+    const page = this.ambient.page();
+    if (page) {
+      return { wall: page.ground, wallSeen: page.colour, texture: page.texture, repeat: page.repeat };
+    }
+    const { wall, wallSeen, plaster } = this.ground();
+    return { wall, wallSeen, texture: `${plaster}, linear-gradient(${wall}, ${wall})`, repeat: 'repeat' };
+  });
   paint = computed(() => busPaint(this.art()?.work, this.theme.resolvedTheme()));
 
   private readonly arrivalsResource = httpResource<BustimeResponse>(() => {
@@ -235,7 +250,7 @@ export class ArrivalsComponent {
    * The Stacked layout's panels: the Headway look, one per route and direction. A bus has no line
    * colour, so the ticks and code chip take the artwork's paint, with the wall as their ink.
    */
-  headwayGroups = computed(() => busHeadwayGroups(this.vehicles() ?? [], this.forStopId(), this.paint(), this.ground().wall));
+  headwayGroups = computed(() => busHeadwayGroups(this.vehicles() ?? [], this.forStopId(), this.paint(), this.room().wall));
 
   /**
    * Bus Tracker answered and nothing is live at this stop: no bus is being tracked toward it yet.
@@ -266,7 +281,7 @@ export class ArrivalsComponent {
   scheduledGroups = computed(() => {
     const departures = this.scheduled();
     return departures.length
-      ? scheduledHeadwayGroups(departures, this.clock.now(), this.paint(), this.ground().wall)
+      ? scheduledHeadwayGroups(departures, this.clock.now(), this.paint(), this.room().wall)
       : null;
   });
 
@@ -302,8 +317,8 @@ export class ArrivalsComponent {
     // Safari fills those strips with the flat background colour, so that is the wall as seen
     // through its plaster, and the paint itself goes under the plaster as an image layer.
     effect(() => {
-      const { wall, wallSeen, plaster } = this.ground();
-      this.theme.pageGround.set({ colour: wallSeen, texture: `${plaster}, linear-gradient(${wall}, ${wall})` });
+      const { wallSeen, texture, repeat } = this.room();
+      this.theme.pageGround.set({ colour: wallSeen, texture, repeat });
     });
     this.destroyRef.onDestroy(() => this.theme.pageGround.set(null));
 
