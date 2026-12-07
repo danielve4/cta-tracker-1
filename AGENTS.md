@@ -234,6 +234,19 @@ cta-tracker-1/
   first (`busHeadwayGroups`), and canceled buses never carry a destination. Saved on the favorite
   as `destStationId` (the stop's stpid), the field trains already use.
 
+### App updates (`services/app-update.service.ts`)
+
+Angular's service worker only looks for a new release when the app is opened fresh, and serves the
+old one until the next fresh open, while iOS usually resumes the installed app from memory. So
+`AppUpdateService` (started in `AppComponent`) also calls `checkForUpdate()` whenever the page becomes
+visible, and reloads onto a ready version only within `SWITCH_WINDOW_MS` of the app coming to the
+screen; one that lands later waits for the next time it comes back, so a reload never lands
+mid-glance. Settings' Force Refresh asks for the update, unregisters the service worker, deletes
+its `ngsw:` caches and reloads; localStorage is untouched. `firebase.json` sends
+`Cache-Control: no-cache` on everything, because Firebase's default one-hour browser cache could
+otherwise hand that reload the old `index.csr.html`. The timing rules are Angular-free and tested
+in `services/app-update/app-update.ts`.
+
 ### Bus changes (Bus Tracker v3 `dyn`)
 
 Bus predictions carry CTA's `dyn` (the change dispatch made to a trip) and `flagstop`.
@@ -646,7 +659,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and

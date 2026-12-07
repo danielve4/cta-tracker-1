@@ -215,6 +215,15 @@
   </div>
 </section>
 
+<!-- Update -->
+<section class="cols-4 settings-section">
+  <h2 class="section-title">App Version</h2>
+  <p class="section-description">You're on version {{ appVersion }}. If a new release hasn't shown up, Force Refresh loads the newest one from the server and reopens the app. Your favorites and settings are kept.</p>
+  <button type="button" class="settings-btn" [disabled]="refreshing()" (click)="forceRefresh()">
+    {{ refreshing() ? 'Refreshing' : 'Force Refresh' }}
+  </button>
+</section>
+
 <!-- Cache -->
 <section class="cols-4 settings-section">
   <h2 class="section-title">Storage</h2>
