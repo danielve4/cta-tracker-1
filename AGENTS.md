@@ -303,6 +303,12 @@ Angular-free and unit-tested in `services/ambient/ambient.ts`.
   style is one file, so dropping a demo is deleting its file and its line in `index.ts`.
   `styles.spec.ts` keeps every demo's ground inside the luminance bounds. These are demos for the
   owner to compare; all but the one picked are meant to go.
+- **Seasons demos** (`services/ambient/seasons/seasons.ts`): four hook styles (Lake Horizon, Window
+  Light, Morphing Marks, Grain Direction) whose ground follows Chicago's seasons (hue anchored on each
+  season's temperature peak, eased between them) instead of the months, at about 1.7 times the month
+  ground's chroma. Day length, the noon sun's height and the sun's azimuth over Chicago are computed
+  there, with no data. They are registered in `styles/index.ts` through `SEASON_STYLES`; dropping
+  them is deleting the `seasons/` folder and that line.
 
 ### Bus changes (Bus Tracker v3 `dyn`)
 

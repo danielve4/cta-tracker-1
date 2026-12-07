@@ -7,12 +7,11 @@
 // months apart. Every ground stays inside the arrivals wall's luminance bounds, so the app's inks
 // keep their contrast (seasons.spec.ts walks the whole year).
 
-import { Rgb, cssRgb } from '../../art/art-paint';
-import { wallThroughPlaster } from '../../art/gallery-ground';
+import { Rgb } from '../../art/art-paint';
 import { seedFrom, seededRandom, svgImage } from '../../texture/seeded-random';
 import { plasterTexture } from '../../texture/surface-texture';
 import {
-  AmbientPage, AmbientTheme, Oklab, PLASTER_STRENGTH, SunPosition, chicagoDay, hex, oklabToRgb, oklch, sunPosition
+  AmbientMoment, AmbientStyle, AmbientTheme, Oklab, PLASTER_STRENGTH, SunPosition, chicagoDay, hex, oklabToRgb, oklch
 } from '../ambient';
 
 const MS_PER_DAY = 86_400_000;
@@ -22,7 +21,6 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const smoothstep = (lo: number, hi: number, x: number) => smooth(clamp((x - lo) / (hi - lo), 0, 1));
 const rad = (d: number) => (d * Math.PI) / 180;
-const deg = (r: number) => (r * 180) / Math.PI;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 // ---- The year ----
@@ -100,26 +98,17 @@ export function noonElevation(doy: number, lat = CHICAGO_LAT): number {
 
 // ---- Shared bits ----
 
-const plasterFor = (ms: number, theme: AmbientTheme) => {
-  const { year, month } = chicagoDay(ms);
-  return plasterTexture(seedFrom(`ambient-${year}-${month}`), theme === 'dark' ? 'light' : 'dark', PLASTER_STRENGTH);
-};
-
-const flat = (colour: string) => `linear-gradient(${colour}, ${colour})`;
+/** The arrivals wall's plaster at the ambient ground's coat, seeded by the month as elsewhere. */
+const plasterFor = ({ day, ink }: AmbientMoment) =>
+  plasterTexture(seedFrom(`ambient-${day.year}-${day.month}`), ink, PLASTER_STRENGTH);
 
 const rgba = ({ r, g, b }: Rgb, alpha: number) => `rgba(${r}, ${g}, ${b}, ${+alpha.toFixed(3)})`;
 
-/** A page from its layers, top first. The flat colour is the bottom field seen through the plaster. */
-function page(groundHex: string, layers: { image: string; repeat: string }[], theme: AmbientTheme): AmbientPage {
-  const n = parseInt(groundHex.slice(1), 16);
-  const rgb = { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
-  return {
-    colour: cssRgb(wallThroughPlaster(rgb, theme, PLASTER_STRENGTH)),
-    ground: groundHex,
-    texture: layers.map(l => l.image).join(', '),
-    repeat: layers.map(l => l.repeat).join(', ')
-  };
-}
+/** Day of the year for a moment. */
+const doyOf = ({ ms }: AmbientMoment) => dayOfYear(ms);
+
+/** The season's ground for a moment, a shade deeper at night like the month colours. */
+const momentGround = (m: AmbientMoment, lift = 0) => seasonGround(seasonPosition(doyOf(m)).hue, m.theme, lift + m.nightShift);
 
 // ---- 1. Lake horizon ----
 
@@ -133,11 +122,11 @@ export function horizonAt(doy: number): number {
 const SKY_LIFT: Record<AmbientTheme, number> = { dark: 0.022, light: 0.016 };
 const LAKE_LIFT: Record<AmbientTheme, number> = { dark: -0.022, light: -0.014 };
 
-export function lakeFields(doy: number, theme: AmbientTheme): { sky: Oklab; lake: Oklab; horizon: number } {
+export function lakeFields(doy: number, theme: AmbientTheme, nightShift = 0): { sky: Oklab; lake: Oklab; horizon: number } {
   const { hue } = seasonPosition(doy);
   return {
-    sky: seasonGround(hue, theme, SKY_LIFT[theme]),
-    lake: seasonGround((hue + 20) % 360, theme, LAKE_LIFT[theme], 0.85),
+    sky: seasonGround(hue, theme, SKY_LIFT[theme] + nightShift),
+    lake: seasonGround((hue + 20) % 360, theme, LAKE_LIFT[theme] + nightShift, 0.85),
     horizon: horizonAt(doy)
   };
 }
@@ -147,19 +136,29 @@ export function lakeFields(doy: number, theme: AmbientTheme): { sky: Oklab; lake
  * day's light: a thin strip in December, most of the screen in June. The edge is soft (12% of the
  * screen) so it reads as a change of light, not a line. Below the first screen it is all lake.
  */
-export function lakeHorizonPage(ms: number, theme: AmbientTheme): AmbientPage {
-  const { sky, lake, horizon } = lakeFields(dayOfYear(ms), theme);
-  const skyHex = hex(oklabToRgb(sky));
-  const lakeHex = hex(oklabToRgb(lake));
-  const top = Math.round((horizon - 0.06) * 1000) / 10;
-  const bottom = Math.round((horizon + 0.06) * 1000) / 10;
-  const fields = `linear-gradient(to bottom, ${skyHex} 0%, ${skyHex} ${top}%, ${lakeHex} ${bottom}%, ${lakeHex} 100%)`;
-  return page(lakeHex, [
-    { image: plasterFor(ms, theme), repeat: 'repeat' },
-    { image: fields, repeat: 'no-repeat' },
-    { image: flat(lakeHex), repeat: 'repeat' }
-  ], theme);
-}
+export const LAKE_HORIZON_STYLE: AmbientStyle = {
+  id: 'season-lake',
+  name: 'Seasons: Lake Horizon',
+  about: 'Sky over lake; the sky grows with Chicago\'s daylight, a strip in December, most of the screen in June',
+  // The flat colour under it all (and the browser's bars) is the lake, which is what lies below the first screen.
+  ground: m => lakeFields(doyOf(m), m.theme, m.nightShift).lake,
+  // The fields are opaque, so the plaster is drawn over them here rather than under.
+  plaster: () => null,
+  layers: m => {
+    const { sky, lake, horizon } = lakeFields(doyOf(m), m.theme, m.nightShift);
+    const skyHex = hex(oklabToRgb(sky));
+    const lakeHex = hex(oklabToRgb(lake));
+    const top = Math.round((horizon - 0.06) * 1000) / 10;
+    const bottom = Math.round((horizon + 0.06) * 1000) / 10;
+    return [
+      { image: plasterFor(m) },
+      {
+        image: `linear-gradient(to bottom, ${skyHex} 0%, ${skyHex} ${top}%, ${lakeHex} ${bottom}%, ${lakeHex} 100%)`,
+        repeat: 'no-repeat', size: '100% 100%'
+      }
+    ];
+  }
+};
 
 // ---- 2. Window light ----
 
@@ -197,34 +196,36 @@ const LIGHT: Record<AmbientTheme, { l: number; alpha: number }> = {
   light: { l: 0.995, alpha: 0.55 }
 };
 
-export function windowLightPage(ms: number, theme: AmbientTheme): AmbientPage {
-  const doy = dayOfYear(ms);
-  const { hue } = seasonPosition(doy);
-  const groundHex = hex(oklabToRgb(seasonGround(hue, theme)));
-  const sun = sunPosition(ms);
+/** The window's light as a CSS image, or null at night. */
+export function windowLightImage(doy: number, sun: SunPosition, theme: AmbientTheme): string | null {
   const pane = windowLight(doy, sun);
-  const layers = [
-    { image: plasterFor(ms, theme), repeat: 'repeat' },
-    { image: flat(groundHex), repeat: 'repeat' }
-  ];
-  if (pane.strength > 0.01) {
-    // Warm when the sun is low, nearly white when it is high.
-    const warmth = 1 - smoothstep(5, 40, sun.elevation);
-    const ink = oklabToRgb(oklch(LIGHT[theme].l, 0.02 + 0.05 * warmth, 70));
-    const a = LIGHT[theme].alpha * pane.strength;
-    const on = rgba(ink, a);
-    const off = rgba(ink, 0);
-    const w = pane.width;
-    const gap = 1.2; // the mullion's shadow between the panes
-    const p0 = pane.at - w - gap / 2;
-    const stops = [
-      `${off} ${p0 - 2}%`, `${on} ${p0}%`, `${on} ${p0 + w}%`, `${off} ${p0 + w + 0.3}%`,
-      `${off} ${p0 + w + gap - 0.3}%`, `${on} ${p0 + w + gap}%`, `${on} ${p0 + 2 * w + gap}%`, `${off} ${p0 + 2 * w + gap + 2}%`
-    ].map(s => s.replace(/(-?\d+\.\d{2})\d+%/, '$1%'));
-    layers.unshift({ image: `linear-gradient(${pane.angle}deg, ${stops.join(', ')})`, repeat: 'no-repeat' });
+  if (pane.strength <= 0.01) {
+    return null;
   }
-  return page(groundHex, layers, theme);
+  // Warm when the sun is low, nearly white when it is high.
+  const warmth = 1 - smoothstep(5, 40, sun.elevation);
+  const ink = oklabToRgb(oklch(LIGHT[theme].l, 0.02 + 0.05 * warmth, 70));
+  const on = rgba(ink, LIGHT[theme].alpha * pane.strength);
+  const off = rgba(ink, 0);
+  const w = pane.width;
+  const gap = 1.2; // the mullion's shadow between the two panes
+  const p0 = pane.at - w - gap / 2;
+  const at = (v: number) => `${+v.toFixed(2)}%`;
+  const stops = [
+    `${off} ${at(p0 - 2)}`, `${on} ${at(p0)}`, `${on} ${at(p0 + w)}`, `${off} ${at(p0 + w + 0.3)}`,
+    `${off} ${at(p0 + w + gap - 0.3)}`, `${on} ${at(p0 + w + gap)}`, `${on} ${at(p0 + 2 * w + gap)}`, `${off} ${at(p0 + 2 * w + gap + 2)}`
+  ];
+  return `linear-gradient(${pane.angle}deg, ${stops.join(', ')})`;
 }
+
+export const WINDOW_LIGHT_STYLE: AmbientStyle = {
+  id: 'season-window',
+  name: 'Seasons: Window Light',
+  about: 'Light through a window: long and low in winter, steep in summer, crossing the screen through the day',
+  ground: m => momentGround(m),
+  // The window replaces the usual wash. With Daylight off there is no window either.
+  wash: m => m.options.daylight ? windowLightImage(doyOf(m), m.sun, m.theme) : null
+};
 
 // ---- 3. Morphing marks ----
 
@@ -321,16 +322,13 @@ export function marksTexture(doy: number, theme: AmbientTheme, hue: number): str
   );
 }
 
-export function morphingMarksPage(ms: number, theme: AmbientTheme): AmbientPage {
-  const doy = dayOfYear(ms);
-  const { hue } = seasonPosition(doy);
-  const groundHex = hex(oklabToRgb(seasonGround(hue, theme)));
-  return page(groundHex, [
-    { image: marksTexture(doy, theme, hue), repeat: 'repeat' },
-    { image: plasterFor(ms, theme), repeat: 'repeat' },
-    { image: flat(groundHex), repeat: 'repeat' }
-  ], theme);
-}
+export const MORPHING_MARKS_STYLE: AmbientStyle = {
+  id: 'season-marks',
+  name: 'Seasons: Morphing Marks',
+  about: 'Small marks that turn from ice crystals to seeds, flowers, then falling leaves',
+  ground: m => momentGround(m),
+  layers: m => [{ image: marksTexture(doyOf(m), m.theme, seasonPosition(doyOf(m)).hue) }]
+};
 
 // ---- 4. Grain direction ----
 
@@ -370,45 +368,17 @@ export function grainTexture(doy: number, theme: AmbientTheme): string {
   );
 }
 
-export function grainDirectionPage(ms: number, theme: AmbientTheme): AmbientPage {
-  const doy = dayOfYear(ms);
-  const { hue } = seasonPosition(doy);
-  const groundHex = hex(oklabToRgb(seasonGround(hue, theme)));
-  return page(groundHex, [
-    { image: grainTexture(doy, theme), repeat: 'repeat' },
-    { image: flat(groundHex), repeat: 'repeat' }
-  ], theme);
-}
+export const GRAIN_DIRECTION_STYLE: AmbientStyle = {
+  id: 'season-grain',
+  name: 'Seasons: Grain Direction',
+  about: 'Grain that runs like sleet in winter, soft in spring, coarse in summer, in wind streaks in fall',
+  ground: m => momentGround(m),
+  // The grain takes the plaster's place.
+  plaster: m => grainTexture(doyOf(m), m.theme)
+};
 
-// ---- The four, for the demo picker ----
+// ---- The four, for the demo picker (styles/index.ts) ----
 
-export interface SeasonStyle {
-  id: string;
-  name: string;
-  /** One line for Settings. */
-  about: string;
-  page(ms: number, theme: AmbientTheme): AmbientPage;
-}
-
-export const SEASON_STYLES: readonly SeasonStyle[] = [
-  {
-    id: 'season-lake', name: 'Seasons: lake horizon',
-    about: 'Sky over lake; the sky grows with Chicago\'s daylight, a strip in December, most of the screen in June.',
-    page: lakeHorizonPage
-  },
-  {
-    id: 'season-window', name: 'Seasons: window light',
-    about: 'Light through a window: long and low in winter, steep in summer, crossing the screen through the day.',
-    page: windowLightPage
-  },
-  {
-    id: 'season-marks', name: 'Seasons: morphing marks',
-    about: 'Small marks that turn from ice crystals to seeds, flowers, then falling leaves.',
-    page: morphingMarksPage
-  },
-  {
-    id: 'season-grain', name: 'Seasons: grain direction',
-    about: 'Grain that runs like sleet in winter, soft in spring, coarse in summer, wind streaks in fall.',
-    page: grainDirectionPage
-  }
+export const SEASON_STYLES: readonly AmbientStyle[] = [
+  LAKE_HORIZON_STYLE, WINDOW_LIGHT_STYLE, MORPHING_MARKS_STYLE, GRAIN_DIRECTION_STYLE
 ];

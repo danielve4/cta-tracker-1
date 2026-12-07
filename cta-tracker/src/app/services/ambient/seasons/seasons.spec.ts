@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DARK_GROUND_MAX_LUMINANCE, LIGHT_GROUND_MIN_LUMINANCE, relativeLuminance } from '../../art/art-paint';
-import { hexToRgb, oklabToRgb } from '../ambient';
+import { ambientPage, hexToRgb, oklabToRgb } from '../ambient';
+
+const ON = { months: true, daylight: true };
 import {
   SEASON_STYLES, dayOfYear, daylightHours, grainAt, horizonAt, lakeFields, markState, noonElevation,
   seasonGround, seasonPosition, windowLight
@@ -69,8 +71,8 @@ describe('every ground stays inside the arrivals wall\'s luminance bounds', () =
   it('for the flat colour each style hands the browser bars, every few hours of the year', () => {
     for (let t = chicago('2027-01-01T06:00:00Z'); t < chicago('2028-01-01T06:00:00Z'); t += 7 * 3_600_000 + 13 * 60_000) {
       for (const style of SEASON_STYLES) {
-        const dark = relativeLuminance(hexToRgb(style.page(t, 'dark').ground));
-        const light = relativeLuminance(hexToRgb(style.page(t, 'light').ground));
+        const dark = relativeLuminance(hexToRgb(ambientPage(t, 'dark', ON, style).ground));
+        const light = relativeLuminance(hexToRgb(ambientPage(t, 'light', ON, style).ground));
         expect(dark).toBeLessThanOrEqual(DARK_GROUND_MAX_LUMINANCE);
         expect(light).toBeGreaterThanOrEqual(LIGHT_GROUND_MIN_LUMINANCE);
       }
@@ -140,7 +142,7 @@ describe('the demo list', () => {
   it('gives each style one repeat per layer', () => {
     const t = chicago('2027-04-20T15:00:00Z');
     for (const style of SEASON_STYLES) {
-      const { texture, repeat } = style.page(t, 'dark');
+      const { texture, repeat } = ambientPage(t, 'dark', ON, style);
       expect(texture.split(/,\s*(?=url\(|linear-gradient\()/).length).toBe(repeat.split(', ').length);
     }
   });

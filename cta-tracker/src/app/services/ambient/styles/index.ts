@@ -10,6 +10,7 @@ import { DRIFTING_LINES_STYLE } from './drifting-lines';
 import { MONTH_MOTIFS_STYLE } from './month-motifs';
 import { RISING_TIDE_STYLE } from './rising-tide';
 import { SEASONAL_GRAIN_STYLE } from './seasonal-grain';
+import { SEASON_STYLES } from '../seasons/seasons';
 
 export interface AmbientDemo {
   /** Stable id, saved under `ambient-style`. */
@@ -38,7 +39,8 @@ export const AMBIENT_DEMOS: readonly AmbientDemo[] = [
   fromStyle(MONTH_MOTIFS_STYLE),
   fromStyle(DRIFTING_LINES_STYLE),
   fromStyle(RISING_TIDE_STYLE),
-  fromStyle(SEASONAL_GRAIN_STYLE)
+  fromStyle(SEASONAL_GRAIN_STYLE),
+  ...SEASON_STYLES.map(fromStyle)
 ];
 
 export const DEFAULT_AMBIENT_DEMO = AMBIENT_DEMOS[0].id;
