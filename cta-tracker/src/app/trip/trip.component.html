@@ -1,0 +1,99 @@
+@if (missing()) {
+  <h1 class="cols-4">Trip not found</h1>
+  <p class="cols-4 leg-note">It may have been deleted on this phone. <a routerLink="/favorites">Back to Favorites</a></p>
+} @else if (trip(); as trip) {
+  <h1 class="cols-4 trip-name">{{ trip.name }}</h1>
+
+  @if (story(); as story) {
+    <section class="cols-4 story" aria-live="polite">
+      <p class="story-lead">{{ story.lead }}</p>
+      @for (line of story.lines; track $index) {
+        <p class="story-line">{{ line }}</p>
+      }
+      @if (ride()) {
+        <div class="story-actions">
+          @if (!story.done && progressLeg() !== null) {
+            <button class="text-button" (click)="gotOff()">I got off</button>
+            <button class="text-button" (click)="notOnIt()">Not on it</button>
+          }
+          <button class="text-button" (click)="endTrip()">End trip</button>
+        </div>
+      }
+    </section>
+  }
+
+  @for (view of legViews(); track view.index) {
+    @if (view.index > 0) {
+      <div class="cols-4 walk">
+        <span class="walk-label">Walk to {{ view.leg.boardName }}</span>
+        <span class="walk-stepper">
+          <button class="step" (click)="changeWalk(view.index - 1, -1)" [disabled]="walks()[view.index - 1] <= 0"
+            aria-label="One minute less">&minus;</button>
+          <span class="walk-minutes">{{ walks()[view.index - 1] }} min</span>
+          <button class="step" (click)="changeWalk(view.index - 1, 1)" [disabled]="walks()[view.index - 1] >= maxWalk"
+            aria-label="One minute more">+</button>
+        </span>
+        @if (isOwnWalk(view.index - 1)) {
+          <button class="text-button" (click)="resetWalk(view.index - 1)">Use the worked-out walk</button>
+        }
+      </div>
+    }
+    <section class="cols-4 leg" [attr.data-state]="view.state" [style.--leg]="view.color">
+      <h2 class="leg-title">
+        <span class="leg-route">{{ view.label }}</span>
+        <span class="leg-stops">{{ view.leg.boardName }} to {{ view.leg.alightName }}</span>
+      </h2>
+      @switch (view.state) {
+        @case ('riding') {
+          <p class="leg-note">You're on {{ view.leg.mode === 'bus' ? 'bus' : 'run' }} #{{ ride()?.vehicleId }}.</p>
+        }
+        @case ('done') {
+          <p class="leg-note">Done.</p>
+        }
+        @default {
+          @if (view.rows.length) {
+            <ul class="options">
+              @for (row of view.rows; track row.option.vehicleId) {
+                <li class="option" [attr.data-status]="row.option.status">
+                  <span class="option-when">
+                    <span class="option-minutes">{{ row.minutes }}</span>
+                    <span class="option-clock">{{ row.boardClock }}</span>
+                  </span>
+                  <span class="option-what">
+                    <span class="option-dest">To {{ row.option.headsign }}, at {{ view.leg.alightName }} {{ row.alightClock }}</span>
+                    @switch (row.option.status) {
+                      @case ('due') { <span class="option-tag">[ ARRIVING ]</span> }
+                      @case ('delayed') { <span class="option-tag">[ DELAYED ]</span> }
+                      @case ('scheduled') { <span class="option-tag">[ SCHEDULED ]</span> }
+                    }
+                    @if (row.then) {
+                      <span class="option-then">{{ row.then }}</span>
+                    }
+                  </span>
+                  <button class="board-button" (click)="board(view.index, row.option.vehicleId)"
+                    [attr.aria-label]="'I\'m on the ' + row.boardClock + ' ' + view.label">I'm on this</button>
+                </li>
+              }
+            </ul>
+          } @else if (view.loading) {
+            <p class="leg-note">Asking CTA</p>
+          } @else if (view.failed) {
+            <p class="leg-note">Could not reach CTA. Trying again every 30 seconds.</p>
+          } @else {
+            <p class="leg-note">Nothing listed at {{ view.leg.boardName }} that gets to {{ view.leg.alightName }} right now.</p>
+          }
+        }
+      }
+    </section>
+  }
+
+  <p class="cols-4 trip-foot">
+    <button class="text-button" (click)="deleteTrip()">Delete trip</button>
+  </p>
+
+  <button class="fab button-refresh" (click)="refresh()" aria-label="Refresh the trip">
+    <svg class="fab-icon" [class.refreshing]="refreshing()" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+    </svg>
+  </button>
+}

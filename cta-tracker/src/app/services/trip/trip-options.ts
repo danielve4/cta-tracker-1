@@ -1,0 +1,196 @@
+// Turning CTA's answers into what the trip screen works with: the vehicles a leg can be ridden on
+// (from the arrivals at its two stops, asked in one call) and how far along the ridden vehicle is
+// (from following it). Angular-free so it is unit-tested.
+
+import type { BustimeResponse, Prd } from '../../busResponse';
+import type { TrainApiResponse, TrainEta } from '../../trainResponse';
+import { busArrivalTimes, parseTrainTime } from '../arrival-time';
+import { busChange, isHiddenPrediction } from '../bus-change';
+import { busDestinationEta, matchBusDestination } from '../bus-destination';
+import { matchDestinationArrival } from '../../train-arrivals/destination-eta';
+import type { LegOption, OptionStatus, RideProgress, TripLeg } from './trip';
+
+// ── Buses ──
+
+/** The bus would not let the rider on (canceled, or drop-off only) or CTA says not to show it. */
+function unboardable(prd: Prd): boolean {
+  const kind = busChange(prd)?.kind;
+  return isHiddenPrediction(prd) || kind === 'canceled' || kind === 'drop-off-only';
+}
+
+/**
+ * The buses on this leg's route that stop at its boarding stop and get to where the rider gets
+ * off, from `/busstoparrivals?stopId=board,alight`. A bus that never reaches the alight stop (a short
+ * trip, or one past where predictions reach) is left out: it is not a way to make this trip.
+ */
+export function busLegOptions(
+  response: BustimeResponse | null | undefined,
+  leg: TripLeg,
+  receivedAt: number,
+  now: number
+): LegOption[] {
+  const prds = (response?.prd ?? []).filter(prd => prd.rt === leg.route);
+  const atAlight = prds.filter(prd => String(prd.stpid) === leg.alightId && !isHiddenPrediction(prd));
+  const options: LegOption[] = [];
+  for (const prd of prds) {
+    if (String(prd.stpid) !== leg.boardId || unboardable(prd)) {
+      continue;
+    }
+    if (leg.direction && prd.rtdir && prd.rtdir !== leg.direction) {
+      continue;
+    }
+    const there = matchBusDestination(prd, atAlight);
+    if (!there) {
+      continue;
+    }
+    const times = busArrivalTimes(prd, receivedAt, now);
+    const eta = busDestinationEta(prd, times.arrivalEpochMs, there, leg.alightName, receivedAt);
+    if (!eta) {
+      continue;
+    }
+    const delayed = busChange(prd)?.kind === 'delayed' || prd.dly === true;
+    const status: OptionStatus = times.prdctdn === 'DUE' ? 'due' : delayed ? 'delayed' : '';
+    options.push({
+      vehicleId: String(prd.vid),
+      boardEpochMs: Number.isFinite(times.arrivalEpochMs) ? times.arrivalEpochMs : receivedAt,
+      alightEpochMs: eta.epochMs,
+      status,
+      headsign: prd.des,
+      scheduled: false
+    });
+  }
+  return options.sort((a, b) => a.boardEpochMs - b.boardEpochMs);
+}
+
+/**
+ * Following the bus (`/busfollow?vehicleId=`): its predictions come in route order, so the stops
+ * before the alight stop are the ones still to pass. Null once the alight stop is no longer listed.
+ */
+export function busRideProgress(
+  prds: readonly Prd[] | null | undefined,
+  leg: TripLeg,
+  receivedAt: number,
+  now: number
+): RideProgress | null {
+  const list = (prds ?? []).filter(prd => !isHiddenPrediction(prd));
+  const index = list.findIndex(prd => String(prd.stpid) === leg.alightId);
+  if (index < 0) {
+    return null;
+  }
+  const alightEpochMs = busArrivalTimes(list[index], receivedAt, now).arrivalEpochMs;
+  return {
+    stopsLeft: index + 1,
+    alightEpochMs: Number.isFinite(alightEpochMs) ? alightEpochMs : receivedAt
+  };
+}
+
+// ── Trains ──
+
+function trainEpoch(eta: TrainEta, response: TrainApiResponse, receivedAt: number): number {
+  const responseTime = parseTrainTime(response.ctatt.tmst);
+  const apiNow = Number.isFinite(responseTime) ? responseTime : parseTrainTime(eta.prdt);
+  return receivedAt + (parseTrainTime(eta.arrT) - apiNow);
+}
+
+function trainOptionStatus(eta: TrainEta): OptionStatus {
+  if (eta.isApp === '1') {
+    return 'due';
+  }
+  if (eta.isDly === '1') {
+    return 'delayed';
+  }
+  return eta.isSch === '1' || eta.isFlt === '1' ? 'scheduled' : '';
+}
+
+/**
+ * The runs on this leg's line that stop at the boarding station and reach the alight station after
+ * it, from `/trainstoparrivals?stopId=board,alight`. The direction falls out of the match: a train
+ * going the other way never reaches the alight station after the boarding one.
+ */
+export function trainLegOptions(
+  response: TrainApiResponse | null | undefined,
+  leg: TripLeg,
+  receivedAt: number
+): LegOption[] {
+  const etas = response?.ctatt?.eta;
+  if (!response || !etas?.length) {
+    return [];
+  }
+  const onLine = etas.filter(eta => eta.rt === leg.route);
+  const atAlight = onLine.filter(eta => eta.staId === leg.alightId);
+  const options: LegOption[] = [];
+  for (const eta of onLine) {
+    if (eta.staId !== leg.boardId) {
+      continue;
+    }
+    const there = matchDestinationArrival(eta, atAlight);
+    if (!there) {
+      continue;
+    }
+    const boardEpochMs = trainEpoch(eta, response, receivedAt);
+    const alightEpochMs = trainEpoch(there, response, receivedAt);
+    if (!Number.isFinite(boardEpochMs) || !Number.isFinite(alightEpochMs)) {
+      continue;
+    }
+    options.push({
+      vehicleId: eta.rn,
+      boardEpochMs,
+      alightEpochMs,
+      status: trainOptionStatus(eta),
+      headsign: eta.destNm,
+      scheduled: eta.isSch === '1' || eta.isFlt === '1'
+    });
+  }
+  return options.sort((a, b) => a.boardEpochMs - b.boardEpochMs);
+}
+
+/** Following the run (`/trainfollow?vehicleId=`): the stations still ahead come in order. */
+export function trainRideProgress(
+  response: TrainApiResponse | null | undefined,
+  leg: TripLeg,
+  receivedAt: number
+): RideProgress | null {
+  const etas = response?.ctatt?.eta ?? [];
+  const index = etas.findIndex(eta => eta.staId === leg.alightId);
+  if (!response || index < 0) {
+    return null;
+  }
+  const alightEpochMs = trainEpoch(etas[index], response, receivedAt);
+  return Number.isFinite(alightEpochMs) ? { stopsLeft: index + 1, alightEpochMs } : null;
+}
+
+/**
+ * When following by id comes back empty, the ridden bus may still be listed at the alight stop in
+ * that stop's arrivals; that is enough to keep the arrival time going (with no stop count).
+ */
+export function busAlightFromArrivals(
+  response: BustimeResponse | null | undefined,
+  leg: TripLeg,
+  vehicleId: string,
+  receivedAt: number,
+  now: number
+): RideProgress | null {
+  const prd = (response?.prd ?? []).find(p =>
+    String(p.stpid) === leg.alightId && String(p.vid) === vehicleId && !isHiddenPrediction(p));
+  if (!prd) {
+    return null;
+  }
+  const alightEpochMs = busArrivalTimes(prd, receivedAt, now).arrivalEpochMs;
+  return { stopsLeft: null, alightEpochMs: Number.isFinite(alightEpochMs) ? alightEpochMs : receivedAt };
+}
+
+/** The same for a train: the run among the alight station's arrivals. */
+export function trainAlightFromArrivals(
+  response: TrainApiResponse | null | undefined,
+  leg: TripLeg,
+  vehicleId: string,
+  receivedAt: number
+): RideProgress | null {
+  const eta = (response?.ctatt?.eta ?? []).find(e =>
+    e.staId === leg.alightId && e.rn === vehicleId && e.rt === leg.route);
+  if (!response || !eta) {
+    return null;
+  }
+  const alightEpochMs = trainEpoch(eta, response, receivedAt);
+  return Number.isFinite(alightEpochMs) ? { stopsLeft: null, alightEpochMs } : null;
+}

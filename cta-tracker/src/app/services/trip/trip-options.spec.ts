@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import type { Prd } from '../../busResponse';
+import type { TrainApiResponse, TrainEta } from '../../trainResponse';
+import {
+  busAlightFromArrivals, busLegOptions, busRideProgress, trainAlightFromArrivals, trainLegOptions, trainRideProgress
+} from './trip-options';
+import type { TripLeg } from './trip';
+
+const MIN = 60_000;
+const RECEIVED = new Date(2026, 11, 7, 21, 0).getTime();
+
+const busLeg: TripLeg = {
+  mode: 'bus', route: '22', direction: 'Northbound',
+  boardId: '1850', boardName: 'Clark & Division', alightId: '1860', alightName: 'Clark & Belmont'
+};
+const trainLeg: TripLeg = {
+  mode: 'train', route: 'Brn', direction: '',
+  boardId: '41320', boardName: 'Belmont', alightId: '40380', alightName: 'Clark/Lake'
+};
+
+function prd(stpid: string, vid: string, minutes: number, extra: Partial<Prd> = {}): Prd {
+  const at = new Date(RECEIVED + minutes * MIN);
+  const hh = String(at.getHours()).padStart(2, '0');
+  const mm = String(at.getMinutes()).padStart(2, '0');
+  return {
+    tmstmp: '20261207 21:00', typ: 'A', stpnm: stpid, stpid, vid, dstp: 0, rt: '22', rtdd: '22',
+    rtdir: 'Northbound', des: 'Howard', prdtm: `20261207 ${hh}:${mm}`, tablockid: '', tatripid: `trip-${vid}`,
+    dly: false, prdctdn: minutes <= 1 ? 'DUE' : String(minutes), zone: '', ...extra
+  };
+}
+
+function eta(staId: string, rn: string, minutes: number, extra: Partial<TrainEta> = {}): TrainEta {
+  const at = new Date(RECEIVED + minutes * MIN);
+  const iso = `2026-12-07T${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}:00`;
+  return {
+    staId, stpId: '', staNm: staId, stpDe: '', rn, rt: 'Brn', destSt: '', destNm: 'Loop', trDr: '5',
+    prdt: '2026-12-07T21:00:00', arrT: iso, isApp: '0', isSch: '0', isDly: '0', isFlt: '0', flags: null, ...extra
+  };
+}
+
+function trainResponse(etas: TrainEta[]): TrainApiResponse {
+  return { ctatt: { tmst: '2026-12-07T21:00:00', errCd: '0', errNm: null, eta: etas } };
+}
+
+describe('bus legs', () => {
+  it('lists the buses that stop here and reach the alight stop, soonest first', () => {
+    const options = busLegOptions({
+      prd: [
+        prd('1850', '8002', 9), prd('1860', '8002', 21),
+        prd('1850', '8001', 3), prd('1860', '8001', 15),
+        prd('1850', '8003', 12) // never listed at the alight stop
+      ]
+    }, busLeg, RECEIVED, RECEIVED);
+    expect(options.map(o => o.vehicleId)).toEqual(['8001', '8002']);
+    expect(options[0].boardEpochMs).toBe(RECEIVED + 3 * MIN);
+    expect(options[0].alightEpochMs).toBe(RECEIVED + 15 * MIN);
+  });
+
+  it('leaves out other routes, the other direction and buses that will not pick up', () => {
+    const options = busLegOptions({
+      prd: [
+        prd('1850', '1', 3, { rt: '36' }), prd('1860', '1', 15, { rt: '36' }),
+        prd('1850', '2', 3, { rtdir: 'Southbound' }), prd('1860', '2', 15),
+        prd('1850', '3', 4, { dyn: 1 }), prd('1860', '3', 16, { dyn: 1 }),
+        prd('1850', '4', 5, { flagstop: 2 }), prd('1860', '4', 17)
+      ]
+    }, busLeg, RECEIVED, RECEIVED);
+    expect(options).toEqual([]);
+  });
+
+  it('marks a due and a delayed bus', () => {
+    const options = busLegOptions({
+      prd: [
+        prd('1850', '1', 1), prd('1860', '1', 12),
+        prd('1850', '2', 6, { dly: true }), prd('1860', '2', 18)
+      ]
+    }, busLeg, RECEIVED, RECEIVED);
+    expect(options.map(o => o.status)).toEqual(['due', 'delayed']);
+  });
+
+  it('counts the stops to go from following the bus', () => {
+    const progress = busRideProgress([prd('1852', '1', 2), prd('1855', '1', 5), prd('1860', '1', 9)], busLeg, RECEIVED, RECEIVED);
+    expect(progress).toEqual({ stopsLeft: 3, alightEpochMs: RECEIVED + 9 * MIN });
+    expect(busRideProgress([prd('1870', '1', 2)], busLeg, RECEIVED, RECEIVED)).toBeNull();
+  });
+
+  it('falls back to the alight stop arrivals for the bus being ridden', () => {
+    const response = { prd: [prd('1860', '7', 4), prd('1860', '8', 9)] };
+    expect(busAlightFromArrivals(response, busLeg, '8', RECEIVED, RECEIVED))
+      .toEqual({ stopsLeft: null, alightEpochMs: RECEIVED + 9 * MIN });
+    expect(busAlightFromArrivals(response, busLeg, '9', RECEIVED, RECEIVED)).toBeNull();
+  });
+});
+
+describe('train legs', () => {
+  it('lists the runs that reach the alight station after this one', () => {
+    const options = trainLegOptions(trainResponse([
+      eta('41320', '401', 4), eta('40380', '401', 22),
+      eta('41320', '402', 2), // the other way: never at Clark/Lake after Belmont
+      eta('40380', '402', 1),
+      eta('41320', '403', 9, { rt: 'P' }), eta('40380', '403', 25, { rt: 'P' })
+    ]), trainLeg, RECEIVED);
+    expect(options.map(o => o.vehicleId)).toEqual(['401']);
+    expect(options[0].alightEpochMs - options[0].boardEpochMs).toBe(18 * MIN);
+  });
+
+  it('marks a scheduled or faulted run as from the timetable', () => {
+    const options = trainLegOptions(trainResponse([
+      eta('41320', '401', 4, { isSch: '1' }), eta('40380', '401', 22),
+      eta('41320', '402', 7, { isFlt: '1' }), eta('40380', '402', 25),
+      eta('41320', '403', 1, { isApp: '1' }), eta('40380', '403', 19)
+    ]), trainLeg, RECEIVED);
+    expect(options.map(o => [o.vehicleId, o.status, o.scheduled])).toEqual([
+      ['403', 'due', false], ['401', 'scheduled', true], ['402', 'scheduled', true]
+    ]);
+  });
+
+  it('has nothing for an error or an empty answer', () => {
+    expect(trainLegOptions(undefined, trainLeg, RECEIVED)).toEqual([]);
+    expect(trainLegOptions({ ctatt: { tmst: '', errCd: '501', errNm: 'x' } }, trainLeg, RECEIVED)).toEqual([]);
+  });
+
+  it('counts the stations to go from following the run', () => {
+    const progress = trainRideProgress(trainResponse([eta('41000', '401', 3), eta('40380', '401', 8)]), trainLeg, RECEIVED);
+    expect(progress).toEqual({ stopsLeft: 2, alightEpochMs: RECEIVED + 8 * MIN });
+  });
+
+  it('falls back to the alight station arrivals for the run being ridden', () => {
+    const response = trainResponse([eta('40380', '401', 6), eta('40380', '402', 9)]);
+    expect(trainAlightFromArrivals(response, trainLeg, '402', RECEIVED))
+      .toEqual({ stopsLeft: null, alightEpochMs: RECEIVED + 9 * MIN });
+  });
+});

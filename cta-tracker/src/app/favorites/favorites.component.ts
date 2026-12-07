@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { SlicePipe } from '@angular/common';
 import { FavoritesService } from '../services/favorites.service';
 import { Favorite } from '../services/Favorite';
+import { Trip } from '../services/trip/trip';
 import { TRAIN_LINE_CSS_MAP } from '../trainResponse';
 import { SuggestedStopComponent } from '../suggested-stop/suggested-stop.component';
 import { HolidayTrainCardComponent } from '../holiday-train/holiday-train-card.component';
@@ -20,6 +21,8 @@ export class FavoritesComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   favorites = signal<Favorite[] | null>(null);
+  /** Saved trips, listed above the stops; read with them after the first render. */
+  trips = signal<Trip[]>([]);
   editing = signal(false);
   editableFavorites = signal<Favorite[]>([]);
 
@@ -34,6 +37,7 @@ export class FavoritesComponent {
     this.favoritesService.getFavorites()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((favorites: Array<Favorite>) => this.favorites.set(favorites));
+    this.trips.set(this.favoritesService.getTrips());
   }
 
   toggleEdit(): void {

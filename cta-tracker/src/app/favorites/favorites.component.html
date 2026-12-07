@@ -26,6 +26,25 @@
     }
   </ul>
 } @else {
+  @if (trips().length) {
+    <ul class="cols-4 favorite-list" aria-label="Trips">
+      @for (trip of trips(); track trip.id) {
+        <li class="favorite-stop">
+          <a routerLink="/trip/{{ trip.id }}" class="favorite-stop-touch">
+            <span class="favorite-stop-route">
+              @if (trip.legs[0].mode === 'train') {
+                <span class="train-line-dot" [style.backgroundColor]="getTrainLineColor(trip.legs[0].route)"></span>
+              } @else {
+                {{ trip.legs[0].route }}
+              }
+            </span>
+            <span class="favorite-stop-name">{{ trip.name }}</span>
+            <span class="favorite-stop-direction"></span>
+          </a>
+        </li>
+      }
+    </ul>
+  }
   <ul class="cols-4 favorite-list">
     @if (favorites(); as favorites) {
       @for (favorite of favorites; track favorite.stopId + '_' + (favorite.type || 'bus')) {
@@ -50,5 +69,14 @@
         </li>
       }
     }
+  </ul>
+  <ul class="cols-4 favorite-list">
+    <li class="favorite-stop">
+      <a routerLink="/trips/new" class="favorite-stop-touch new-trip">
+        <span class="favorite-stop-route" aria-hidden="true">+</span>
+        <span class="favorite-stop-name">{{ trips().length ? 'New trip' : 'Plan a trip' }}</span>
+        <span class="favorite-stop-direction"></span>
+      </a>
+    </li>
   </ul>
 }

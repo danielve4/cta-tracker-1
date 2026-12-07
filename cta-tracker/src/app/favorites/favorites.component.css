@@ -192,3 +192,6 @@
   transform: scale(0.92);
   background: rgba(250,17,79,0.25);
 }
+
+/* The row that starts a new trip reads quieter than a saved stop. */
+.new-trip { color: var(--text-secondary); }

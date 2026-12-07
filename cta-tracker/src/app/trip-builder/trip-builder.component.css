@@ -1,0 +1,67 @@
+:host { padding-bottom: calc(72px + 32px + var(--nav-inset, 16px)); }
+
+.step { margin-bottom: 24px; }
+.step h2 { font-size: 22px; margin-bottom: 10px; }
+
+.hint { color: var(--text-secondary); line-height: 1.4; margin-bottom: 10px; }
+
+.picked { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 18px; font-weight: 700; margin-bottom: 12px; }
+.picked-route { font-weight: 800; }
+
+.pick-row { display: flex; align-items: center; gap: 12px; color: var(--text-secondary); font-weight: 600; }
+
+.choices { display: grid; margin-bottom: 12px; }
+
+/* The global input/button rule makes every button a 56px full-width bar; a choice is a row. */
+button.choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "route note" "name note";
+  align-items: center;
+  gap: 2px 12px;
+  height: auto;
+  padding: 12px 0;
+  text-align: left;
+  background: none;
+  border-top: 1px solid var(--card-border);
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.choices li:last-child button.choice { border-bottom: 1px solid var(--card-border); }
+.choice-route { grid-area: route; font-size: 14px; font-weight: 800; }
+.choice-name { grid-area: name; font-size: 18px; overflow-wrap: anywhere; }
+.choice-note { grid-area: note; color: var(--text-secondary); font-size: 14px; font-weight: 600; }
+
+button.text-button {
+  width: auto;
+  height: auto;
+  padding: 6px 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+button:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+
+.name-input {
+  height: 48px;
+  padding: 0 14px;
+  margin-bottom: 12px;
+  font-size: 17px;
+  font-weight: 600;
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+}
+
+button.save-button {
+  height: 52px;
+  border-radius: 16px;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  cursor: pointer;
+}
+button.save-button:active { transform: scale(0.98); }

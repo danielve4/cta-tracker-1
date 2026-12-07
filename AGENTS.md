@@ -81,12 +81,15 @@ cta-tracker-1/
 │   │   │   ├── stacked-headway/  # The Stacked layout: Headway panels one above the other, buses and trains
 │   │   │   ├── destination-picker/ # The Destination chip and its searchable list, shared by bus and train arrivals
 │   │   │   ├── holiday-train/    # Live CTA Holiday Train (run #1225) and Holiday Bus (#4374), seasonal card
+│   │   │   ├── trip/             # A saved trip: the ride, the walk, the connection and the arrival
+│   │   │   ├── trip-builder/     # Making a trip from a favorite stop and a nearby connection
 │   │   │   ├── routes/           # Route listing with search
 │   │   │   ├── stops/            # Stop listing for a route/direction
 │   │   │   ├── services/         # BusService, FavoritesService, AlertsService
 │   │   │   │   ├── alerts/       # CTA alerts parsing, filtering and ordering (Angular-free)
 │   │   │   │   ├── art/          # Art catalog reading, per-stop picking, wall and paint colours (Angular-free)
 │   │   │   │   ├── texture/      # Generated textures: brushstrokes, pencil hatching, plaster and linen (Angular-free)
+│   │   │   │   ├── trip/         # Trips: model, connections, CTA answers to leg options, nearby stops (Angular-free)
 │   │   │   │   └── prediction/   # On-device stop-view log and suggestion ranking
 │   │   │   ├── suggested-stop/   # "Heading here?" chip, rendered on Routes and Favorites
 │   │   │   ├── did-you-mean/     # "Did you mean…?" chip, rendered once in AppComponent
@@ -449,6 +452,38 @@ Things to know before changing any of it:
   favorites by `stpid`. Favorites are read in `afterNextRender`; a bus hit links to `/follow/4374`,
   everything else to `/holiday-train`.
 
+### Trips (`/trip/:id`, `/trips/new`)
+
+A trip is a saved ride of one or two legs (bus or train) with a walk between them. The screen
+follows the vehicle the rider says they are on, picks the connection they will likely catch and
+times the arrival. All of the rules are Angular-free and unit-tested in `services/trip/`:
+`trip.ts` (model, walks, `pickConnection`, `planFrom`, `tripStory`, the saved ride),
+`trip-options.ts` (CTA answers to the vehicles a leg can be ridden on, and ride progress) and
+`trip-candidates.ts` (connections within a walk). Things to know:
+- **Trips live in the `favorites` list** as entries with `type: 'trip'`, so they survive Clear
+  Cache and ride along with favorites sync with no server change. `FavoritesService.getFavorites()`
+  hands out stops only (`splitFavorites`), so nothing else that reads favorites ever meets a trip;
+  `getTrips`, `saveTrip` and `deleteTrip` handle the rest, and `storeFavorites` keeps the trips.
+- **A leg's vehicles come from one call for its two stops**: `/busstoparrivals?stopId=board,alight`
+  or `/trainstoparrivals?stopId=board,alight`, matched with `matchBusDestination` and
+  `matchDestinationArrival`, the Destination chip's own rules. A vehicle that never reaches the alight
+  stop is not an option; neither is a canceled or drop-off-only bus.
+- **Once the rider taps I'm on this**, the ride (`trip-active-ride` in localStorage, three hours at
+  most) is followed by id (`/busfollow`, `/trainfollow`) for the stops left and the time off. If that
+  comes back empty, the alight stop's arrivals are asked for the same vehicle. When CTA stops listing
+  the vehicle at the alight stop and its time has come, the rider is off; I got off does the same by hand.
+- **Connections**: ready time is the time off plus the walk; the first vehicle leaving at least
+  `MIN_TRANSFER_MARGIN_MIN` (1) later is the pick, likely from `LIKELY_MARGIN_MIN` (3) and tight below,
+  and a scheduled or faulted train is never more than tight.
+- **Walks** come from the straight-line feet between the two stops, measured when the trip is saved
+  (`transferFeet`), padded by `STREET_FACTOR` at about 3 mph, plus a minute to reach a platform. The
+  rider can set their own (`walkMinutes`).
+- **Nearby connections** in the builder are every train station within half a mile and the stops of
+  every bus stop list saved on the phone (`busroutestops?` keys), nearest per route and direction.
+  Nothing is fetched for them and nothing is written for a particular corner.
+- Polling is every 30 s and asks only what the trip needs now: the next legs' stops, and the ridden
+  vehicle. Nothing is cached.
+
 ### Service Alerts
 
 CTA's Customer Alerts API (`transitchicago.com/api/1.0/alerts.aspx`) needs no key but sends no CORS
@@ -741,7 +776,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
