@@ -29,6 +29,15 @@ describe('tripTimeline before boarding', () => {
     expect(line.you).toEqual({ at: 'stop', leg: 0 });
   });
 
+  it('leaves the connection unplanned while the first vehicle has no time at the alight stop', () => {
+    const far = [{ ...option('b9', 26, 0), alightEpochMs: NaN }];
+    const line = tripTimeline(2, [far, secondLeg], walks, null, null, T0);
+    expect(line.legs[0].vehicleId).toBe('b9');
+    expect(line.legs[0].alightEpochMs).toBeNaN();
+    expect(line.legs[1].vehicleId).toBeNull();
+    expect(line.arrivalEpochMs).toBeNaN();
+  });
+
   it('follows the vehicle the rider tapped', () => {
     const line = tripTimeline(2, [firstLeg, secondLeg], walks, null, null, T0, 'b2');
     expect(line.legs[0].vehicleId).toBe('b2');

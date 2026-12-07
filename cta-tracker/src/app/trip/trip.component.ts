@@ -64,6 +64,15 @@ interface LegLine {
   youAtEnd: boolean;
   loading: boolean;
   failed: boolean;
+  /** The planned vehicle is listed where it is boarded but not yet where the rider gets off. */
+  alightUnknown: boolean;
+  /** A later leg that cannot be planned yet: its next few times at the stop, as words. */
+  listed: string;
+}
+
+/** "7:31, 7:39 and 7:46". */
+function listWords(items: string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
 @Component({
@@ -254,10 +263,20 @@ export class TripComponent {
           verdict = plan.connection.confidence === 'likely' ? `${spare} to spare` : `Tight, ${spare} to spare`;
           verdictTone = plan.connection.confidence;
         } else if (!resource?.isLoading()) {
-          verdict = 'Nothing you can make is listed yet';
+          const before = timeline.legs[index - 1];
+          const waiting = !!before?.vehicleId && !Number.isFinite(before.alightEpochMs);
+          verdict = waiting
+            ? `Picked once the ${routeLabel(legs[index - 1])} has a time at ${legs[index - 1].alightName}`
+            : 'Nothing you can make is listed yet';
           verdictTone = 'none';
         }
       }
+      const unplanned = plan.state === 'upcoming' && !plan.vehicleId && !plan.boardable && index > 0;
+      const soon = unplanned
+        ? [...options[index]].filter(option => option.boardEpochMs > now - 60_000)
+          .sort((a, b) => a.boardEpochMs - b.boardEpochMs).slice(0, 3).map(option => formatClockTime(option.boardEpochMs))
+        : [];
+      const listed = soon.length ? `Leaving ${leg.boardName} at ${listWords(soon)}` : '';
       return {
         index, leg, plan,
         label: routeLabel(leg),
@@ -281,7 +300,9 @@ export class TripComponent {
         youOnWalk: you.at === 'walk' && you.leg === index - 1,
         youAtEnd: you.at === 'end' && index === legs.length - 1,
         loading: plan.state === 'upcoming' && !!resource && resource.isLoading() && !resource.hasValue(),
-        failed: plan.state === 'upcoming' && !!resource?.error() && !resource.hasValue()
+        failed: plan.state === 'upcoming' && !!resource?.error() && !resource.hasValue(),
+        alightUnknown: plan.state === 'upcoming' && !!plan.vehicleId && !Number.isFinite(plan.alightEpochMs),
+        listed
       };
     });
   });

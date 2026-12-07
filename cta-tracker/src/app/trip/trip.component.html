@@ -112,6 +112,9 @@
                   </button>
                 }
               </div>
+              @if (l.alightUnknown) {
+                <p class="ride-note">Its time at {{ l.leg.alightName }} is not listed yet.</p>
+              }
               <button class="board-button" (click)="board(l.index, l.plan.vehicleId!)">
                 I'm on the {{ l.boardClock }}
               </button>
@@ -120,7 +123,9 @@
             } @else if (l.failed) {
               <p class="ride-note">Could not reach CTA. Trying again every 30 seconds.</p>
             } @else if (l.plan.boardable || l.first) {
-              <p class="ride-note">Nothing listed at {{ l.leg.boardName }} that gets to {{ l.leg.alightName }} right now.</p>
+              <p class="ride-note">Nothing listed right now.</p>
+            } @else if (l.listed) {
+              <p class="ride-note">{{ l.listed }}</p>
             }
           }
         }

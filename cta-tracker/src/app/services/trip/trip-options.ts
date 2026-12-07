@@ -20,8 +20,11 @@ function unboardable(prd: Prd): boolean {
 
 /**
  * The buses on this leg's route that stop at its boarding stop and get to where the rider gets
- * off, from `/busstoparrivals?stopId=board,alight`. A bus that never reaches the alight stop (a short
- * trip, or one past where predictions reach) is left out: it is not a way to make this trip.
+ * off, from `/busstoparrivals?stopId=board,alight`. Bus Tracker predicts only so far ahead, so a bus
+ * later than every bus listed at the alight stop (or any bus, when none is listed there yet) is kept
+ * with its time there unknown (`alightEpochMs` NaN): it is most likely just past where predictions
+ * reach. One sooner than a bus that is listed there, but missing itself, is a short trip or headed
+ * elsewhere, and is left out: it is not a way to make this trip.
  */
 export function busLegOptions(
   response: BustimeResponse | null | undefined,
@@ -31,7 +34,8 @@ export function busLegOptions(
 ): LegOption[] {
   const prds = (response?.prd ?? []).filter(prd => prd.rt === leg.route);
   const atAlight = prds.filter(prd => String(prd.stpid) === leg.alightId && !isHiddenPrediction(prd));
-  const options: LegOption[] = [];
+  const matched: LegOption[] = [];
+  const unmatched: LegOption[] = [];
   for (const prd of prds) {
     if (String(prd.stpid) !== leg.boardId || unboardable(prd)) {
       continue;
@@ -39,27 +43,27 @@ export function busLegOptions(
     if (leg.direction && prd.rtdir && prd.rtdir !== leg.direction) {
       continue;
     }
-    const there = matchBusDestination(prd, atAlight);
-    if (!there) {
-      continue;
-    }
     const times = busArrivalTimes(prd, receivedAt, now);
-    const eta = busDestinationEta(prd, times.arrivalEpochMs, there, leg.alightName, receivedAt);
-    if (!eta) {
-      continue;
-    }
     const delayed = busChange(prd)?.kind === 'delayed' || prd.dly === true;
-    const status: OptionStatus = times.prdctdn === 'DUE' ? 'due' : delayed ? 'delayed' : '';
-    options.push({
+    const option: LegOption = {
       vehicleId: String(prd.vid),
       boardEpochMs: Number.isFinite(times.arrivalEpochMs) ? times.arrivalEpochMs : receivedAt,
-      alightEpochMs: eta.epochMs,
-      status,
+      alightEpochMs: NaN,
+      status: times.prdctdn === 'DUE' ? 'due' : delayed ? 'delayed' : '',
       headsign: prd.des,
       scheduled: false
-    });
+    };
+    const there = matchBusDestination(prd, atAlight);
+    const eta = there ? busDestinationEta(prd, times.arrivalEpochMs, there, leg.alightName, receivedAt) : undefined;
+    if (eta) {
+      matched.push({ ...option, alightEpochMs: eta.epochMs });
+    } else {
+      unmatched.push(option);
+    }
   }
-  return options.sort((a, b) => a.boardEpochMs - b.boardEpochMs);
+  const lastMatched = Math.max(-Infinity, ...matched.map(option => option.boardEpochMs));
+  const beyond = unmatched.filter(option => option.boardEpochMs > lastMatched);
+  return [...matched, ...beyond].sort((a, b) => a.boardEpochMs - b.boardEpochMs);
 }
 
 /**

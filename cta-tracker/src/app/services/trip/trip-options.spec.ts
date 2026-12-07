@@ -48,12 +48,20 @@ describe('bus legs', () => {
       prd: [
         prd('1850', '8002', 9), prd('1860', '8002', 21),
         prd('1850', '8001', 3), prd('1860', '8001', 15),
-        prd('1850', '8003', 12) // never listed at the alight stop
+        prd('1850', '8004', 6), // sooner than a bus listed there, yet missing itself: a short trip
+        prd('1850', '8003', 12) // later than every bus listed there: past where predictions reach
       ]
     }, busLeg, RECEIVED, RECEIVED);
-    expect(options.map(o => o.vehicleId)).toEqual(['8001', '8002']);
+    expect(options.map(o => o.vehicleId)).toEqual(['8001', '8002', '8003']);
     expect(options[0].boardEpochMs).toBe(RECEIVED + 3 * MIN);
     expect(options[0].alightEpochMs).toBe(RECEIVED + 15 * MIN);
+    expect(options[2].alightEpochMs).toBeNaN();
+  });
+
+  it('keeps a bus listed only at the boarding stop when none is listed at the alight stop yet', () => {
+    const options = busLegOptions({ prd: [prd('1850', '8001', 26)] }, busLeg, RECEIVED, RECEIVED);
+    expect(options.map(o => o.vehicleId)).toEqual(['8001']);
+    expect(options[0].alightEpochMs).toBeNaN();
   });
 
   it('leaves out other routes, the other direction and buses that will not pick up', () => {

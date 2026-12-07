@@ -161,7 +161,7 @@ export interface LegOption {
   vehicleId: string;
   /** When it gets to the boarding stop, on this device's clock. */
   boardEpochMs: number;
-  /** When it gets to where the rider gets off. */
+  /** When it gets to where the rider gets off; NaN for a bus listed only at the boarding stop so far. */
   alightEpochMs: number;
   status: OptionStatus;
   /** Where it is headed, as CTA words it. */
@@ -363,7 +363,10 @@ function chainSentences(
   for (let k = startLeg; k < trip.legs.length; k++) {
     const connection = plan.connections[k - startLeg];
     if (!connection) {
-      lines.push(noConnectionSentence(trip.legs[k], plan.stuckReadyAtMs ?? readyAtMs));
+      const stuckAt = plan.stuckReadyAtMs ?? readyAtMs;
+      if (Number.isFinite(stuckAt)) {
+        lines.push(noConnectionSentence(trip.legs[k], stuckAt));
+      }
       break;
     }
     lines.push(connectionSentence(trip.legs[k], connection));
@@ -400,9 +403,14 @@ export function tripStory(
     const lead = minutes <= 1
       ? `The ${routeLabel(first)} at ${first.boardName} is arriving now, ${formatClockTime(option.boardEpochMs)}.`
       : `Next ${routeLabel(first)} at ${first.boardName} in ${minutes} min, ${formatClockTime(option.boardEpochMs)}.`;
-    const lines: string[] = [`Off at ${first.alightName} ${formatClockTime(option.alightEpochMs)}.`];
+    const lines: string[] = Number.isFinite(option.alightEpochMs)
+      ? [`Off at ${first.alightName} ${formatClockTime(option.alightEpochMs)}.`]
+      : [];
     if (legs.length === 1) {
-      return { lead, lines: [arriveSentence(trip, option.alightEpochMs)], arrivalEpochMs: option.alightEpochMs, done: false, nextLeg: 0 };
+      return {
+        lead, lines: Number.isFinite(option.alightEpochMs) ? [arriveSentence(trip, option.alightEpochMs)] : [],
+        arrivalEpochMs: option.alightEpochMs, done: false, nextLeg: 0
+      };
     }
     lines.push(walkSentence(walks[0] ?? 0, legs[1].boardName));
     const rest = chainSentences(trip, 1, option.alightEpochMs + (walks[0] ?? 0) * 60_000, legOptions, walks);
