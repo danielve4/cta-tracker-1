@@ -282,7 +282,7 @@ arrivals wall uses, and the arrivals screens' `pageGround` still wins over it. `
 Angular-free and unit-tested in `services/ambient/ambient.ts`.
 - **Months**: `MONTH_COLOURS` gives each month a hue taken from Chicago that month. Each is truest
   on its 15th, and the page moves between two 15ths by an equal step per Chicago calendar day,
-  mixed in OKLab at a lightness fixed per theme, so it never changes within a day and never jumps.
+  turning the hue the short way round (OKLCH) at a lightness fixed per theme, so it never changes within a day and never jumps.
 - **Daylight**: `sunPosition` is the real sun over the Loop. A radial wash, top first and
   `no-repeat`, comes from the right (east, the lake) in the morning and the left in the evening,
   warmer when the sun is low; at night there is none and the ground is a shade deeper. It is worked

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AmbientTheme, LIGHT_ALPHA, MONTH_COLOURS, ambientGround, ambientPage, chicagoDay, daylight, daylightWords,
-  hexToRgb, monthWeights, monthWords, oklabToRgb, sunPosition, washColour, washedLuminance, yearPosition
+  hexToRgb, monthBlend, monthWeights, monthWords, oklabToRgb, sunPosition, washColour, washedLuminance, yearPosition
 } from './ambient';
 import { DARK_GROUND_MAX_LUMINANCE, LIGHT_GROUND_MIN_LUMINANCE, relativeLuminance } from '../art/art-paint';
 
@@ -65,6 +65,17 @@ describe('the ground', () => {
         } else {
           expect(Math.min(relativeLuminance(seen), worst)).toBeGreaterThanOrEqual(LIGHT_GROUND_MIN_LUMINANCE);
         }
+      }
+    }
+  });
+
+  it('never passes through grey between two months, even ones with nearly opposite hues', () => {
+    for (let from = 0; from < 12; from++) {
+      const to = (from + 1) % 12;
+      for (let t = 0; t <= 1; t += 0.1) {
+        const { a, b } = monthBlend(from, to, t, 'dark');
+        const floor = Math.min(MONTH_COLOURS[from].chroma, MONTH_COLOURS[to].chroma) * 0.02;
+        expect(Math.hypot(a, b)).toBeGreaterThanOrEqual(floor - 1e-9);
       }
     }
   });

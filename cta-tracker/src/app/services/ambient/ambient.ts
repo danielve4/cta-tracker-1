@@ -114,10 +114,6 @@ export function oklch(l: number, c: number, hueDeg: number): Oklab {
   return { l, a: c * Math.cos(h), b: c * Math.sin(h) };
 }
 
-export function mixOklab(x: Oklab, y: Oklab, t: number): Oklab {
-  return { l: x.l + (y.l - x.l) * t, a: x.a + (y.a - x.a) * t, b: x.b + (y.b - x.b) * t };
-}
-
 const toGamma = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 
 /** OKLab to 8-bit sRGB, clipped. */
@@ -142,6 +138,20 @@ export function monthGround(index: number, theme: AmbientTheme, lightShift = 0):
   const month = MONTH_COLOURS[index];
   const { l, c } = GROUND[theme];
   return oklch(l + lightShift, c * month.chroma, month.hue);
+}
+
+/**
+ * The ground between two months: the hue turns the short way round from one to the next while the
+ * chroma moves between theirs. Mixing in OKLab instead would cut straight across, through grey,
+ * and months with nearly opposite hues (June's turquoise and July's coral) would spend a fortnight
+ * looking like no colour at all.
+ */
+export function monthBlend(from: number, to: number, t: number, theme: AmbientTheme, lightShift = 0): Oklab {
+  const a = MONTH_COLOURS[from];
+  const b = MONTH_COLOURS[to];
+  const { l, c } = GROUND[theme];
+  const turn = ((b.hue - a.hue + 540) % 360) - 180;
+  return oklch(l + lightShift, c * (a.chroma + (b.chroma - a.chroma) * t), a.hue + turn * t);
 }
 
 // ---- Sun ----
@@ -262,7 +272,7 @@ export function ambientGround(ms: number, theme: AmbientTheme, options: AmbientO
 
   let ground: Oklab;
   if (options.months) {
-    ground = mixOklab(monthGround(weights.from, theme, shift), monthGround(weights.to, theme, shift), weights.t);
+    ground = monthBlend(weights.from, weights.to, weights.t, theme, shift);
   } else {
     ground = { ...NEUTRAL[theme], l: NEUTRAL[theme].l + shift };
   }
