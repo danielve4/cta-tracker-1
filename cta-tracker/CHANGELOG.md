@@ -5,7 +5,7 @@ in this format. Settings lists these entries under What's New, so write them for
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
 ## 1.16.0 (2026-12-07)
-- Settings > Background has four more demo styles that follow Chicago's seasons instead of the months, with stronger colour: Lake Horizon (a sky over the lake whose horizon rises with the length of the day), Window Light (a patch of sunlight that crosses the screen through the day, low and slanted in winter, high and upright in summer), Morphing Marks (small ice crystals that turn into seeds, flowers, then falling leaves), and Grain Direction (a grain that runs flat like ice in winter, swirls in summer and falls like rain in autumn).
+- Settings > Background has four more demo styles that follow Chicago's seasons instead of the months, with stronger colour: Lake Horizon (a sky over the lake whose horizon rises with the length of the day), Window Light (a patch of sunlight that crosses the screen through the day, low and slanted in winter, high and upright in summer), Morphing Marks (small ice crystals that turn into seeds, flowers, then falling leaves), and Grain Direction (a grain that runs in sleet streaks in winter, turns soft in spring and coarse in summer, and blows in wind streaks in autumn).
 
 ## 1.15.0 (2026-12-07)
 - Every screen without its own wall now has a faint textured background whose colour comes from the month: shelf ice in January, river green in March, lake turquoise in June, rust in October, and so on. It moves a little closer to the next month every day, so it never jumps.

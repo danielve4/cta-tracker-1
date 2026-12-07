@@ -154,7 +154,9 @@ export const LAKE_HORIZON_STYLE: AmbientStyle = {
       { image: plasterFor(m) },
       {
         image: `linear-gradient(to bottom, ${skyHex} 0%, ${skyHex} ${top}%, ${lakeHex} ${bottom}%, ${lakeHex} 100%)`,
-        repeat: 'no-repeat', size: '100% 100%'
+        // One screen tall, so the horizon sits on the first screen however long the page runs; the
+        // lake carries on below it as the ground's own paint.
+        repeat: 'no-repeat', size: '100% 100vh'
       }
     ];
   }
@@ -223,8 +225,13 @@ export const WINDOW_LIGHT_STYLE: AmbientStyle = {
   name: 'Seasons: Window Light',
   about: 'Light through a window: long and low in winter, steep in summer, crossing the screen through the day',
   ground: m => momentGround(m),
-  // The window replaces the usual wash. With Daylight off there is no window either.
-  wash: m => m.options.daylight ? windowLightImage(doyOf(m), m.sun, m.theme) : null
+  // The window replaces the usual wash. With Daylight off there is no window either. It is a layer
+  // one screen tall rather than the wash, so a long page doesn't stretch the panes down its length.
+  wash: () => null,
+  layers: m => {
+    const image = m.options.daylight ? windowLightImage(doyOf(m), m.sun, m.theme) : null;
+    return image ? [{ image, repeat: 'no-repeat', size: '100% 100vh' }] : [];
+  }
 };
 
 // ---- 3. Morphing marks ----
