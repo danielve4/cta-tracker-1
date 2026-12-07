@@ -16,6 +16,16 @@ const ink = (value: Ink) => (value === 'light' ? 1 : 0);
 const noiseSeed = (random: () => number) => Math.floor(random() * 9000) + 1;
 
 /**
+ * How much of the wall the plaster's marks cover on average, as the alpha of one flat coat of their
+ * ink. Worked out from the two alpha ramps below over the noise's spread (fractal noise centred on
+ * 0.5, about 0.12 either side), and a little under what a screenshot shows rather than over it.
+ * iOS Safari fills the strips under its status bar and toolbar with the page's flat background
+ * colour, so the arrivals screens give it the wall as seen through its plaster (`wallThroughPlaster`)
+ * instead of the bare paint, which looks a shade off beside the textured wall.
+ */
+export const PLASTER_COVER: Record<Ink, number> = { dark: 0.069, light: 0.062 };
+
+/**
  * Painted plaster: fine grain over slow mottling, the unevenness of a wall rolled by hand.
  * The tile is taller than it is wide so the mottling does not repeat on a square grid.
  */

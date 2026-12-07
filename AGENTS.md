@@ -258,6 +258,12 @@ Two things keep that from looking cut off or covering anything:
   clear it when they close; elsewhere it is the theme's background. iOS Safari draws only the root
   background under its status bar and toolbar and in an overscroll; a `position: fixed` wall
   stopped at the bars and left a flat band at both ends.
+- Safari fills the strips under its bars (at the top of the page and past its end) with the root's
+  flat `background-color`, without its image. So the arrivals screens hand it `wallSeen`, the wall
+  as it reads through its plaster (`wallThroughPlaster`, using `PLASTER_COVER`), and put the real
+  paint under the plaster as an image layer (`linear-gradient(wall, wall)`), so the page looks
+  unchanged and the strips match it. Change the plaster's alpha ramps and `PLASTER_COVER` must move
+  with them.
 - Content stays inside the safe area: page hosts pad with `env(safe-area-inset-*)`, and the
   floating nav, the floating buttons and "Did you mean" sit on `--nav-inset`
   (`max(16px, env(safe-area-inset-bottom))`). Anything new pinned to an edge should do the same.
