@@ -458,8 +458,17 @@ A trip is a saved ride of one or two legs (bus or train) with a walk between the
 follows the vehicle the rider says they are on, picks the connection they will likely catch and
 times the arrival. All of the rules are Angular-free and unit-tested in `services/trip/`:
 `trip.ts` (model, walks, `pickConnection`, `planFrom`, `tripStory`, the saved ride),
-`trip-options.ts` (CTA answers to the vehicles a leg can be ridden on, and ride progress) and
-`trip-candidates.ts` (connections within a walk). Things to know:
+`trip-options.ts` (CTA answers to the vehicles a leg can be ridden on, and ride progress),
+`trip-candidates.ts` (connections within a walk), `trip-stops.ts` (a bus leg's stops in route order,
+from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line and one strip). Things to know:
+- **The screens are drawn, not written** (owner's ask): both are a route line (`trip/trip-line.css`,
+  listed first in both components) of three columns, time, rail and what is there. A stop is a ring,
+  a ride a bar in its route's colour, a walk a column of dots, and on the trip screen the rider is a
+  marker on it (`trip-glyphs.ts`), placed by `tripTimeline`: at the boarding stop, along the ride by
+  time (`rideFraction`), on the walk, or at the end. The builder grows the same line one pick at a
+  time. Above the trip screen's line, `tripStrip` lays the trip from now to the end out as one row,
+  each wait, ride and walk as wide as its minutes. Tapping a time pill sets `chosen`, and the line
+  and strip are drawn as if the rider takes that vehicle.
 - **Trips live in the `favorites` list** as entries with `type: 'trip'`, so they survive Clear
   Cache and ride along with favorites sync with no server change. `FavoritesService.getFavorites()`
   hands out stops only (`splitFavorites`), so nothing else that reads favorites ever meets a trip;
@@ -467,7 +476,9 @@ times the arrival. All of the rules are Angular-free and unit-tested in `service
 - **A leg's vehicles come from one call for its two stops**: `/busstoparrivals?stopId=board,alight`
   or `/trainstoparrivals?stopId=board,alight`, matched with `matchBusDestination` and
   `matchDestinationArrival`, the Destination chip's own rules. A vehicle that never reaches the alight
-  stop is not an option; neither is a canceled or drop-off-only bus.
+  stop is not an option; neither is a canceled or drop-off-only bus. A bus later than every bus listed
+  at the alight stop is kept with `alightEpochMs` NaN, since Bus Tracker predicts only so far ahead;
+  the connection after it stays unplanned until it has a time there.
 - **Once the rider taps I'm on this**, the ride (`trip-active-ride` in localStorage, three hours at
   most) is followed by id (`/busfollow`, `/trainfollow`) for the stops left and the time off. If that
   comes back empty, the alight stop's arrivals are asked for the same vehicle. When CTA stops listing

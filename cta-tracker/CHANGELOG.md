@@ -5,10 +5,12 @@ in this format. Settings lists these entries under What's New, so write them for
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
 ## 1.18.0 (2026-12-07)
-- Trips: save a ride and the connection after it as one favorite, such as the 22 bus to Belmont and then the Brown Line to Clark/Lake. Start one from Favorites with Plan a trip.
-- A trip's screen says when the next bus or train leaves, when it gets you off, how long the walk is, which connection you will likely catch and when you arrive. Every bus or train listed shows what the rest of the trip comes to if you take it.
-- Tap I'm on this on the one you board. The trip then follows that vehicle, so it can say how many stops are left and when you get off, without needing your location.
-- A connection with three minutes or more to spare reads as likely, one to three minutes as tight, and anything you would miss moves on to the next one. A train running from the timetable is never more than tight.
+- Trips: save a ride and the connection after it as one favorite, such as the 77 bus to Kimball and then the Blue Line to Monroe. Start one from Favorites with Plan a trip.
+- Making a trip draws it as you go: pick a favorite stop and the line starts there, pick where you get off and it ends there, then Add a connection lists what is within a walk and the line carries on. A bus lists its stops in the order it reaches them.
+- A trip's screen shows the whole trip as one line: each stop as a ring with its time, each ride in its route's colour, the walk as dots, and you on it. Above it, the arrival time and a strip of the trip from now to the end, each part as long as it takes.
+- Tap a time to see the trip as if you take that bus or train, then I'm on the one you board. The trip follows that vehicle, so it shows how many stops are left and when you get off, without needing your location.
+- The walk says how much time you will have to spare for the connection, or that it will be tight, and moves on to the next one when you would miss it. A train running from the timetable is never more than tight.
+- A bus too far off for CTA to time it at your stop is still listed, and the connection is picked once it has a time there.
 - The walk between the two stops is worked out from how far apart they are, and you can set your own with the minus and plus buttons.
 
 ## 1.17.0 (2026-12-07)
