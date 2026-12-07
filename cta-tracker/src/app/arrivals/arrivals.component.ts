@@ -264,6 +264,10 @@ export class ArrivalsComponent {
   }));
 
   constructor() {
+    // The wall runs under the status bar and Safari's toolbar too (ThemeService.pageGround).
+    effect(() => this.theme.pageGround.set(this.ground().wall));
+    this.destroyRef.onDestroy(() => this.theme.pageGround.set(null));
+
     // Refresh timestamp + haptic feedback on each successful load/reload.
     effect(() => {
       if (this.arrivalsResource.status() === 'resolved') {

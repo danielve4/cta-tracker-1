@@ -6,7 +6,7 @@
   position: fixed;
   left: 16px;
   right: calc(16px + 52px + 12px);
-  bottom: 88px;
+  bottom: calc(72px + var(--nav-inset));
   z-index: 10;
   max-width: 480px;
   display: flex;

@@ -17,6 +17,13 @@ export class ThemeService {
     this.isBrowser && window.matchMedia('(prefers-color-scheme: dark)').matches
   );
 
+  /**
+   * The colour a screen paints edge to edge (the arrivals screens' wall), or null for the theme's
+   * own background. It goes on <html> and in the theme-color meta, so the strips under the status
+   * bar, behind Safari's toolbar and in an overscroll match the screen instead of cutting it off.
+   */
+  readonly pageGround = signal<string | null>(null);
+
   readonly resolvedTheme = computed<ResolvedTheme>(() => {
     const pref = this.preference();
     if (pref === 'system') {
@@ -35,9 +42,17 @@ export class ThemeService {
         const theme = this.resolvedTheme();
         document.documentElement.setAttribute('data-theme', theme);
 
+        const ground = this.pageGround();
+        const root = document.documentElement.style;
+        if (ground) {
+          root.setProperty('--page-ground', ground);
+        } else {
+          root.removeProperty('--page-ground');
+        }
+
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) {
-          meta.setAttribute('content', theme === 'dark' ? '#000000' : '#f5f5f7');
+          meta.setAttribute('content', ground ?? (theme === 'dark' ? '#000000' : '#f5f5f7'));
         }
       });
 

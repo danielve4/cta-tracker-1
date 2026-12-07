@@ -250,9 +250,16 @@ a,abbr,acronym,address,applet,article,aside,audio,b,big,blockquote,body,canvas,c
   box-sizing: border-box;
 }
 
+:root {
+  /* How far the floating nav sits from the bottom edge: 16px, or above the home indicator. */
+  --nav-inset: max(16px, env(safe-area-inset-bottom));
+}
+
 html {
   color: var(--text-primary);
-  background-color: var(--background);
+  /* An arrivals screen sets --page-ground to its wall, so the area under the status bar and
+     Safari's toolbar (the page runs there with viewport-fit=cover) and any overscroll match it. */
+  background-color: var(--page-ground, var(--background));
   font-family: -apple-system, "SF Pro Display", "SF Pro Text", ".SFNSText-Regular", system-ui, Helvetica, sans-serif;
   font-size: 1.125em;
   line-height: 1.35em;
@@ -285,6 +292,11 @@ app-train-follow,
 app-alerts,
 app-settings {
   padding: 16px;
+  /* The page runs under the notch, status bar and home indicator (viewport-fit=cover); the
+     content stays clear of them. */
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
   display: grid;
   grid-column-gap: 16px;
   grid-template-columns: 1fr 1fr 1fr 1fr;
@@ -462,9 +474,9 @@ input, button {
   height: 52px;
   padding: 0;
   position: fixed;
-  right: 16px;
-  /* The nav's 16px inset and its height, then a clear gap, so the button never crowds the nav. */
-  bottom: calc(72px + 16px + 16px);
+  right: max(16px, env(safe-area-inset-right));
+  /* The nav's inset and its height, then a clear gap, so the button never crowds the nav. */
+  bottom: calc(72px + 16px + var(--nav-inset));
   -webkit-appearance: none;
   border: 1px solid var(--glass-btn-border);
   border-radius: 16px;

@@ -247,6 +247,18 @@ its `ngsw:` caches and reloads; localStorage is untouched. `firebase.json` sends
 otherwise hand that reload the old `index.csr.html`. The timing rules are Angular-free and tested
 in `services/app-update/app-update.ts`.
 
+### Edge to edge on iOS
+
+`index.html` sets `viewport-fit=cover` (and the installed app uses a `black-translucent` status
+bar), so the page runs under the status bar, the notch, Safari's toolbar and the home indicator.
+Two things keep that from looking cut off or covering anything:
+- `<html>`'s background and the `theme-color` meta follow `ThemeService.pageGround`. The arrivals
+  screens set it to their wall (`ground().wall`) and clear it when they close; elsewhere it is the
+  theme's background. Safari tints its bars and overscroll from these, not from `.gallery-wall`.
+- Content stays inside the safe area: page hosts pad with `env(safe-area-inset-*)`, and the
+  floating nav, the floating buttons and "Did you mean" sit on `--nav-inset`
+  (`max(16px, env(safe-area-inset-bottom))`). Anything new pinned to an edge should do the same.
+
 ### Bus changes (Bus Tracker v3 `dyn`)
 
 Bus predictions carry CTA's `dyn` (the change dispatch made to a trip) and `flagstop`.

@@ -4,6 +4,9 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.13.0 (2026-12-06)
+- The app now fills the whole screen in iOS Safari and the installed app. A stop's wall runs behind the status bar and the toolbar instead of stopping short, and buttons stay clear of the notch and the home bar.
+
 ## 1.12.0 (2026-12-06)
 - The installed app now checks for a new release every time you bring it back, and switches to it right away instead of after a few restarts.
 - Settings has a Force Refresh button under App Version that loads the newest release from the server. Your favorites and settings are kept.
