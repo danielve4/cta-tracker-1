@@ -30,6 +30,32 @@ export const SCHEDULED_NOTE = 'Scheduled time, not live';
 /** A departure this long gone is dropped, even before the next fetch replaces the list. */
 const PASSED_GRACE_MS = 60_000;
 
+/** Past this, a departure shows its clock time and day instead of a minute count ("654 MIN"). */
+export const CLOCK_ONLY_AFTER_MS = 60 * 60_000;
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * Which day a departure is on, on the device's calendar: the full word for under the first
+ * arrival's clock time and a short one for the table's ETA column.
+ */
+export function departureDay(atMs: number, nowMs: number): { long: string; short: string } {
+  const at = new Date(atMs);
+  const today = new Date(nowMs);
+  const days = Math.round(
+    (new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime() -
+      new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86_400_000
+  );
+  if (days <= 0) {
+    return { long: 'Today', short: 'TODAY' };
+  }
+  if (days === 1) {
+    return { long: 'Tomorrow', short: 'TMRW' };
+  }
+  const weekday = WEEKDAYS[at.getDay()];
+  return { long: weekday, short: weekday.slice(0, 3).toUpperCase() };
+}
+
 /**
  * The departures still to come, soonest first. Anything malformed is dropped rather than shown,
  * since a wrong scheduled time is worse than none.
@@ -81,13 +107,16 @@ export function scheduledHeadwayGroups(
 }
 
 function scheduledArrival(departure: ScheduledBusDeparture, nowMs: number): HeadwayArrival {
-  const countdown = countdownLabel(departure.at - nowMs);
+  const clockOnly = departure.at - nowMs > CLOCK_ONLY_AFTER_MS;
+  const day = clockOnly ? departureDay(departure.at, nowMs) : null;
+  const countdown = day ? day.short : countdownLabel(departure.at - nowMs);
   const label = departure.rtdir ? `Route ${departure.rt} ${departure.rtdir}` : `Route ${departure.rt}`;
   const destination = departure.des || label;
-  const when = countdown === 'DUE' ? 'due now' : `${countdown} min`;
+  const when = day ? day.long.toLowerCase() : countdown === 'DUE' ? 'due now' : `${countdown} min`;
   return {
     id: `${departure.rt}:${departure.rtdir}:${departure.at}`,
     countdown,
+    ...(day ? { day: day.long } : {}),
     arrivalEpochMs: departure.at,
     destNm: destination,
     status: 'scheduled',

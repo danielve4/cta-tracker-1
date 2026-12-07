@@ -32,6 +32,12 @@ export interface HeadwayArrival {
   ariaLabel: string;
   /** Set only for a train predicted to reach the rider's chosen destination. */
   destination?: { name: string; epochMs: number; rideMinutes: number };
+  /**
+   * Set for a timetable departure over an hour away, where a minute count stops meaning anything:
+   * the first arrival shows its clock time large with this day under it ("Tomorrow"), and
+   * `countdown` holds the short day for the table ("TMRW").
+   */
+  day?: string;
 }
 
 export interface HeadwayPanelGroup {

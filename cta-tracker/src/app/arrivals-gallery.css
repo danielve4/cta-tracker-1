@@ -156,6 +156,7 @@
 .arrivals-list:last-of-type { margin-bottom: calc(56px + 48px); }
 
 .error-message { padding: 16px; color: var(--note-delayed); font-size: 15px; font-weight: 600; line-height: 1.4; }
+
 .arrival-card { position: relative; overflow: hidden; }
 .arrival-card + .arrival-card { border-top: 1px solid var(--rule); }
 .arrival-card:active { background-color: color-mix(in srgb, var(--text-primary) 5%, transparent); }

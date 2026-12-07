@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SCHEDULED_NOTE, scheduledHeadwayGroups, upcomingDepartures } from './bus-schedule';
+import { CLOCK_ONLY_AFTER_MS, SCHEDULED_NOTE, departureDay, scheduledHeadwayGroups, upcomingDepartures } from './bus-schedule';
 
 const NOW = Date.UTC(2026, 11, 7, 12, 0);
 const min = (m: number) => NOW + m * 60_000;
@@ -64,5 +64,28 @@ describe('scheduledHeadwayGroups', () => {
     expect(group.label).toBe('Route 4');
     expect(group.arrivals[0].destNm).toBe('Route 4');
     expect(group.arrivals[0].ariaLabel).toMatch(/^Route 4: 9 min to Route 4/);
+  });
+});
+
+describe('far-off departures', () => {
+  const now = new Date(2026, 11, 6, 19, 20).getTime();
+  const at = (y: number, m: number, d: number, h: number, mi: number) => new Date(y, m, d, h, mi).getTime();
+
+  it('names the day on the device calendar', () => {
+    expect(departureDay(at(2026, 11, 6, 22, 0), now)).toEqual({ long: 'Today', short: 'TODAY' });
+    expect(departureDay(at(2026, 11, 7, 6, 14), now)).toEqual({ long: 'Tomorrow', short: 'TMRW' });
+    expect(departureDay(at(2026, 11, 8, 6, 14), now)).toEqual({ long: 'Tuesday', short: 'TUE' });
+  });
+
+  it('keeps minutes up to an hour and switches to the day past it', () => {
+    const [panel] = scheduledHeadwayGroups([
+      { rt: '1', rtdir: 'Northbound', des: 'Union Station', at: now + CLOCK_ONLY_AFTER_MS },
+      { rt: '1', rtdir: 'Northbound', des: 'Union Station', at: at(2026, 11, 7, 6, 14) }
+    ], now, '#123', '#fff');
+    expect(panel.arrivals[0].countdown).toBe('60');
+    expect(panel.arrivals[0].day).toBeUndefined();
+    expect(panel.arrivals[1].countdown).toBe('TMRW');
+    expect(panel.arrivals[1].day).toBe('Tomorrow');
+    expect(panel.arrivals[1].ariaLabel).toBe('Route 1 Northbound: tomorrow to Union Station, scheduled at 6:14 AM, not tracked live');
   });
 });

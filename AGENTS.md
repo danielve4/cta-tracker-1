@@ -310,7 +310,7 @@ When Bus Tracker has nothing live at a stop (an error such as "No arrival times"
 predictions left after invalidated trips are dropped), the bus arrivals screen asks
 `/busschedule?stopId=` and shows the stop's next departures from CTA's timetable as Stacked
 Headway panels in which every row is `scheduled` (pencil, `SCH`, "Scheduled time, not live") and
-links nowhere, under one line saying no bus is being tracked yet. It is never asked while a live
+links nowhere, under a note saying these are CTA's scheduled times, not live tracking, and that a bus can still show up live before them. A departure more than an hour out (`CLOCK_ONLY_AFTER_MS`) shows its clock time and day (Today, Tomorrow, a weekday) instead of a minute count; its `HeadwayArrival.day` is what switches the panel's hero and ETA column to that. It is never asked while a live
 bus is listed, and the live panels replace it on the next refresh that has one. A failed fetch or
 an unknown stop leaves CTA's own message. The timetable comes from the scheduled GTFS refresh in
 the separate `danielve4/the-cta-tracker` repo (Firebase functions, project `bus-train-tracker-cta`),

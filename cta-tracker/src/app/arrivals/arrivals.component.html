@@ -34,7 +34,10 @@
     <app-stacked-headway class="cols-4" [loading]="true" vehicle="bus" />
   } @else {
     @if (scheduledGroups(); as scheduled) {
-      <p class="cols-4 schedule-note">No bus is being tracked to this stop yet. These are CTA's scheduled times.</p>
+      <p class="cols-4 schedule-note" role="note">
+        <strong>Scheduled times, not live tracking</strong>
+        No bus is reporting to CTA's live tracking for this stop right now, so these are CTA's scheduled times instead. A bus can still show up live before them, and live buses replace this list as soon as one is tracked.
+      </p>
       <app-stacked-headway class="cols-4" [groups]="scheduled" vehicle="bus" source="CTA_GTFS_SCHEDULE" />
     } @else if (error(); as errors) {
       @for (anError of errors; track anError.msg) {

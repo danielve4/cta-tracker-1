@@ -5,3 +5,4 @@
 
 /* Said once above a timetable, so the pencil rows under it never read as tracked buses. */
 .schedule-note { padding: 16px 16px 0; color: var(--text-secondary); font-size: 15px; line-height: 1.4; }
+.schedule-note strong { display: block; margin-bottom: 4px; color: var(--status-scheduled); font-size: 17px; font-weight: 700; }

@@ -31,8 +31,13 @@
                [routerLink]="hero.link?.commands ?? null"
                [queryParams]="hero.link?.queryParams">
               <span class="hw-hero-main">
-                <span class="hw-big">{{ countdownDigits(hero.countdown) }}</span><span class="hw-unit">MIN</span>
-                <span class="hw-hero-clock">{{ clock(hero.arrivalEpochMs) }}</span>
+                @if (hero.day; as day) {
+                  <span class="hw-big hw-big-clock">{{ clock(hero.arrivalEpochMs) }}</span>
+                  <span class="hw-hero-clock">{{ day }}</span>
+                } @else {
+                  <span class="hw-big">{{ countdownDigits(hero.countdown) }}</span><span class="hw-unit">MIN</span>
+                  <span class="hw-hero-clock">{{ clock(hero.arrivalEpochMs) }}</span>
+                }
                 @if (heroDistance(hero); as distance) {
                   <span class="hw-dest hw-hero-meta">{{ distance }}</span>
                 }
@@ -90,7 +95,7 @@
                      [attr.aria-label]="arrival.ariaLabel"
                      [routerLink]="arrival.link?.commands ?? null"
                      [queryParams]="arrival.link?.queryParams">
-                    <span class="hw-row-eta">{{ arrival.countdown }}</span>
+                    <span class="hw-row-eta" [class.hw-row-day]="arrival.day">{{ arrival.countdown }}</span>
                     <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}@if (arrival.flag) {<span class="hw-row-flag">{{ arrival.flag }}</span>}</span>
                     <span class="hw-row-gap" [class.wide]="gap !== null && gap >= wideGapMin">{{ gap === null ? '' : '+' + gap }}</span>
                     @if (showsDestination(panel, arrival) || arrival.destination || arrival.note) {

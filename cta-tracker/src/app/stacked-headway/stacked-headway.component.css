@@ -6,6 +6,8 @@
 
 /* A full-width panel has room for the larger countdown the single-direction column uses. */
 .hw-big { font-size: 96px; }
+/* A timetable departure hours away shows its clock time instead, which is wider than two digits. */
+.hw-big-clock { display: block; font-size: 56px; white-space: nowrap; }
 
 .hw-note { margin-top: 4px; color: var(--status-scheduled); font-weight: 700; }
 .hw-hero[data-status="delayed"] .hw-note { color: var(--pink); }
@@ -75,6 +77,8 @@
 .hw-row { grid-template-columns: 68px 100px 36px minmax(0, 1fr); }
 .hw-row { padding: 14px 0; }
 .hw-row-eta { font-size: 38px; }
+/* A day in place of minutes (TMRW) is a word, so it is set small enough for the column. */
+.hw-row-eta.hw-row-day { font-size: 17px; letter-spacing: 0; }
 .hw-row-arr {
   display: flex;
   flex-direction: column;
