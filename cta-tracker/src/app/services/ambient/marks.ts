@@ -1,7 +1,7 @@
 // Small helpers the drawn styles share: a tile of marks that repeats without a seam. Angular-free.
 
-import { Ink } from '../../texture/surface-texture';
-import { svgImage } from '../../texture/seeded-random';
+import { Ink } from '../texture/surface-texture';
+import { svgImage } from '../texture/seeded-random';
 
 /** The marks' colour: white on the dark theme, black on the light one. */
 export const inkColour = (ink: Ink) => (ink === 'light' ? '#fff' : '#000');

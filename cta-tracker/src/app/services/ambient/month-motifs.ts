@@ -1,9 +1,9 @@
-// Demo style: Month Motifs. Each month has a faint pattern of its own, drawn from Chicago that
-// month, and over the month one fades into the next on the same day-by-day step as the colour.
-// Angular-free and self-contained: delete this file and its line in index.ts to drop it.
+// Month Motifs, the background's style: each month has a faint pattern of its own, drawn from
+// Chicago that month, and over the month one fades into the next on the same day-by-day step as the
+// colour. Off with the Months switch. Angular-free.
 
-import { AmbientLayer, AmbientMoment, AmbientStyle } from '../ambient';
-import { seededRandom, seedFrom } from '../../texture/seeded-random';
+import { AmbientLayer, AmbientMoment, AmbientStyle } from './ambient';
+import { seededRandom, seedFrom } from '../texture/seeded-random';
 import { markTile, n } from './marks';
 
 const S = 240;
@@ -241,8 +241,11 @@ function motif(month: number): string {
   return drawn;
 }
 
-export function motifLayers({ weights, ink }: AmbientMoment): AmbientLayer[] {
+export function motifLayers({ weights, ink, options }: AmbientMoment): AmbientLayer[] {
   const layers: AmbientLayer[] = [];
+  if (!options.months) {
+    return layers;
+  }
   for (const [month, share] of [[weights.to, weights.t], [weights.from, 1 - weights.t]] as const) {
     const image = markTile(S, motif(month), ALPHA[ink] * share, ink);
     if (image) {
@@ -252,9 +255,4 @@ export function motifLayers({ weights, ink }: AmbientMoment): AmbientLayer[] {
   return layers;
 }
 
-export const MONTH_MOTIFS_STYLE: AmbientStyle = {
-  id: 'month-motifs',
-  name: 'Month Motifs',
-  about: 'A faint pattern for each month, like shelf ice, ripples or prairie grass, fading into the next',
-  layers: motifLayers
-};
+export const MONTH_MOTIFS_STYLE: AmbientStyle = { layers: motifLayers };

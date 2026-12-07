@@ -265,26 +265,17 @@ export interface AmbientMoment {
   ink: Ink;
 }
 
-/** One CSS background layer a style adds. `repeat` defaults to `repeat`, `size` to `auto`, `position` to `0% 0%`. */
+/** One CSS background layer a style adds. `repeat` defaults to `repeat`. */
 export interface AmbientLayer {
   image: string;
   repeat?: string;
-  size?: string;
-  position?: string;
 }
 
 /**
- * A background style: a way of drawing the ground beyond its colour. Every hook is optional; a style
- * with none is the plain month colours and daylight. Styles live in `ambient/styles/`, one file each,
- * and are listed in `ambient/styles/index.ts`, which is what Settings offers.
+ * A way of drawing the ground beyond its colour. Every hook is optional; a style with none is the
+ * plain month colours and daylight. The app wears Month Motifs (`month-motifs.ts`).
  */
 export interface AmbientStyle {
-  /** Stable id, saved under `ambient-style`. */
-  id: string;
-  /** What Settings calls it. */
-  name: string;
-  /** One line on what changes, for Settings. */
-  about: string;
   /** Replaces the ground colour. It must stay inside the luminance bounds; ambient.spec.ts checks every style. */
   ground?(moment: AmbientMoment): Oklab;
   /** Replaces the sun's wash (a CSS image, or null for none). Left out: the usual wash. */
@@ -296,11 +287,7 @@ export interface AmbientStyle {
 }
 
 /** The plain month colours and daylight: no hooks. */
-export const PLAIN_STYLE: AmbientStyle = {
-  id: 'months',
-  name: 'Colour Only',
-  about: 'The month colours and the day\'s light, nothing else'
-};
+export const PLAIN_STYLE: AmbientStyle = {};
 
 export interface AmbientGround {
   /** The flat ground colour, also used for the browser's bars. */
@@ -361,7 +348,7 @@ export function washedLuminance(ground: Rgb, wash: Rgb, alpha: number): number {
  */
 export const PLASTER_STRENGTH = 0.5;
 
-/** What <html> wears: the same things the arrivals wall hands ThemeService, plus each layer's size and position. */
+/** What <html> wears: the same things the arrivals wall hands ThemeService. */
 export interface AmbientPage {
   /** The ground as seen through its plaster, flat: what iOS paints its bars and strips with. */
   colour: string;
@@ -371,10 +358,6 @@ export interface AmbientPage {
   texture: string;
   /** One background-repeat per layer in `texture`. */
   repeat: string;
-  /** One background-size per layer in `texture`; every layer is `auto` when left out. */
-  size?: string;
-  /** One background-position per layer in `texture`; every layer at `0% 0%` when left out. */
-  position?: string;
 }
 
 /**
@@ -404,22 +387,8 @@ export function ambientPage(ms: number, theme: AmbientTheme, options: AmbientOpt
     colour: cssRgb(wallThroughPlaster(rgb, theme, PLASTER_STRENGTH)),
     ground: colour,
     texture: layers.map(l => l.image).join(', '),
-    repeat: layers.map(l => l.repeat ?? 'repeat').join(', '),
-    size: layers.map(l => l.size ?? 'auto').join(', '),
-    position: layers.map(l => l.position ?? '0% 0%').join(', ')
+    repeat: layers.map(l => l.repeat ?? 'repeat').join(', ')
   };
-}
-
-// ---- Calendar helpers for styles ----
-
-/** Days since January 1st (0 to 365) of a Chicago date. */
-export function dayOfYear({ year, month, day }: ChicagoDay): number {
-  return dayIndex(year, month, day) - dayIndex(year, 1, 1);
-}
-
-/** 0 on January 15th, 1 on July 16th and back: how far into summer a day is, moving a step a day. */
-export function summerness(date: ChicagoDay): number {
-  return (1 - Math.cos((2 * Math.PI * (dayOfYear(date) - 14)) / 365)) / 2;
 }
 
 export function hexToRgb(value: string): Rgb {

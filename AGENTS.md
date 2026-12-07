@@ -273,7 +273,7 @@ either way. Things that keep the browser from looking cut off or covering anythi
   floating nav, the floating buttons and "Did you mean" sit on `--nav-inset`
   (`max(16px, env(safe-area-inset-bottom))`). Anything new pinned to an edge should do the same.
 
-### Ambient background (month colours and daylight)
+### Ambient background (month colours, motifs and daylight)
 
 Every screen that has no ground of its own wears an ambient one on `<html>`, the same surface the
 arrivals wall uses, and the arrivals screens' `pageGround` still wins over it. `AmbientService`
@@ -295,14 +295,14 @@ Angular-free and unit-tested in `services/ambient/ambient.ts`.
   `ambient.spec.ts` checks it. Switches: `ambient-months`, `ambient-daylight` (both default on, in
   `PRESERVED_KEYS`). Settings' preview sliders set `previewAt`, which is never saved and is cleared
   when Settings closes.
-- **Demo styles** (`services/ambient/styles/`): Settings → Background offers every entry of
-  `AMBIENT_DEMOS` (`styles/index.ts`), saved under `ambient-style`. A demo is
-  `{ id, name, about?, page(ms, theme, options) }` returning an `AmbientPage`, whose `repeat`, `size`
-  and `position` have one value per layer. Hook styles (`AmbientStyle`: `ground`, `wash`, `layers`,
-  `plaster`) become demos through `fromStyle`, with the usual wash, plaster and fill around them. Each
-  style is one file, so dropping a demo is deleting its file and its line in `index.ts`.
-  `styles.spec.ts` keeps every demo's ground inside the luminance bounds. These are demos for the
-  owner to compare; all but the one picked are meant to go.
+- **Month Motifs** (`services/ambient/month-motifs.ts`, picked by the owner from a set of demos):
+  each month also has a faint pattern of its own (shelf ice in January, ripples in March, prairie
+  grass in August, fir sprigs in December), drawn in code as an SVG tile that repeats without a
+  seam (`marks.ts` places the marks nine times). Across the month the next month's pattern fades in
+  as this one fades out, on the same daily step as the colour, so they match on the 15th. It is an
+  `AmbientStyle` (`layers` hook) that `AmbientService` hands `ambientPage`; it goes with the Months
+  switch, and the drawings are seeded per month so a month looks the same every year. Marks stay
+  faint (`ALPHA`), since text sits on them; `month-motifs.spec.ts` checks every month draws.
 
 ### Bus changes (Bus Tracker v3 `dyn`)
 

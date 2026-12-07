@@ -15,32 +15,15 @@
 <!-- Background -->
 <section class="cols-4 settings-section">
   <h2 class="section-title">Background</h2>
-  <p class="section-description">Every month has its own colour, taken from Chicago that month, and the background moves a little closer to the next one each day, so it never jumps. On top, the sun crosses the screen through the day: morning light comes in from the right, the lake side, and evening light from the left. Both are kept faint; the arrivals screens still paint their own wall.</p>
-  <div class="settings-subrow">
-    <span class="settings-row-title">Style (Demos)</span>
-    <span class="settings-row-subtitle">Ways to make the months look more different than colour alone. Try each with the sliders below; once one is picked, the rest go.</span>
-    <div class="style-picker" role="radiogroup" aria-label="Background style">
-      @for (demo of ambient.demos; track demo.id) {
-        <button type="button" role="radio" class="style-chip"
-                [attr.aria-checked]="ambient.style() === demo.id"
-                [class.selected]="ambient.style() === demo.id"
-                (click)="ambient.setStyle(demo.id)">
-          <span class="style-chip-title">{{ demo.name }}</span>
-          @if (demo.about) {
-            <span class="style-chip-blurb">{{ demo.about }}</span>
-          }
-        </button>
-      }
-    </div>
-  </div>
+  <p class="section-description">Every month has its own colour and a faint pattern, both taken from Chicago that month: shelf ice in January, prairie grass in August, fir sprigs in December. The background moves a little closer to the next month each day, so it never jumps. On top, the sun crosses the screen through the day: morning light comes in from the right, the lake side, and evening light from the left. All of it is kept faint; the arrivals screens still paint their own wall.</p>
   <div class="settings-row">
     <div class="settings-row-label">
-      <span class="settings-row-title">Month Colours</span>
+      <span class="settings-row-title">Months</span>
       <span class="settings-row-subtitle">{{ ambient.months() ? monthLine() : 'Off' }}</span>
     </div>
     <app-toggle-switch
       [checked]="ambient.months()"
-      label="Month colours"
+      label="Month colours and patterns"
       (toggled)="ambient.toggleMonths()" />
   </div>
   <div class="settings-row">

@@ -12,10 +12,6 @@ export interface PageGround {
   texture: string;
   /** One background-repeat per layer of `texture`; every layer tiles when left out. */
   repeat?: string;
-  /** One background-size per layer of `texture`; `auto` when left out. */
-  size?: string;
-  /** One background-position per layer of `texture`; `0% 0%` when left out. */
-  position?: string;
 }
 
 
@@ -76,13 +72,6 @@ export class ThemeService {
           root.setProperty('--page-repeat', ground.repeat);
         } else {
           root.removeProperty('--page-repeat');
-        }
-        for (const [name, value] of [['--page-size', ground?.size], ['--page-position', ground?.position]] as const) {
-          if (value) {
-            root.setProperty(name, value);
-          } else {
-            root.removeProperty(name);
-          }
         }
         if (ambient) {
           root.setProperty('--ambient-ground', ambient.colour);

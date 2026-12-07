@@ -22,7 +22,7 @@ import { version as packageVersion } from '../../../package.json';
 import changelogText from '../../../CHANGELOG.md';
 import { formatReleaseDate, parseChangelog } from '../services/changelog/changelog';
 import { AppUpdateService } from '../services/app-update.service';
-import { AMBIENT_DAYLIGHT_KEY, AMBIENT_MONTHS_KEY, AMBIENT_STYLE_KEY, AmbientService } from '../services/ambient.service';
+import { AMBIENT_DAYLIGHT_KEY, AMBIENT_MONTHS_KEY, AmbientService } from '../services/ambient.service';
 import { daylightWords, monthSwatches, monthWords, yearPosition } from '../services/ambient/ambient';
 
 /** Read once at build time: the version is package.json's, the entries are CHANGELOG.md's. */
@@ -60,7 +60,7 @@ function suppressionText(reason: SuppressionReason, mode: SuggestionMode): strin
 const PRESERVED_KEYS = [
   'favorites', 'theme-preference', SHOW_API_TIMESTAMP_KEY, SHOW_DISTANCE_KEY, SHOW_ART_KEY, SHOW_LINE_STATUS_KEY,
   TRAIN_ARRIVALS_LAYOUT_KEY, TRAIN_ARRIVALS_COLUMN_STYLE_KEY, TRAIN_ARRIVALS_SWAPPED_LINES_KEY, ARRIVALS_ALERT_STYLE_KEY, COLLECT_STOP_HISTORY_KEY,
-  AMBIENT_MONTHS_KEY, AMBIENT_DAYLIGHT_KEY, AMBIENT_STYLE_KEY,
+  AMBIENT_MONTHS_KEY, AMBIENT_DAYLIGHT_KEY,
   USE_LOCATION_KEY, SUGGESTION_MODE_KEY, DID_YOU_MEAN_KEY, DID_YOU_MEAN_SESSION_KEY, LAST_ACTIVITY_KEY, SESSION_KEY
 ];
 

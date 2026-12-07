@@ -263,8 +263,6 @@ html {
   background-color: var(--page-ground, var(--background));
   background-image: var(--page-texture, none);
   background-repeat: var(--page-repeat, repeat);
-  background-size: var(--page-size, auto);
-  background-position: var(--page-position, 0% 0%);
   font-family: -apple-system, "SF Pro Display", "SF Pro Text", ".SFNSText-Regular", system-ui, Helvetica, sans-serif;
   font-size: 1.125em;
   line-height: 1.35em;
