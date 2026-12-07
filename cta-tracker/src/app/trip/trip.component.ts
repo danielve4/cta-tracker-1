@@ -9,7 +9,7 @@ import { FavoritesService } from '../services/favorites.service';
 import { formatClockTime } from '../services/arrival-time';
 import { browserStorage } from '../services/prediction/safe-storage';
 import {
-  ActiveRide, LegOption, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
+  ActiveRide, LIKELY_MARGIN_MIN, LegOption, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
   ownWalk, readActiveRide, routeLabel, stopsWord, tripStory, tripWalks, withWalk
 } from '../services/trip/trip';
 import { StripKind, TimelineLeg, tripStrip, tripTimeline } from '../services/trip/trip-timeline';
@@ -272,7 +272,10 @@ export class TripComponent {
       if (index > 0 && plan.state === 'upcoming') {
         if (plan.connection) {
           const spare = plan.connection.marginMinutes === 1 ? '1 min' : `${plan.connection.marginMinutes} min`;
-          verdict = plan.connection.confidence === 'likely' ? `${spare} to spare` : `Tight, ${spare} to spare`;
+          // A timetable train is held at tight however long the wait, so say why rather than "Tight".
+          verdict = plan.connection.confidence === 'likely' ? `${spare} to spare`
+            : plan.connection.marginMinutes >= LIKELY_MARGIN_MIN ? `${spare} to spare, if it runs to the timetable`
+            : `Tight, ${spare} to spare`;
           verdictTone = plan.connection.confidence;
         } else if (!resource?.isLoading()) {
           const before = timeline.legs[index - 1];
