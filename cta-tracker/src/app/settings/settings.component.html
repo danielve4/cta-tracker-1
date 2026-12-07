@@ -1,9 +1,11 @@
 <h1 class="cols-4">Settings</h1>
 
 <!-- Arrivals: what a stop's arrivals show and how they are laid out -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Arrivals</h2>
-  <p class="section-description">What a stop's arrivals show and how they are laid out.</p>
+<details class="cols-4 settings-section settings-group">
+  <summary class="group-summary">
+    <h2 class="section-title">Arrivals</h2>
+    <span class="section-description">What a stop's arrivals show and how they are laid out.</span>
+  </summary>
   <div class="settings-row">
     <div class="settings-row-label">
       <span class="settings-row-title">Show Distance</span>
@@ -70,12 +72,14 @@
       }
     </div>
   </div>
-</section>
+</details>
 
 <!-- Look: theme, the ambient background and the art at stops -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Look</h2>
-  <p class="section-description">A colour and faint pattern for each month in Chicago, the day's light, and a work of art at every stop.</p>
+<details class="cols-4 settings-section settings-group">
+  <summary class="group-summary">
+    <h2 class="section-title">Look</h2>
+    <span class="section-description">A colour and faint pattern for each month in Chicago, the day's light, and a work of art at every stop.</span>
+  </summary>
   <div class="settings-row">
     <div class="settings-row-label">
       <span class="settings-row-title">Dark Mode</span>
@@ -142,12 +146,14 @@
       <button type="button" class="settings-btn" (click)="backToNow()">Back to Now</button>
     }
   </details>
-</section>
+</details>
 
 <!-- Extras: features that are off or quiet until asked for -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Extras</h2>
-  <p class="section-description">Stop suggestions learn which stops you check and when. Your history stays on this device.</p>
+<details class="cols-4 settings-section settings-group">
+  <summary class="group-summary">
+    <h2 class="section-title">Extras</h2>
+    <span class="section-description">Stop suggestions, your location and Line Status. Your stop history stays on this device.</span>
+  </summary>
   <div class="settings-row">
     <div class="settings-row-label">
       <span class="settings-row-title">Remember Stop History</span>
@@ -223,12 +229,14 @@
       <a class="settings-btn settings-link" routerLink="/line-status">Open Line Status</a>
     }
   </div>
-</section>
+</details>
 
 <!-- Your Data: everything that backs up or wipes -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Your Data</h2>
-  <p class="section-description">Back up favorites, export or clear your stop history, and clear saved lists.</p>
+<details class="cols-4 settings-section settings-group">
+  <summary class="group-summary">
+    <h2 class="section-title">Your Data</h2>
+    <span class="section-description">Back up favorites, export or clear your stop history, and clear saved lists.</span>
+  </summary>
   <div class="settings-row-label block-head">
     <span class="settings-row-title">Sync Favorites</span>
     <span class="settings-row-subtitle">Back up or restore your favorites with your phone number.</span>
@@ -267,12 +275,14 @@
       {{ cacheCleared() ? 'Cache Cleared' : 'Clear Cache' }}
     </button>
   </div>
-</section>
+</details>
 
 <!-- About: version, updates and the changelog -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">About</h2>
-  <p class="section-description">You're on version {{ appVersion }}. Force Refresh loads the newest release and reopens the app, keeping your favorites and settings.</p>
+<details class="cols-4 settings-section settings-group">
+  <summary class="group-summary">
+    <h2 class="section-title">About</h2>
+    <span class="section-description">You're on version {{ appVersion }}. Force Refresh loads the newest release and reopens the app, keeping your favorites and settings.</span>
+  </summary>
   <button type="button" class="settings-btn" [disabled]="refreshing()" (click)="forceRefresh()">
     {{ refreshing() ? 'Refreshing' : 'Force Refresh' }}
   </button>
@@ -301,7 +311,7 @@
       }
     </div>
   }
-</section>
+</details>
 
 <!-- Version -->
 <footer class="cols-4 settings-footer">

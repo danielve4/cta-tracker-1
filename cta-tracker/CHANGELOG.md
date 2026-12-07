@@ -5,7 +5,7 @@ in this format. Settings lists these entries under What's New, so write them for
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
 ## 1.17.0 (2026-12-07)
-- Settings is sorted into five groups: Arrivals, Look, Extras, Your Data and About. Alert style now sits with the other arrivals choices, and the version, Force Refresh and What's New are together at the end.
+- Settings is sorted into five groups: Arrivals, Look, Extras, Your Data and About. Each starts closed and opens with a tap on its name, so the whole page fits on one screen. Alert style now sits with the other arrivals choices, and the version, Force Refresh and What's New are together at the end.
 - Settings descriptions are a line each now. The day and time preview for the background and the stop suggestion stats fold away until you tap them.
 - Line Status no longer says it shows how full trains are, since CTA does not send that.
 
