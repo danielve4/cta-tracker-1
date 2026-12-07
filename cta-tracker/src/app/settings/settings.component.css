@@ -288,3 +288,11 @@
   background: none;
   accent-color: var(--text-primary);
 }
+
+/* A section's smaller parts: a block's own heading, and what folds away behind a tap. */
+.block-head { margin-bottom: 12px; }
+.settings-fold { display: block; }
+.settings-fold > summary { cursor: pointer; }
+.settings-fold > span { display: block; }
+.settings-fold > :not(summary) { margin-top: 10px; }
+.fold-note { font-size: 13px; line-height: 1.4; color: var(--text-secondary); }

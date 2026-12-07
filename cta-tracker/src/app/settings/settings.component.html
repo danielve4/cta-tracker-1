@@ -1,76 +1,19 @@
 <h1 class="cols-4">Settings</h1>
 
-<!-- Appearance -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Appearance</h2>
-  <div class="settings-row">
-    <div class="settings-row-label">
-      <span class="settings-row-title">Dark Mode</span>
-      <span class="settings-row-subtitle">{{ theme.isDark() ? 'On' : 'Off' }}</span>
-    </div>
-    <app-theme-toggle></app-theme-toggle>
-  </div>
-</section>
-
-<!-- Background -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Background</h2>
-  <p class="section-description">Every month has its own colour and a faint pattern, both taken from Chicago that month: shelf ice in January, prairie grass in August, fir sprigs in December. The background moves a little closer to the next month each day, so it never jumps. On top, the sun crosses the screen through the day: morning light comes in from the right, the lake side, and evening light from the left. All of it is kept faint. The arrivals screens wear it too: a bus stop just as it is, a train station tinted in its line's colour.</p>
-  <div class="settings-row">
-    <div class="settings-row-label">
-      <span class="settings-row-title">Months</span>
-      <span class="settings-row-subtitle">{{ ambient.months() ? monthLine() : 'Off' }}</span>
-    </div>
-    <app-toggle-switch
-      [checked]="ambient.months()"
-      label="Month colours and patterns"
-      (toggled)="ambient.toggleMonths()" />
-  </div>
-  <div class="settings-row">
-    <div class="settings-row-label">
-      <span class="settings-row-title">Daylight</span>
-      <span class="settings-row-subtitle">{{ ambient.daylight() ? daylightLine() : 'Off' }}</span>
-    </div>
-    <app-toggle-switch
-      [checked]="ambient.daylight()"
-      label="Daylight"
-      (toggled)="ambient.toggleDaylight()" />
-  </div>
-  <div class="settings-subrow">
-    <span class="settings-row-title">The Year</span>
-    <div class="year-strip" role="img" aria-label="The twelve month colours, January to December, shown stronger than the background wears them">
-      @for (swatch of swatches(); track swatch.name) {
-        <span class="year-swatch" [style.background-color]="swatch.colour" [attr.title]="swatch.name"></span>
-      }
-      <span class="year-marker" [style.left]="yearMarker()"></span>
-    </div>
-    <div class="year-months" aria-hidden="true">
-      <span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span>
-    </div>
-  </div>
-  <div class="settings-subrow">
-    <span class="settings-row-title">Try Another Day</span>
-    <span class="settings-row-subtitle">{{ previewLabel() }}</span>
-    <label class="preview-slider">
-      <span>Day</span>
-      <input type="range" min="0" max="364" step="1" [value]="previewDay()"
-             (input)="setPreviewDay($any($event.target).value)" aria-label="Days from today" />
-    </label>
-    <label class="preview-slider">
-      <span>Time</span>
-      <input type="range" min="0" max="1425" step="15" [value]="previewMinute()"
-             (input)="setPreviewMinute($any($event.target).value)" aria-label="Time of day" />
-    </label>
-    @if (ambient.previewAt() !== null) {
-      <button type="button" class="settings-btn" (click)="backToNow()">Back to Now</button>
-    }
-  </div>
-</section>
-
-<!-- Arrivals -->
+<!-- Arrivals: what a stop's arrivals show and how they are laid out -->
 <section class="cols-4 settings-section">
   <h2 class="section-title">Arrivals</h2>
-  <p class="section-description">How far the vehicle still is from the stop, and on the follow screens the raw time reported by the CTA API. Train distances are straight-line estimates, shown with a ~. The train layout sets how a station's two directions are shown: stacked, side by side in columns (pick a style below), or drawn on the line as trains approach.</p>
+  <p class="section-description">What a stop's arrivals show and how they are laid out.</p>
+  <div class="settings-row">
+    <div class="settings-row-label">
+      <span class="settings-row-title">Show Distance</span>
+      <span class="settings-row-subtitle">{{ prefs.showDistance() ? 'On, trains as a straight-line ~ estimate' : 'Off' }}</span>
+    </div>
+    <app-toggle-switch
+      [checked]="prefs.showDistance()"
+      label="Show distance"
+      (toggled)="prefs.toggleDistance()" />
+  </div>
   <div class="settings-row">
     <div class="settings-row-label">
       <span class="settings-row-title">API Time on Follow Screens</span>
@@ -80,16 +23,6 @@
       [checked]="prefs.showApiTimestamp()"
       label="Show API time on follow screens"
       (toggled)="prefs.toggleApiTimestamp()" />
-  </div>
-  <div class="settings-row">
-    <div class="settings-row-label">
-      <span class="settings-row-title">Show Distance</span>
-      <span class="settings-row-subtitle">{{ prefs.showDistance() ? 'On' : 'Off' }}</span>
-    </div>
-    <app-toggle-switch
-      [checked]="prefs.showDistance()"
-      label="Show distance"
-      (toggled)="prefs.toggleDistance()" />
   </div>
   <div class="settings-subrow">
     <span class="settings-row-title">Train Layout</span>
@@ -121,89 +54,100 @@
       </div>
     </div>
   }
-</section>
-
-<!-- Service Alerts -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Service Alerts</h2>
-  <p class="section-description">How CTA alerts for the route appear on a stop's arrivals. Severe ones come first; elevator and stop notes stay tucked away.</p>
-  <div class="style-picker alert-style-picker" role="radiogroup" aria-label="Alert style">
-    @for (style of alertStyles; track style.id) {
-      <button type="button" role="radio" class="style-chip alert-style-chip"
-              [attr.aria-checked]="prefs.alertStyle() === style.id"
-              [class.selected]="prefs.alertStyle() === style.id"
-              (click)="prefs.setAlertStyle(style.id)">
-        <app-alert-style-thumb [style]="style.id" />
-        <span class="style-chip-title">{{ style.title }}</span>
-        <span class="style-chip-blurb">{{ style.blurb }}</span>
-      </button>
-    }
+  <div class="settings-subrow">
+    <span class="settings-row-title">Alert Style</span>
+    <span class="settings-row-subtitle">Severe alerts come first, and elevator and stop notes stay tucked away.</span>
+    <div class="style-picker alert-style-picker" role="radiogroup" aria-label="Alert style">
+      @for (style of alertStyles; track style.id) {
+        <button type="button" role="radio" class="style-chip alert-style-chip"
+                [attr.aria-checked]="prefs.alertStyle() === style.id"
+                [class.selected]="prefs.alertStyle() === style.id"
+                (click)="prefs.setAlertStyle(style.id)">
+          <app-alert-style-thumb [style]="style.id" />
+          <span class="style-chip-title">{{ style.title }}</span>
+          <span class="style-chip-blurb">{{ style.blurb }}</span>
+        </button>
+      }
+    </div>
   </div>
 </section>
 
-<!-- Art -->
+<!-- Look: theme, the ambient background and the art at stops -->
 <section class="cols-4 settings-section">
-  <h2 class="section-title">Art</h2>
-  <p class="section-description">Each stop shows a public-domain work from the Art Institute of Chicago. A few stops have one from a building nearby; a train stop otherwise gets one in its line's colour, and a bus stop one made in Chicago. It hangs beside the stop's name and changes daily, and it colours the wall behind it when both Background switches are off. Tap it for a closer look. Pictures load from the museum's site.</p>
+  <h2 class="section-title">Look</h2>
+  <p class="section-description">A colour and faint pattern for each month in Chicago, the day's light, and a work of art at every stop.</p>
+  <div class="settings-row">
+    <div class="settings-row-label">
+      <span class="settings-row-title">Dark Mode</span>
+      <span class="settings-row-subtitle">{{ theme.isDark() ? 'On' : 'Off' }}</span>
+    </div>
+    <app-theme-toggle></app-theme-toggle>
+  </div>
+  <div class="settings-row">
+    <div class="settings-row-label">
+      <span class="settings-row-title">Months</span>
+      <span class="settings-row-subtitle">{{ ambient.months() ? monthLine() : 'Off' }}</span>
+    </div>
+    <app-toggle-switch
+      [checked]="ambient.months()"
+      label="Month colours and patterns"
+      (toggled)="ambient.toggleMonths()" />
+  </div>
+  <div class="settings-row">
+    <div class="settings-row-label">
+      <span class="settings-row-title">Daylight</span>
+      <span class="settings-row-subtitle">{{ ambient.daylight() ? daylightLine() : 'Off' }}</span>
+    </div>
+    <app-toggle-switch
+      [checked]="ambient.daylight()"
+      label="Daylight"
+      (toggled)="ambient.toggleDaylight()" />
+  </div>
   <div class="settings-row">
     <div class="settings-row-label">
       <span class="settings-row-title">Show Art at Stops</span>
-      <span class="settings-row-subtitle">{{ prefs.showArt() ? 'On' : 'Off' }}</span>
+      <span class="settings-row-subtitle">{{ prefs.showArt() ? 'On, from the Art Institute of Chicago' : 'Off' }}</span>
     </div>
     <app-toggle-switch
       [checked]="prefs.showArt()"
       label="Show art at stops"
       (toggled)="prefs.toggleArt()" />
   </div>
-</section>
-
-<!-- Line Status (GTFS Realtime, beta) -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Line Status</h2>
-  <p class="section-description">A page for one line at a time: every train running now, plus how full they are and which trips CTA has canceled. The crowding and cancellations come from CTA's GTFS Realtime feeds, which CTA is still testing.</p>
-  <div class="settings-row">
-    <div class="settings-row-label">
-      <span class="settings-row-title">Show Line Status</span>
-      <span class="settings-row-subtitle">{{ prefs.showLineStatus() ? 'On' : 'Off' }}</span>
+  <div class="settings-subrow">
+    <span class="settings-row-title">The Year</span>
+    <div class="year-strip" role="img" aria-label="The twelve month colours, January to December, shown stronger than the background wears them">
+      @for (swatch of swatches(); track swatch.name) {
+        <span class="year-swatch" [style.background-color]="swatch.colour" [attr.title]="swatch.name"></span>
+      }
+      <span class="year-marker" [style.left]="yearMarker()"></span>
     </div>
-    <app-toggle-switch
-      [checked]="prefs.showLineStatus()"
-      label="Show line status"
-      (toggled)="prefs.toggleLineStatus()" />
+    <div class="year-months" aria-hidden="true">
+      <span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span>
+    </div>
   </div>
-  @if (prefs.showLineStatus()) {
-    <a class="settings-btn settings-link" routerLink="/line-status">Open Line Status</a>
-  }
+  <details class="settings-subrow settings-fold">
+    <summary class="settings-row-title">Try Another Day</summary>
+    <span class="settings-row-subtitle">{{ previewLabel() }}</span>
+    <label class="preview-slider">
+      <span>Day</span>
+      <input type="range" min="0" max="364" step="1" [value]="previewDay()"
+             (input)="setPreviewDay($any($event.target).value)" aria-label="Days from today" />
+    </label>
+    <label class="preview-slider">
+      <span>Time</span>
+      <input type="range" min="0" max="1425" step="15" [value]="previewMinute()"
+             (input)="setPreviewMinute($any($event.target).value)" aria-label="Time of day" />
+    </label>
+    @if (ambient.previewAt() !== null) {
+      <button type="button" class="settings-btn" (click)="backToNow()">Back to Now</button>
+    }
+  </details>
 </section>
 
-<!-- Sync Favorites -->
+<!-- Extras: features that are off or quiet until asked for -->
 <section class="cols-4 settings-section">
-  <h2 class="section-title">Sync Favorites</h2>
-  <p class="section-description">Back up or restore your favorites using your phone number.</p>
-  <div class="sync-input-row">
-    <svg class="sync-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-    </svg>
-    <input
-      type="tel"
-      class="sync-input"
-      placeholder="10-digit phone number"
-      maxlength="10"
-      #phone>
-  </div>
-  <div class="sync-buttons">
-    <button class="settings-btn" (click)="saveFavorites(phone.value)">Save</button>
-    <button class="settings-btn" (click)="syncFavorites(phone.value)">Sync</button>
-  </div>
-  @if (syncStatus(); as syncStatus) {
-    <p class="sync-status">{{ syncStatus }}</p>
-  }
-</section>
-
-<!-- Suggestions -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Stop Suggestions</h2>
-  <p class="section-description">Learns which stops you check and when, so it can offer the right one when you open the app after a while. Everything stays on this device and is never uploaded.</p>
+  <h2 class="section-title">Extras</h2>
+  <p class="section-description">Stop suggestions learn which stops you check and when. Your history stays on this device.</p>
   <div class="settings-row">
     <div class="settings-row-label">
       <span class="settings-row-title">Remember Stop History</span>
@@ -243,77 +187,121 @@
   <div class="settings-row">
     <div class="settings-row-label">
       <span class="settings-row-title">Use My Location</span>
-      <span class="settings-row-subtitle">{{ predictionPrefs.useLocation() ? 'On' : 'Off' }}</span>
+      <span class="settings-row-subtitle">{{ historyStatus() || (predictionPrefs.useLocation() ? 'On' : 'Off') }}</span>
     </div>
     <app-toggle-switch
       [checked]="predictionPrefs.useLocation()"
       label="Use my location"
       (toggled)="toggleLocation()" />
   </div>
-  @if (accuracy(); as accuracy) {
-    <p class="sync-status">{{ accuracy }}</p>
+  @if (accuracy() || actionStats() || suggestionState()) {
+    <details class="settings-subrow settings-fold">
+      <summary class="settings-row-title">How Suggestions Are Doing</summary>
+      @if (accuracy(); as accuracy) {
+        <p class="fold-note">{{ accuracy }}</p>
+      }
+      @if (actionStats(); as actionStats) {
+        <p class="fold-note">{{ actionStats }}</p>
+      }
+      @if (suggestionState(); as suggestionState) {
+        <p class="fold-note">{{ suggestionState }}</p>
+      }
+    </details>
   }
-  @if (actionStats(); as actionStats) {
-    <p class="sync-status">{{ actionStats }}</p>
-  }
-  @if (suggestionState(); as suggestionState) {
-    <p class="sync-status">{{ suggestionState }}</p>
-  }
-  @if (historyStatus(); as historyStatus) {
-    <p class="sync-status">{{ historyStatus }}</p>
-  }
+  <div class="settings-subrow">
+    <div class="settings-row">
+      <div class="settings-row-label">
+        <span class="settings-row-title">Line Status</span>
+        <span class="settings-row-subtitle">Every train running on a line, and trips CTA canceled</span>
+      </div>
+      <app-toggle-switch
+        [checked]="prefs.showLineStatus()"
+        label="Show line status"
+        (toggled)="prefs.toggleLineStatus()" />
+    </div>
+    @if (prefs.showLineStatus()) {
+      <a class="settings-btn settings-link" routerLink="/line-status">Open Line Status</a>
+    }
+  </div>
+</section>
+
+<!-- Your Data: everything that backs up or wipes -->
+<section class="cols-4 settings-section">
+  <h2 class="section-title">Your Data</h2>
+  <p class="section-description">Back up favorites, export or clear your stop history, and clear saved lists.</p>
+  <div class="settings-row-label block-head">
+    <span class="settings-row-title">Sync Favorites</span>
+    <span class="settings-row-subtitle">Back up or restore your favorites with your phone number.</span>
+  </div>
+  <div class="sync-input-row">
+    <svg class="sync-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+    </svg>
+    <input
+      type="tel"
+      class="sync-input"
+      placeholder="10-digit phone number"
+      maxlength="10"
+      #phone>
+  </div>
   <div class="sync-buttons">
-    <button class="settings-btn" (click)="exportHistory()">Export Data</button>
-    <button class="settings-btn settings-btn-danger" (click)="clearHistory()">
-      {{ historyCleared() ? 'History Cleared' : 'Clear History' }}
+    <button class="settings-btn" (click)="saveFavorites(phone.value)">Save</button>
+    <button class="settings-btn" (click)="syncFavorites(phone.value)">Sync</button>
+  </div>
+  @if (syncStatus(); as syncStatus) {
+    <p class="sync-status">{{ syncStatus }}</p>
+  }
+  <div class="settings-subrow">
+    <span class="settings-row-title">Stop History</span>
+    <div class="sync-buttons">
+      <button class="settings-btn" (click)="exportHistory()">Export Data</button>
+      <button class="settings-btn settings-btn-danger" (click)="clearHistory()">
+        {{ historyCleared() ? 'History Cleared' : 'Clear History' }}
+      </button>
+    </div>
+  </div>
+  <div class="settings-subrow">
+    <span class="settings-row-title">Saved Routes and Stops</span>
+    <span class="settings-row-subtitle">Clears saved route and stop lists. Favorites are kept.</span>
+    <button class="settings-btn settings-btn-danger" (click)="clearCache()">
+      {{ cacheCleared() ? 'Cache Cleared' : 'Clear Cache' }}
     </button>
   </div>
 </section>
 
-<!-- Update -->
+<!-- About: version, updates and the changelog -->
 <section class="cols-4 settings-section">
-  <h2 class="section-title">App Version</h2>
-  <p class="section-description">You're on version {{ appVersion }}. If a new release hasn't shown up, Force Refresh loads the newest one from the server and reopens the app. Your favorites and settings are kept.</p>
+  <h2 class="section-title">About</h2>
+  <p class="section-description">You're on version {{ appVersion }}. Force Refresh loads the newest release and reopens the app, keeping your favorites and settings.</p>
   <button type="button" class="settings-btn" [disabled]="refreshing()" (click)="forceRefresh()">
     {{ refreshing() ? 'Refreshing' : 'Force Refresh' }}
   </button>
-</section>
-
-<!-- Cache -->
-<section class="cols-4 settings-section">
-  <h2 class="section-title">Storage</h2>
-  <p class="section-description">Clear cached routes and stops data. Your favorites will be kept.</p>
-  <button class="settings-btn settings-btn-danger" (click)="clearCache()">
-    {{ cacheCleared() ? 'Cache Cleared' : 'Clear Cache' }}
-  </button>
-</section>
-
-<!-- What's New -->
-@if (releases.length) {
-  <section class="cols-4 settings-section">
-    <h2 class="section-title">What's New</h2>
-    @for (release of releases; track release.version; let first = $first) {
-      @if (first || showOlderReleases()) {
-        <div class="release">
-          <div class="release-heading">
-            <span class="settings-row-title">Version {{ release.version }}</span>
-            <span class="settings-row-subtitle">{{ release.label }}</span>
+  @if (releases.length) {
+    <div class="settings-subrow">
+      <span class="settings-row-title">What's New</span>
+      @for (release of releases; track release.version; let first = $first) {
+        @if (first || showOlderReleases()) {
+          <div class="release">
+            <div class="release-heading">
+              <span class="settings-row-title">Version {{ release.version }}</span>
+              <span class="settings-row-subtitle">{{ release.label }}</span>
+            </div>
+            <ul class="release-changes">
+              @for (change of release.changes; track $index) {
+                <li>{{ change }}</li>
+              }
+            </ul>
           </div>
-          <ul class="release-changes">
-            @for (change of release.changes; track $index) {
-              <li>{{ change }}</li>
-            }
-          </ul>
-        </div>
+        }
       }
-    }
-    @if (releases.length > 1) {
-      <button type="button" class="settings-btn" (click)="showOlderReleases.set(!showOlderReleases())">
-        {{ showOlderReleases() ? 'Hide Earlier Versions' : 'Show Earlier Versions' }}
-      </button>
-    }
-  </section>
-}
+      @if (releases.length > 1) {
+        <button type="button" class="settings-btn" (click)="showOlderReleases.set(!showOlderReleases())">
+          {{ showOlderReleases() ? 'Hide Earlier Versions' : 'Show Earlier Versions' }}
+        </button>
+      }
+    </div>
+  }
+</section>
 
 <!-- Version -->
 <footer class="cols-4 settings-footer">
