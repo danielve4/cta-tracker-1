@@ -7,6 +7,10 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 ## 1.14.0 (2026-12-07)
 - When no bus is being tracked to a stop yet, its arrivals now show the next buses from CTA's schedule instead of only "No arrival times". They are drawn in pencil, marked Scheduled, and replaced by live times as soon as a bus is tracked.
 
+## 1.13.1 (2026-12-07)
+
+- The installed app on iPhone looks as it did before 1.13.0 again, with the stop's wall all the way to the bottom of the screen instead of a flat band under the menu. Safari keeps the full-screen wall.
+
 ## 1.13.0 (2026-12-06)
 - The app now fills the whole screen in iOS Safari and the installed app. A stop's wall runs behind the status bar and the toolbar instead of stopping short, and buttons stay clear of the notch and the home bar.
 
