@@ -36,21 +36,21 @@ const RELEASES = parseChangelog(changelogText).map(entry => ({ ...entry, label: 
  * an event-log export and an offline replay to answer.
  */
 const SUPPRESSION_TEXT: Record<SuppressionReason, string> = {
-  'ok': 'Ready — a suggestion will appear the next time you open the app after a few hours away.',
+  'ok': 'Ready. A suggestion will appear the next time you open the app after a few hours away.',
   'below-auto-confidence': 'Not sure enough to open a stop automatically this visit, so it was suggested instead.',
   'not-evaluated': '',
   'collection-off': 'Suggestions are off because stop history is not being recorded.',
   'not-cold-start': 'No suggestion right now: you used the app less than 2 hours ago.',
   'already-viewed-stop': 'No suggestion right now: you have already opened a stop this visit.',
-  'too-few-events': 'Still learning — a few more stop views are needed before suggesting anything.',
-  'too-few-candidates': 'Still learning — stops from more than one place are needed to choose between.',
+  'too-few-events': 'Still learning. A few more stop views are needed before suggesting anything.',
+  'too-few-candidates': 'Still learning. Stops from more than one place are needed to choose between.',
   'below-confidence': 'Nothing confident enough to suggest from this visit.'
 };
 
 /** 'ok' is the one reason whose wording depends on what the app will do about it. */
 function suppressionText(reason: SuppressionReason, mode: SuggestionMode): string {
   if (reason === 'ok' && mode === 'auto') {
-    return 'Ready — your usual stop will open the next time you open the app after a few hours away, ' +
+    return 'Ready. Your usual stop will open the next time you open the app after a few hours away, ' +
       'or be suggested when it is a close call.';
   }
   return SUPPRESSION_TEXT[reason];
@@ -141,7 +141,7 @@ export class SettingsComponent {
     this.suggestionReason.set(reason);
     this.actionStats.set(this.describeActions(stats));
     if (!stats.resolved) {
-      this.accuracy.set(`${count} stop views recorded — no suggestions scored yet`);
+      this.accuracy.set(`${count} stop views recorded, no suggestions scored yet`);
       return;
     }
     this.accuracy.set(
