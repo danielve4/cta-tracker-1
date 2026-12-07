@@ -1,5 +1,5 @@
 .router-container {
-  padding-bottom: 88px;
+  padding-bottom: calc(72px + var(--nav-inset));
 }
 
 header {
@@ -15,7 +15,7 @@ header {
 
 .pill-nav {
   position: fixed;
-  bottom: 16px;
+  bottom: var(--nav-inset);
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
