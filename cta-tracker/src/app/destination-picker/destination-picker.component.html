@@ -1,3 +1,4 @@
+@if (showChip()) {
 <button class="destination-chip" type="button" [class.active]="!!selected()"
         aria-haspopup="dialog" [attr.aria-label]="selected() ? 'Destination: ' + selected()!.name + '. Change' : 'Pick a destination ' + noun()"
         (click)="openPicker()">
@@ -7,6 +8,7 @@
   </svg>
   <span class="chip-text">{{ chipText() }}</span>
 </button>
+}
 
 <dialog #picker class="picker" [attr.aria-labelledby]="uid + '-title'"
         (close)="open.set(false)" (click)="onDialogClick($event)">

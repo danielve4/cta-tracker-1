@@ -21,6 +21,8 @@ export class DestinationPickerComponent {
   readonly chipText = input('Destination');
   /** "station" or "stop", for the search box and the empty result. */
   readonly noun = input<'station' | 'stop'>('station');
+  /** False hides the chip, for a screen that opens the list from a control of its own (`openPicker`). */
+  readonly showChip = input(true);
   readonly picked = output<string | null>();
 
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('picker');
@@ -37,7 +39,7 @@ export class DestinationPickerComponent {
   /** Only rendered while open: a bus route lists a hundred stops. */
   protected readonly results = computed(() => this.open() ? searchDestinations(this.options(), this.query()) : []);
 
-  protected openPicker(): void {
+  openPicker(): void {
     this.query.set('');
     const search = this.searchBox()?.nativeElement;
     if (search) {

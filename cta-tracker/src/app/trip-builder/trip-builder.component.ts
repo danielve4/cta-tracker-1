@@ -7,11 +7,13 @@ import { BusService } from '../services/bus.service';
 import { TrainService } from '../services/train.service';
 import { Favorite } from '../services/Favorite';
 import { busDestinationStops } from '../services/bus-destination';
+import { busStopsAhead, stopsRidden } from '../services/trip/trip-stops';
+import type { PatternsResponse } from '../services/bus-follow-fallback';
 import { destinationStations, shortStationName } from '../train-arrivals/destination-eta';
 import { DestinationPickerComponent } from '../destination-picker/destination-picker.component';
 import { DestinationOption } from '../services/destination-search';
 import { BustimeResponse, Stop } from '../busResponse';
-import { TRAIN_LINE_CSS_MAP } from '../trainResponse';
+import { TRAIN_LINE_CSS_MAP, TRAIN_ROUTE_ID_TO_LINE_NAME } from '../trainResponse';
 import { Trip, TripLeg, TripMode, defaultTripName, newTripId, routeLabel } from '../services/trip/trip';
 import {
   BUS_STOPS_KEY_PREFIX, Candidate, busCandidates, nearbyConnections, trainCandidates
@@ -77,21 +79,68 @@ export class TripBuilderComponent {
     stream: ({ params }) => params ? this.busService.stops(params.route, params.direction) : of(null)
   });
 
+  /** The route's patterns, so a bus leg's stops can be listed in the order the bus reaches them. */
+  private readonly firstPatterns = rxResource({
+    params: () => {
+      const leg = this.first();
+      return leg?.mode === 'bus' ? { route: leg.route } : undefined;
+    },
+    stream: ({ params }) => this.busService.patterns(params.route)
+  });
+
+  private readonly secondPatterns = rxResource({
+    params: () => {
+      const leg = this.second();
+      return leg?.mode === 'bus' ? { route: leg.route } : undefined;
+    },
+    stream: ({ params }) => params ? this.busService.patterns(params.route) : of(null)
+  });
+
+  private patternsOf(resource: { hasValue(): boolean; value(): PatternsResponse | null | undefined }): PatternsResponse | null {
+    return resource.hasValue() ? resource.value() ?? null : null;
+  }
+
   private stopsOf(resource: { hasValue(): boolean; value(): BustimeResponse | null | undefined }): Stop[] {
     return resource.hasValue() ? resource.value()?.stops ?? [] : [];
   }
 
-  private alightOptions(leg: LegStart | null, busStops: Stop[]): DestinationOption[] {
+  /**
+   * Where the rider can get off: a bus's stops after this one, in the order the bus reaches them
+   * (by name until the route's patterns are in), or a train line's stations in line order.
+   */
+  private alightOptions(leg: LegStart | null, busStops: Stop[], patterns: PatternsResponse | null): DestinationOption[] {
     if (!leg) {
       return [];
     }
     return leg.mode === 'bus'
-      ? busDestinationStops(busStops, leg.stopId)
+      ? busStopsAhead(patterns, leg.direction, leg.stopId, busDestinationStops(busStops, leg.stopId)).options
       : destinationStations(this.trainData(), leg.route, leg.stopId);
   }
 
-  readonly firstOptions = computed(() => this.alightOptions(this.first(), this.stopsOf(this.firstBusStops)));
-  readonly secondOptions = computed(() => this.alightOptions(this.second(), this.stopsOf(this.secondBusStops)));
+  readonly firstOptions = computed(() =>
+    this.alightOptions(this.first(), this.stopsOf(this.firstBusStops), this.patternsOf(this.firstPatterns)));
+  readonly secondOptions = computed(() =>
+    this.alightOptions(this.second(), this.stopsOf(this.secondBusStops), this.patternsOf(this.secondPatterns)));
+
+  /** How many stops a picked ride reaches, for the ride's line: "9 stops". Empty when unknown. */
+  private stopCount(leg: LegStart | null, alightId: string | null, patterns: PatternsResponse | null): string {
+    if (!leg || !alightId) {
+      return '';
+    }
+    let count: number | null;
+    if (leg.mode === 'bus') {
+      const ahead = busStopsAhead(patterns, leg.direction, leg.stopId, []);
+      const at = ahead.options.findIndex(option => option.id === alightId);
+      count = ahead.inOrder && at >= 0 ? at + 1 : null;
+    } else {
+      const line = TRAIN_ROUTE_ID_TO_LINE_NAME[leg.route];
+      count = stopsRidden(this.trainData()?.stopSequences?.[line]?.stops, leg.stopId, alightId);
+    }
+    return count ? `${count} ${count === 1 ? 'stop' : 'stops'}` : '';
+  }
+
+  readonly firstStops = computed(() => this.stopCount(this.first(), this.firstAlight(), this.patternsOf(this.firstPatterns)));
+  readonly secondStops = computed(() => this.stopCount(this.second(), this.secondAlight(), this.patternsOf(this.secondPatterns)));
 
   private nameOf(options: DestinationOption[], id: string | null): string {
     return options.find(option => option.id === id)?.name ?? '';

@@ -54,7 +54,7 @@
   border: 4px solid var(--dot, var(--text-primary));
 }
 .rail.stop.end::after { width: 24px; height: 24px; margin: -12px 0 0 -12px; border-width: 7px; }
-.rail.stop.open::after { border-style: dashed; border-color: var(--text-tertiary); }
+.rail.stop.open::after { border-width: 3px; border-color: var(--text-tertiary); }
 
 /* A ride: the line in its route's colour. One still being planned is a thin dashed line. */
 .rail.ride::before {

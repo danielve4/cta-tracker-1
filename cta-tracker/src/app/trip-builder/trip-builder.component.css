@@ -16,6 +16,9 @@
 .line { grid-template-columns: 0 26px minmax(0, 1fr); column-gap: 10px; }
 
 .ride-route { font-size: 16px; font-weight: 900; }
+.ride-stops { display: block; color: var(--text-secondary); font-size: 14px; font-weight: 600; }
+/* The picker's chip sits at the start of its row here, not at the end of a stop header. */
+app-destination-picker { margin-left: 0; max-width: 100%; }
 .walk-note { color: var(--text-secondary); font-weight: 700; }
 .rail.walk.faint { opacity: 0.5; }
 button.inline { margin-left: 10px; font-size: 14px; }

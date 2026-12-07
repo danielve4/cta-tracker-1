@@ -14,16 +14,24 @@
     <div class="rail ride" [style.--leg]="candidateColor(first)"></div>
     <div class="what">
       <span class="ride-route" [style.color]="candidateColor(first)">{{ candidateLabel(first) }}</span>
+      @if (firstStops()) {
+        <span class="ride-stops">{{ firstStops() }}</span>
+      }
     </div>
 
     <div class="when"></div>
     <div class="rail stop" [class.open]="!firstAlight()" [class.end]="firstAlight() && !second() && !connecting()"
       [style.--above]="candidateColor(first)" [style.--dot]="candidateColor(first)"></div>
     <div class="what">
-      <app-destination-picker
+      @if (firstAlight()) {
+        <span class="stop-name">{{ firstAlightName() }}</span>
+        <button class="text-button inline" (click)="firstPicker.openPicker()">Change</button>
+      }
+      <app-destination-picker #firstPicker
         [options]="firstOptions()"
         [selectedId]="firstAlight()"
-        [chipText]="firstAlightName() || 'Where do you get off?'"
+        [showChip]="!firstAlight()"
+        chipText="Where do you get off?"
         [noun]="first.mode === 'bus' ? 'stop' : 'station'"
         (picked)="pickFirstAlight($event)" />
     </div>
@@ -48,16 +56,24 @@
         <div class="rail ride" [style.--leg]="candidateColor(second)"></div>
         <div class="what">
           <span class="ride-route" [style.color]="candidateColor(second)">{{ candidateLabel(second) }}</span>
+          @if (secondStops()) {
+            <span class="ride-stops">{{ secondStops() }}</span>
+          }
         </div>
 
         <div class="when"></div>
         <div class="rail stop" [class.open]="!secondAlight()" [class.end]="!!secondAlight()"
           [style.--above]="candidateColor(second)" [style.--dot]="candidateColor(second)"></div>
         <div class="what">
-          <app-destination-picker
+          @if (secondAlight()) {
+            <span class="stop-name">{{ secondAlightName() }}</span>
+            <button class="text-button inline" (click)="secondPicker.openPicker()">Change</button>
+          }
+          <app-destination-picker #secondPicker
             [options]="secondOptions()"
             [selectedId]="secondAlight()"
-            [chipText]="secondAlightName() || 'Where do you get off?'"
+            [showChip]="!secondAlight()"
+            chipText="Where do you get off?"
             [noun]="second.mode === 'bus' ? 'stop' : 'station'"
             (picked)="secondAlight.set($event)" />
         </div>
