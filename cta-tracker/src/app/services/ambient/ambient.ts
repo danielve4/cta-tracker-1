@@ -284,6 +284,12 @@ export function washedLuminance(ground: Rgb, wash: Rgb, alpha: number): number {
   return relativeLuminance({ r: over(ground.r, wash.r), g: over(ground.g, wash.g), b: over(ground.b, wash.b) });
 }
 
+/**
+ * The plaster is the arrivals wall's at half its coat: behind lists and settings it is there to
+ * keep the ground from being one flat fill, not to be looked at.
+ */
+export const PLASTER_STRENGTH = 0.5;
+
 /** What <html> wears: the same three things the arrivals wall hands ThemeService. */
 export interface AmbientPage {
   /** The ground as seen through its plaster, flat: what iOS paints its bars and strips with. */
@@ -303,7 +309,7 @@ export interface AmbientPage {
 export function ambientPage(ms: number, theme: AmbientTheme, options: AmbientOptions): AmbientPage {
   const { colour, light } = ambientGround(ms, theme, options);
   const { year, month } = chicagoDay(ms);
-  const plaster = plasterTexture(seedFrom(`ambient-${year}-${month}`), theme === 'dark' ? 'light' : 'dark');
+  const plaster = plasterTexture(seedFrom(`ambient-${year}-${month}`), theme === 'dark' ? 'light' : 'dark', PLASTER_STRENGTH);
   const rgb = hexToRgb(colour);
   const layers = [plaster, `linear-gradient(${colour}, ${colour})`];
   const repeat = ['repeat', 'repeat'];
@@ -311,7 +317,7 @@ export function ambientPage(ms: number, theme: AmbientTheme, options: AmbientOpt
     layers.unshift(light);
     repeat.unshift('no-repeat');
   }
-  return { colour: cssRgb(wallThroughPlaster(rgb, theme)), ground: colour, texture: layers.join(', '), repeat: repeat.join(', ') };
+  return { colour: cssRgb(wallThroughPlaster(rgb, theme, PLASTER_STRENGTH)), ground: colour, texture: layers.join(', '), repeat: repeat.join(', ') };
 }
 
 export function hexToRgb(value: string): Rgb {

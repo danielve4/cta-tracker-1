@@ -29,12 +29,14 @@ export const PLASTER_COVER: Record<Ink, number> = { dark: 0.069, light: 0.062 };
  * Painted plaster: fine grain over slow mottling, the unevenness of a wall rolled by hand.
  * The tile is taller than it is wide so the mottling does not repeat on a square grid.
  */
-export function plasterTexture(seed: number, value: Ink): string {
+export function plasterTexture(seed: number, value: Ink, strength = 1): string {
   const random = seededRandom(seed);
   const c = ink(value);
-  const grainAlpha = value === 'light' ? '.42 -.165' : '.4 -.155';
+  // `strength` scales both alpha ramps, so a fainter coat (the ambient ground's) covers less in proportion.
+  const ramp = (scale: number, offset: number) => `${+(scale * strength).toFixed(3)} ${+(offset * strength).toFixed(4)}`;
+  const grainAlpha = value === 'light' ? ramp(0.42, -0.165) : ramp(0.4, -0.155);
   // The mottling is barely there: enough that the wall is not one flat fill, not enough to read as marble.
-  const mottleAlpha = value === 'light' ? '.22 -.095' : '.16 -.07';
+  const mottleAlpha = value === 'light' ? ramp(0.22, -0.095) : ramp(0.16, -0.07);
   const width = 320;
   const height = 420;
   return svgImage(
