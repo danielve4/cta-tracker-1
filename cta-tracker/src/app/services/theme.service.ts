@@ -10,7 +10,10 @@ const STORAGE_KEY = 'theme-preference';
 export interface PageGround {
   colour: string;
   texture: string;
+  /** One background-repeat per layer of `texture`; every layer tiles when left out. */
+  repeat?: string;
 }
+
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
@@ -31,6 +34,12 @@ export class ThemeService {
    */
   readonly pageGround = signal<PageGround | null>(null);
 
+  /**
+   * The month's colour and the day's light, painted everywhere a screen has no ground of its own
+   * (AmbientService), or null for the theme's flat background.
+   */
+  readonly ambient = signal<PageGround | null>(null);
+
   readonly resolvedTheme = computed<ResolvedTheme>(() => {
     const pref = this.preference();
     if (pref === 'system') {
@@ -49,7 +58,8 @@ export class ThemeService {
         const theme = this.resolvedTheme();
         document.documentElement.setAttribute('data-theme', theme);
 
-        const ground = this.pageGround();
+        const ambient = this.ambient();
+        const ground = this.pageGround() ?? ambient;
         const root = document.documentElement.style;
         if (ground) {
           root.setProperty('--page-ground', ground.colour);
@@ -57,6 +67,18 @@ export class ThemeService {
         } else {
           root.removeProperty('--page-ground');
           root.removeProperty('--page-texture');
+        }
+        if (ground?.repeat) {
+          root.setProperty('--page-repeat', ground.repeat);
+        } else {
+          root.removeProperty('--page-repeat');
+        }
+        if (ambient) {
+          root.setProperty('--ambient-ground', ambient.colour);
+          document.documentElement.setAttribute('data-ambient', '');
+        } else {
+          root.removeProperty('--ambient-ground');
+          document.documentElement.removeAttribute('data-ambient');
         }
 
         const meta = document.querySelector('meta[name="theme-color"]');

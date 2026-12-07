@@ -244,3 +244,47 @@
 }
 .release-changes li + li { margin-top: 4px; }
 .release ~ .settings-btn { margin-top: 16px; }
+
+/* Background: the year as a strip of swatches, a marker where the page is today, and the preview. */
+.year-strip {
+  position: relative;
+  display: grid;
+  /* Each month is truest on its 15th, so its swatch is centred there: a half swatch at each end. */
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  height: 28px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--card-border);
+}
+.year-swatch { height: 100%; }
+.year-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-primary);
+}
+.year-months {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+.preview-slider {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+/* The global input rule draws a 56px box; a slider needs neither. */
+.preview-slider input[type=range] {
+  -webkit-appearance: auto;
+  appearance: auto;
+  height: 28px;
+  padding: 0;
+  background: none;
+  accent-color: var(--text-primary);
+}

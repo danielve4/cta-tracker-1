@@ -273,6 +273,29 @@ either way. Things that keep the browser from looking cut off or covering anythi
   floating nav, the floating buttons and "Did you mean" sit on `--nav-inset`
   (`max(16px, env(safe-area-inset-bottom))`). Anything new pinned to an edge should do the same.
 
+### Ambient background (month colours and daylight)
+
+Every screen that has no ground of its own wears an ambient one on `<html>`, the same surface the
+arrivals wall uses, and the arrivals screens' `pageGround` still wins over it. `AmbientService`
+(started in `AppComponent`'s `afterNextRender`, so the prerender stays neutral) hands
+`ThemeService.ambient` a colour, layered images and a `background-repeat` list; the maths is
+Angular-free and unit-tested in `services/ambient/ambient.ts`.
+- **Months**: `MONTH_COLOURS` gives each month a hue taken from Chicago that month. Each is truest
+  on its 15th, and the page moves between two 15ths by an equal step per Chicago calendar day,
+  mixed in OKLab at a lightness fixed per theme, so it never changes within a day and never jumps.
+- **Daylight**: `sunPosition` is the real sun over the Loop. A radial wash, top first and
+  `no-repeat`, comes from the right (east, the lake) in the morning and the left in the evening,
+  warmer when the sun is low; at night there is none and the ground is a shade deeper. It is worked
+  out again every ten minutes and when the app comes back to the screen.
+- The plaster is the arrivals wall's, seeded by the month. The flat colour is the ground as seen
+  through it (`wallThroughPlaster`), because that is what iOS paints its bars and the installed
+  app's home-bar strip with; nothing is added as a fixed element. On the dark theme `--surface-card`,
+  `--surface-card-hover` and `--surface` follow `--ambient-ground` (`html[data-ambient]`).
+- Grounds stay inside the arrivals wall's luminance bounds every hour of the year, wash included;
+  `ambient.spec.ts` checks it. Switches: `ambient-months`, `ambient-daylight` (both default on, in
+  `PRESERVED_KEYS`). Settings' preview sliders set `previewAt`, which is never saved and is cleared
+  when Settings closes.
+
 ### Bus changes (Bus Tracker v3 `dyn`)
 
 Bus predictions carry CTA's `dyn` (the change dispatch made to a trip) and `flagstop`.
@@ -700,7 +723,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and

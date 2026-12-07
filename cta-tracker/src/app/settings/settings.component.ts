@@ -1,4 +1,4 @@
-import { Component, inject, injectAsync, onIdle, afterNextRender, ChangeDetectionStrategy, computed, signal } from '@angular/core';
+import { Component, inject, injectAsync, onIdle, afterNextRender, ChangeDetectionStrategy, DestroyRef, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ThemeToggleComponent } from '../theme-toggle/theme-toggle.component';
 import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
@@ -22,6 +22,8 @@ import { version as packageVersion } from '../../../package.json';
 import changelogText from '../../../CHANGELOG.md';
 import { formatReleaseDate, parseChangelog } from '../services/changelog/changelog';
 import { AppUpdateService } from '../services/app-update.service';
+import { AMBIENT_DAYLIGHT_KEY, AMBIENT_MONTHS_KEY, AmbientService } from '../services/ambient.service';
+import { daylightWords, monthSwatches, monthWords, yearPosition } from '../services/ambient/ambient';
 
 /** Read once at build time: the version is package.json's, the entries are CHANGELOG.md's. */
 const RELEASES = parseChangelog(changelogText).map(entry => ({ ...entry, label: formatReleaseDate(entry.date) }));
@@ -58,6 +60,7 @@ function suppressionText(reason: SuppressionReason, mode: SuggestionMode): strin
 const PRESERVED_KEYS = [
   'favorites', 'theme-preference', SHOW_API_TIMESTAMP_KEY, SHOW_DISTANCE_KEY, SHOW_ART_KEY, SHOW_LINE_STATUS_KEY,
   TRAIN_ARRIVALS_LAYOUT_KEY, TRAIN_ARRIVALS_COLUMN_STYLE_KEY, TRAIN_ARRIVALS_SWAPPED_LINES_KEY, ARRIVALS_ALERT_STYLE_KEY, COLLECT_STOP_HISTORY_KEY,
+  AMBIENT_MONTHS_KEY, AMBIENT_DAYLIGHT_KEY,
   USE_LOCATION_KEY, SUGGESTION_MODE_KEY, DID_YOU_MEAN_KEY, DID_YOU_MEAN_SESSION_KEY, LAST_ACTIVITY_KEY, SESSION_KEY
 ];
 
@@ -71,11 +74,27 @@ const PRESERVED_KEYS = [
 export class SettingsComponent {
   protected readonly theme = inject(ThemeService);
   protected readonly prefs = inject(DisplayPreferencesService);
+  protected readonly ambient = inject(AmbientService);
+
+  // ---- Background: the month's colour and the day's light ----
+  protected readonly monthLine = computed(() => monthWords(this.ambient.state().weights));
+  protected readonly daylightLine = computed(() => daylightWords(this.ambient.state().sun));
+  protected readonly swatches = computed(() => monthSwatches(this.theme.resolvedTheme()));
+  /** The marker over the strip: each swatch is centred on its month's 15th, so the strip starts at January's 1st. */
+  protected readonly yearMarker = computed(() =>
+    `${(((yearPosition(this.ambient.state().weights) + 1 / 24) % 1) * 100).toFixed(1)}%`);
+  /** The preview's two sliders: days from today, and minutes after midnight. */
+  protected readonly previewDay = signal(0);
+  protected readonly previewMinute = signal(this.minuteOfDay());
+  protected readonly previewLabel = computed(() => new Date(this.ambient.at()).toLocaleString(undefined, {
+    weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+  }));
   protected readonly predictionPrefs = inject(PredictionPreferencesService);
   private readonly eventLog = inject(EventLogStore);
   private readonly location = inject(LocationService);
   private readonly predictor = inject(PredictorService);
   private readonly appUpdate = inject(AppUpdateService);
+  private readonly ambientCleanup = inject(DestroyRef).onDestroy(() => this.ambient.previewAt.set(null));
   /** True from the press until the reload takes the page away. */
   protected readonly refreshing = signal(false);
   private readonly loadFavoritesService = injectAsync(
@@ -258,5 +277,34 @@ export class SettingsComponent {
     }
     this.cacheCleared.set(true);
     setTimeout(() => this.cacheCleared.set(false), 3000);
+  }
+
+  protected setPreviewDay(value: string): void {
+    this.previewDay.set(Number(value));
+    this.applyPreview();
+  }
+
+  protected setPreviewMinute(value: string): void {
+    this.previewMinute.set(Number(value));
+    this.applyPreview();
+  }
+
+  protected backToNow(): void {
+    this.previewDay.set(0);
+    this.previewMinute.set(this.minuteOfDay());
+    this.ambient.previewAt.set(null);
+  }
+
+  /** Today's midnight on this device, moved on by the two sliders. Not saved, and gone on leaving Settings. */
+  private applyPreview(): void {
+    const midnight = new Date();
+    midnight.setHours(0, 0, 0, 0);
+    midnight.setDate(midnight.getDate() + this.previewDay());
+    this.ambient.previewAt.set(midnight.getTime() + this.previewMinute() * 60_000);
+  }
+
+  private minuteOfDay(): number {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
   }
 }
