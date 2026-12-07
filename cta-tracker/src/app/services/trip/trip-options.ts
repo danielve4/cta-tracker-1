@@ -124,7 +124,7 @@ export function trainLegOptions(
   const atAlight = onLine.filter(eta => eta.staId === leg.alightId);
   const options: LegOption[] = [];
   const unmatched: { eta: TrainEta; option: LegOption }[] = [];
-  const platforms = new Set<string>();
+  const headsigns = new Set<string>();
   for (const eta of onLine) {
     if (eta.staId !== leg.boardId) {
       continue;
@@ -145,17 +145,18 @@ export function trainLegOptions(
     const alightEpochMs = there ? trainEpoch(there, response, receivedAt) : NaN;
     if (Number.isFinite(alightEpochMs)) {
       options.push({ ...option, alightEpochMs });
-      platforms.add(eta.stpId);
+      headsigns.add(eta.destNm);
     } else {
       unmatched.push({ eta, option });
     }
   }
-  // A train on the same platform as one that gets there, but later than every train listed there,
-  // is most likely just past how far ahead CTA lists the far station: keep it with its time there
-  // unknown, as for buses. The platform is what says it runs the right way.
+  // A train headed for the same terminal as one that gets there, but later than every train listed
+  // there, is most likely just past how far ahead CTA lists the far station: keep it with its time
+  // there unknown, as for buses. The headsign, not the platform, says it runs the right way: near a
+  // terminal CTA lists a train that has yet to turn on the platform it will leave from.
   const lastMatched = Math.max(-Infinity, ...options.map(option => option.boardEpochMs));
   for (const { eta, option } of unmatched) {
-    if (platforms.has(eta.stpId) && option.boardEpochMs > lastMatched) {
+    if (headsigns.has(eta.destNm) && option.boardEpochMs > lastMatched) {
       options.push(option);
     }
   }

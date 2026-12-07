@@ -478,7 +478,8 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line and one
   `matchDestinationArrival`, the Destination chip's own rules. A vehicle that never reaches the alight
   stop is not an option; neither is a canceled or drop-off-only bus. A bus later than every bus timed
   at the alight stop is kept with `alightEpochMs` NaN, since CTA predicts only so far ahead, and so is
-  a train on the same platform (`stpId`) as one that gets there; the connection after it stays
+  a train headed for the same terminal (`destNm`) as one that gets there, not the same platform, which
+  CTA mixes up near a terminal; the connection after it stays
   unplanned until it has a time there.
 - **Once the rider taps I'm on this**, the ride (`trip-active-ride` in localStorage, three hours at
   most) is followed by id (`/busfollow`, `/trainfollow`) for the stops left and the time off. If that

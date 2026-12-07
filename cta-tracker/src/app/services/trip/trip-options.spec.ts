@@ -112,16 +112,30 @@ describe('train legs', () => {
     expect(options[0].alightEpochMs - options[0].boardEpochMs).toBe(18 * MIN);
   });
 
-  it('keeps a later run on the same platform that is not listed at the alight station yet', () => {
+  it('keeps a later run to the same terminal that is not listed at the alight station yet', () => {
     const options = trainLegOptions(trainResponse([
-      eta('41320', '401', 4, { stpId: '30258' }), eta('40380', '401', 22),
-      eta('41320', '404', 21, { stpId: '30258', isSch: '1' }), // past how far ahead Clark/Lake is listed
-      eta('41320', '405', 30, { stpId: '30257', destNm: 'Kimball' }), // the other platform
-      eta('41320', '406', 2, { stpId: '30258' }) // earlier than one that gets there, so it does not
+      eta('41320', '401', 4), eta('40380', '401', 22),
+      eta('41320', '404', 21, { isSch: '1' }), // past how far ahead Clark/Lake is listed
+      eta('41320', '405', 30, { destNm: 'Kimball' }), // the other way
+      eta('41320', '406', 2) // earlier than one that gets there, so it does not
     ]), trainLeg, RECEIVED);
     expect(options.map(o => o.vehicleId)).toEqual(['401', '404']);
     expect(options[1].alightEpochMs).toBeNaN();
     expect(options[1].scheduled).toBe(true);
+  });
+
+  it('goes by the terminal, not the platform, which CTA mixes up near a terminal', () => {
+    // Belmont (Blue) to Monroe, from CTA's answer on Dec 7: run 239 has yet to turn at O'Hare but is
+    // listed on the O'Hare platform, headed for Forest Park.
+    const blueLeg = { ...trainLeg, route: 'Blue', boardId: '40060', alightId: '40790' };
+    const options = trainLegOptions(trainResponse([
+      eta('40060', '239', 13, { rt: 'Blue', stpId: '30012', destNm: 'Forest Park' }),
+      eta('40790', '239', 32, { rt: 'Blue', stpId: '30153', destNm: 'Forest Park' }),
+      eta('40060', '224', 28, { rt: 'Blue', stpId: '30013', destNm: 'Forest Park', isSch: '1' }),
+      eta('40060', '154', 44, { rt: 'Blue', stpId: '30012', destNm: "O'Hare" }),
+      eta('40790', '154', 25, { rt: 'Blue', stpId: '30153', destNm: "O'Hare" })
+    ]), blueLeg, RECEIVED);
+    expect(options.map(o => o.vehicleId)).toEqual(['239', '224']);
   });
 
   it('marks a scheduled or faulted run as from the timetable', () => {
