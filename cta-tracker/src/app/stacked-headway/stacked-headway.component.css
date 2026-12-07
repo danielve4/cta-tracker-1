@@ -55,3 +55,63 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
+
+/* Arrival times are read at a glance, so they are large and in AM/PM. The first arrival's time
+   sits under its countdown, a size down from it; a later row's minutes and time grow with it, and
+   the row grows taller rather than shrink them. */
+.hw-hero-clock {
+  display: block;
+  margin-top: 10px;
+  font-family: var(--mono-font);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hw-hero-main .hw-hero-meta { margin-top: 4px; font-size: 12px; }
+.hw-table-head,
+.hw-row { grid-template-columns: 68px 100px 36px minmax(0, 1fr); }
+.hw-row { padding: 14px 0; }
+.hw-row-eta { font-size: 38px; }
+.hw-row-arr {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.hw-row-flag { font-size: 11px; font-weight: 600; color: var(--status-scheduled); }
+.hw-row-gap { font-size: 14px; align-self: center; }
+.hw-row[data-status="delayed"] .hw-row-flag { color: var(--pink); }
+
+/* With a destination picked, the time it gets there is what the rider plans around, so it gets
+   its own line in the same large AM/PM type, under the destination's name. */
+.hw-dest-block { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.hw-dest-block .hw-dest-eta { margin-top: 0; }
+.hw-dest-clock {
+  display: block;
+  font-family: var(--mono-font);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.hw-dest-ride { display: block; font-family: var(--mono-font); font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); }
+.hw-row-dest-clock {
+  font-family: var(--mono-font);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hw-row-dest { font-weight: 600; color: var(--text-secondary); }
+
+/* The Δ heading sits over its figures, which are right-aligned in their column. */
+.hw-table-head > :nth-child(3) { text-align: right; }

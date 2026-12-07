@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ArrivalGroup, TrainArrivalDisplay } from '../train-arrivals/train-arrival-groups';
 import {
-  BusHeadwayInput, busHeadwayGroups, busStatus, countdownDigits, gapBeforeLater, heroMeta, labelParts,
+  BusHeadwayInput, busHeadwayGroups, busStatus, countdownDigits, gapBeforeLater, heroDistance, labelParts,
   stackedTrainOrder, trainHeadwayGroups, trainStatus, usualDestination
 } from './stacked-headway';
 
@@ -161,10 +161,10 @@ describe('wording', () => {
     expect(countdownDigits('DLY')).toBe('--');
   });
 
-  it('writes the hero line with commas, no dot separators', () => {
+  it('shows the first arrival distance only when distances are on', () => {
     const [panel] = busHeadwayGroups([bus()], 1917, 'p', 't');
-    expect(heroMeta(panel.arrivals[0], true)).toBe('Arrives 16:08, 0.2 mi');
-    expect(heroMeta(panel.arrivals[0], false)).toBe('Arrives 16:08');
+    expect(heroDistance(panel.arrivals[0], true)).toBe('0.2 mi');
+    expect(heroDistance(panel.arrivals[0], false)).toBe('');
   });
 
   it('gives the gap to the arrival before each later one', () => {

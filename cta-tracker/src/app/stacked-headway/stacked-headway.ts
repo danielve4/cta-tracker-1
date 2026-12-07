@@ -6,7 +6,7 @@ import type { Prd } from '../busResponse';
 import type { BusChange } from '../services/bus-change';
 import { formatClockTime } from '../services/arrival-time';
 import { ArrivalGroup, TrainArrivalDisplay, directionSortKey } from '../train-arrivals/train-arrival-groups';
-import { clock24, headwayBefore, minutesAway, snakeLabel } from '../train-arrivals/arrival-visuals';
+import { headwayBefore, minutesAway, snakeLabel } from '../train-arrivals/arrival-visuals';
 
 /** Bound as `data-status`. `canceled` is a bus CTA has called off: listed, never counted. */
 export type HeadwayStatus = 'due' | 'delayed' | 'scheduled' | 'canceled' | '';
@@ -16,7 +16,7 @@ export interface HeadwayArrival {
   id: string;
   /** `'DUE'`, a minute count, or something unreadable (`'--'`, a bus's `'DLY'`). */
   countdown: string;
-  /** The device-clock instant, printed as a 24-hour time; NaN when unknown. */
+  /** The device-clock instant, printed as a clock time (11:19 PM); NaN when unknown. */
   arrivalEpochMs: number;
   destNm: string;
   status: HeadwayStatus;
@@ -221,13 +221,9 @@ export function countdownDigits(countdown: string): string {
   return minutes === null ? '--' : String(minutes).padStart(2, '0');
 }
 
-/** The hero's line under the countdown, with no dot separators: "TO HOWARD, ARRIVES 14:32". */
-export function heroMeta(arrival: HeadwayArrival, showDistance: boolean): string {
-  const parts = [`Arrives ${clock24(arrival.arrivalEpochMs)}`];
-  if (showDistance && arrival.distance) {
-    parts.push(arrival.distance);
-  }
-  return parts.join(', ');
+/** How far the first arrival is, shown under its arrival time; empty when hidden or unknown. */
+export function heroDistance(arrival: HeadwayArrival, showDistance: boolean): string {
+  return showDistance ? arrival.distance : '';
 }
 
 /**

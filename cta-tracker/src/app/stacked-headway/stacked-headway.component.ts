@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
+import { formatClockTime } from '../services/arrival-time';
 import {
-  StripGap, StripTick, WIDE_GAP_MIN, assignLanes, clock24, hasMixedDestinations, headwayStrip
+  StripGap, StripTick, WIDE_GAP_MIN, assignLanes, hasMixedDestinations, headwayStrip
 } from '../train-arrivals/arrival-visuals';
 import {
-  HeadwayArrival, HeadwayPanelGroup, countdownDigits, gapBeforeLater, heroMeta, labelParts, usualDestination
+  HeadwayArrival, HeadwayPanelGroup, countdownDigits, gapBeforeLater, heroDistance, labelParts, usualDestination
 } from './stacked-headway';
 
 interface StackedPanel {
@@ -60,7 +61,8 @@ export class StackedHeadwayComponent {
 
   readonly skeletonPanels = [[0, 1, 2], [0, 1]];
   readonly wideGapMin = WIDE_GAP_MIN;
-  readonly clock24 = clock24;
+  /** Clock times read the way riders say them: 11:19 PM. */
+  readonly clock = formatClockTime;
   readonly countdownDigits = countdownDigits;
   readonly labelParts = labelParts;
 
@@ -82,8 +84,8 @@ export class StackedHeadwayComponent {
       };
     }));
 
-  heroMeta(arrival: HeadwayArrival): string {
-    return heroMeta(arrival, this.prefs.showDistance());
+  heroDistance(arrival: HeadwayArrival): string {
+    return heroDistance(arrival, this.prefs.showDistance());
   }
 
   /** Going somewhere other than where this panel's arrivals normally go. */

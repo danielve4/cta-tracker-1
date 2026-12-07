@@ -5,9 +5,15 @@ in this format. Settings lists these entries under What's New, so write them for
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
 ## 1.11.0 (2026-12-06)
-
 - When CTA stops answering for a bus you follow, the follow screen now finds it in the arrivals at up to 10 stops along its route and lists those stops, with a note that says so and when CTA last heard from the bus.
 - The follow screen keeps the route, direction and destination at the top even when CTA has nothing on the bus, and says so in plain words instead of showing CTA's error.
+
+## 1.10.0 (2026-12-06)
+- Arrival times are bigger and read in AM and PM. The first arrival's time sits large under its countdown.
+- Later arrivals show their minutes and arrival time in larger type, with taller rows to fit.
+- With a destination picked, the time each train or bus gets there is large too, on its own line under the destination's name.
+- With a destination picked, its name and the time you get there line up on every arrival, and the length of the ride sits under the first arrival's time.
+- The first arrival drops the T in front of its countdown and the LIVE tag, and the Δ heading now sits over its figures.
 
 ## 1.9.0 (2026-12-06)
 - The bus stop list now marks stops a detour skips, crossed out with the date the detour ends, and stops a detour adds for a while.
