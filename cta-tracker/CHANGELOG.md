@@ -4,6 +4,10 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.13.1 (2026-12-07)
+
+- The installed app on iPhone looks as it did before 1.13.0 again, with the stop's wall all the way to the bottom of the screen instead of a flat band under the menu. Safari keeps the full-screen wall.
+
 ## 1.13.0 (2026-12-06)
 - The app now fills the whole screen in iOS Safari and the installed app. A stop's wall runs behind the status bar and the toolbar instead of stopping short, and buttons stay clear of the notch and the home bar.
 
