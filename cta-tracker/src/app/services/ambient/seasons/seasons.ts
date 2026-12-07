@@ -346,8 +346,9 @@ export const MORPHING_MARKS_STYLE: AmbientStyle = {
  */
 export const GRAIN_AT: Record<Season, { x: number; y: number; alpha: number }> = {
   winter: { x: 0.95, y: 0.07, alpha: 1 },
-  spring: { x: 0.22, y: 0.22, alpha: 0.85 },
-  summer: { x: 0.11, y: 0.11, alpha: 1.1 },
+  spring: { x: 0.22, y: 0.22, alpha: 0.75 },
+  // Coarse grain reads much louder at the same alpha, so summer's is lowest.
+  summer: { x: 0.11, y: 0.11, alpha: 0.7 },
   fall: { x: 0.045, y: 0.75, alpha: 1 }
 };
 
@@ -369,7 +370,7 @@ export function grainTexture(doy: number, theme: AmbientTheme): string {
   return svgImage(
     `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'>`
     + `<filter id='g' x='0' y='0' width='100%' height='100%'>`
-    + `<feTurbulence type='fractalNoise' baseFrequency='${x.toFixed(4)} ${y.toFixed(4)}' numOctaves='3' seed='${(doy % 7) + 3}' stitchTiles='stitch'/>`
+    + `<feTurbulence type='fractalNoise' baseFrequency='${x.toFixed(4)} ${y.toFixed(4)}' numOctaves='3' seed='3' stitchTiles='stitch'/>`
     + `<feColorMatrix values='0 0 0 0 ${c} 0 0 0 0 ${c} 0 0 0 0 ${c} 0 0 0 ${scale.toFixed(3)} ${offset.toFixed(4)}'/></filter>`
     + `<rect width='${size}' height='${size}' filter='url(#g)'/></svg>`
   );
