@@ -11,6 +11,11 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 - A connection with three minutes or more to spare reads as likely, one to three minutes as tight, and anything you would miss moves on to the next one. A train running from the timetable is never more than tight.
 - The walk between the two stops is worked out from how far apart they are, and you can set your own with the minus and plus buttons.
 
+## 1.17.0 (2026-12-07)
+- Settings is sorted into five groups: Arrivals, Look, Extras, Your Data and About. Each starts closed and opens with a tap on its name, so the whole page fits on one screen. Alert style now sits with the other arrivals choices, and the version, Force Refresh and What's New are together at the end.
+- Settings descriptions are a line each now. The day and time preview for the background and the stop suggestion stats fold away until you tap them.
+- Line Status no longer says it shows how full trains are, since CTA does not send that.
+
 ## 1.16.0 (2026-12-07)
 - A train station's screen now wears the same background as the rest of the app, the month's pattern and the day's light, tinted in its line's colour: red at a Red Line stop, blue at a Blue Line stop.
 - A bus stop's screen now wears the same background as the rest of the app: the month's colour and pattern, and the day's light. Its artwork still hangs beside the stop's name.

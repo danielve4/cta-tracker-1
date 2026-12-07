@@ -288,3 +288,25 @@
   background: none;
   accent-color: var(--text-primary);
 }
+
+/* A section's smaller parts: a block's own heading, and what folds away behind a tap. */
+.block-head { margin-bottom: 12px; }
+/* .settings-btn's flex: 1 is for a row of buttons; down a column it would squash one flat. */
+.settings-subrow > .settings-btn { flex: none; }
+.settings-fold { display: block; }
+.settings-fold > summary { cursor: pointer; }
+.settings-fold > span { display: block; }
+.settings-fold > :not(summary) { margin-top: 10px; }
+.fold-note { font-size: 13px; line-height: 1.4; color: var(--text-secondary); }
+
+/* Each group opens and closes from its heading, so no group needs a page of its own. */
+.group-summary { display: block; position: relative; padding-right: 28px; cursor: pointer; list-style: none; }
+.group-summary::-webkit-details-marker { display: none; }
+.group-summary::after {
+  content: ''; position: absolute; right: 4px; top: 4px; width: 8px; height: 8px;
+  border-right: 2px solid var(--text-tertiary); border-bottom: 2px solid var(--text-tertiary);
+  transform: rotate(45deg); transition: transform var(--duration-short) var(--ease-standard);
+}
+.settings-group[open] > .group-summary::after { transform: translateY(4px) rotate(-135deg); }
+.group-summary .section-description { display: block; }
+.settings-group:not([open]) .section-title, .settings-group:not([open]) .section-description { margin-bottom: 0; }
