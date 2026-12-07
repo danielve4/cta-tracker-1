@@ -1,95 +1,126 @@
-<h1 class="cols-4">New trip</h1>
+<h1 class="title">New trip</h1>
 
-<section class="cols-4 step">
-  <h2>First ride</h2>
-  @if (first(); as first) {
-    <p class="picked">
-      <span class="picked-route" [style.color]="candidateColor(first)">{{ candidateLabel(first) }}</span>
-      <span>at {{ first.stopName }}</span>
-      <button class="text-button" (click)="changeFirst()">Change</button>
-    </p>
-    <div class="pick-row">
-      <span>Get off at</span>
+@if (first(); as first) {
+  <div class="line">
+    <!-- Where the first ride starts -->
+    <div class="when"></div>
+    <div class="rail stop" [style.--below]="candidateColor(first)" [style.--dot]="candidateColor(first)"></div>
+    <div class="what">
+      <span class="stop-name">{{ first.stopName }}</span>
+      <button class="text-button inline" (click)="changeFirst()">Change</button>
+    </div>
+
+    <div class="when"></div>
+    <div class="rail ride" [style.--leg]="candidateColor(first)"></div>
+    <div class="what">
+      <span class="ride-route" [style.color]="candidateColor(first)">{{ candidateLabel(first) }}</span>
+    </div>
+
+    <div class="when"></div>
+    <div class="rail stop" [class.open]="!firstAlight()" [class.end]="firstAlight() && !second() && !connecting()"
+      [style.--above]="candidateColor(first)" [style.--dot]="candidateColor(first)"></div>
+    <div class="what">
       <app-destination-picker
         [options]="firstOptions()"
         [selectedId]="firstAlight()"
-        [chipText]="firstAlightName() || 'Pick a stop'"
+        [chipText]="firstAlightName() || 'Where do you get off?'"
         [noun]="first.mode === 'bus' ? 'stop' : 'station'"
         (picked)="pickFirstAlight($event)" />
     </div>
-  } @else if (favorites(); as favorites) {
-    @if (favorites.length) {
-      <p class="hint">Start from one of your favorite stops.</p>
-      <ul class="choices">
-        @for (favorite of favorites; track favorite.stopId + '_' + (favorite.type || 'bus')) {
-          <li>
-            <button class="choice" (click)="pickFirst(favorite)">
-              <span class="choice-route" [style.color]="favoriteColor(favorite)">{{ favoriteLabel(favorite) }}</span>
-              <span class="choice-name">{{ favorite.stopName }}</span>
-              @if (favorite.type !== 'train') {
-                <span class="choice-note">{{ favorite.direction }}</span>
+
+    @if (firstAlight()) {
+      @if (second(); as second) {
+        <!-- The walk to the connection, then its ride -->
+        <div class="when"></div>
+        <div class="rail walk"></div>
+        <div class="what">
+          <span class="walk-note">Walk about {{ second.walkMinutes }} min</span>
+        </div>
+
+        <div class="when"></div>
+        <div class="rail stop" [style.--below]="candidateColor(second)" [style.--dot]="candidateColor(second)"></div>
+        <div class="what">
+          <span class="stop-name">{{ second.stopName }}</span>
+          <button class="text-button inline" (click)="clearSecond()">Change</button>
+        </div>
+
+        <div class="when"></div>
+        <div class="rail ride" [style.--leg]="candidateColor(second)"></div>
+        <div class="what">
+          <span class="ride-route" [style.color]="candidateColor(second)">{{ candidateLabel(second) }}</span>
+        </div>
+
+        <div class="when"></div>
+        <div class="rail stop" [class.open]="!secondAlight()" [class.end]="!!secondAlight()"
+          [style.--above]="candidateColor(second)" [style.--dot]="candidateColor(second)"></div>
+        <div class="what">
+          <app-destination-picker
+            [options]="secondOptions()"
+            [selectedId]="secondAlight()"
+            [chipText]="secondAlightName() || 'Where do you get off?'"
+            [noun]="second.mode === 'bus' ? 'stop' : 'station'"
+            (picked)="secondAlight.set($event)" />
+        </div>
+      } @else if (connecting()) {
+        <!-- Picking the connection: what is within a walk of where the first ride ends -->
+        <div class="when"></div>
+        <div class="rail walk"></div>
+        <div class="what">
+          @if (candidates().length) {
+            <p class="hint">Within a 10 minute walk, nearest first</p>
+            <ul class="choices">
+              @for (candidate of candidates(); track candidate.mode + candidate.route + candidate.direction) {
+                <li>
+                  <button class="choice" (click)="pickSecond(candidate)">
+                    <span class="choice-dot" [style.background]="candidateColor(candidate)"></span>
+                    <span class="choice-route" [style.color]="candidateColor(candidate)">{{ candidateLabel(candidate) }}</span>
+                    <span class="choice-name">{{ candidate.stopName }}</span>
+                    <span class="choice-note">{{ candidate.walkMinutes }} min</span>
+                  </button>
+                </li>
               }
-            </button>
-          </li>
-        }
-      </ul>
-    } @else {
-      <p class="hint">Save the stop where your trip starts to Favorites first, then come back here.</p>
-    }
-  }
-</section>
-
-@if (first() && firstAlight()) {
-  <section class="cols-4 step">
-    <h2>Then</h2>
-    @if (second(); as second) {
-      <p class="picked">
-        <span class="picked-route" [style.color]="candidateColor(second)">{{ candidateLabel(second) }}</span>
-        <span>at {{ second.stopName }}, about {{ second.walkMinutes }} min walk</span>
-        <button class="text-button" (click)="clearSecond()">Change</button>
-      </p>
-      <div class="pick-row">
-        <span>Get off at</span>
-        <app-destination-picker
-          [options]="secondOptions()"
-          [selectedId]="secondAlight()"
-          [chipText]="secondAlightName() || 'Pick a stop'"
-          [noun]="second.mode === 'bus' ? 'stop' : 'station'"
-          (picked)="secondAlight.set($event)" />
-      </div>
-    } @else if (oneLeg()) {
-      <p class="picked">
-        <span>Just this ride, no connection.</span>
-        <button class="text-button" (click)="clearSecond()">Change</button>
-      </p>
-    } @else {
-      @if (candidates().length) {
-        <p class="hint">Connections within a 10 minute walk of {{ firstAlightName() }}, nearest first.</p>
-        <ul class="choices">
-          @for (candidate of candidates(); track candidate.mode + candidate.route + candidate.direction) {
-            <li>
-              <button class="choice" (click)="pickSecond(candidate)">
-                <span class="choice-route" [style.color]="candidateColor(candidate)">{{ candidateLabel(candidate) }}</span>
-                <span class="choice-name">{{ candidate.stopName }}</span>
-                <span class="choice-note">{{ candidate.walkMinutes }} min walk</span>
-              </button>
-            </li>
+            </ul>
+          } @else {
+            <p class="hint">No train station or saved bus stop is within a 10 minute walk of {{ firstAlightName() }}.</p>
           }
-        </ul>
+          <p class="hint">A bus route shows up here once you have opened its list of stops.</p>
+          <button class="text-button" (click)="connecting.set(false)">Never mind</button>
+        </div>
       } @else {
-        <p class="hint">No train station or saved bus stop is within a 10 minute walk of {{ firstAlightName() }}.</p>
+        <div class="when"></div>
+        <div class="rail walk faint"></div>
+        <div class="what">
+          <button class="add-button" (click)="connecting.set(true)">+ Add a connection</button>
+        </div>
       }
-      <p class="hint">A bus route shows up here once you have opened its list of stops.</p>
-      <button class="text-button" (click)="oneLeg.set(true)">No connection, just this ride</button>
     }
-  </section>
-}
+  </div>
 
-@if (ready()) {
-  <section class="cols-4 step">
-    <h2>Name</h2>
-    <input class="name-input" type="text" maxlength="60" [value]="name()"
-      (input)="setName($any($event.target).value)" aria-label="Trip name">
-    <button class="save-button" (click)="save()">Save trip</button>
-  </section>
+  @if (ready()) {
+    <section class="save">
+      <input class="name-input" type="text" maxlength="60" [value]="name()"
+        (input)="setName($any($event.target).value)" aria-label="Trip name">
+      <button class="save-button" (click)="save()">Save trip</button>
+    </section>
+  }
+} @else if (favorites(); as favorites) {
+  @if (favorites.length) {
+    <p class="hint">Where does it start? Pick one of your favorite stops.</p>
+    <ul class="choices">
+      @for (favorite of favorites; track favorite.stopId + '_' + (favorite.type || 'bus')) {
+        <li>
+          <button class="choice" (click)="pickFirst(favorite)">
+            <span class="choice-dot" [style.background]="favoriteColor(favorite)"></span>
+            <span class="choice-route" [style.color]="favoriteColor(favorite)">{{ favoriteLabel(favorite) }}</span>
+            <span class="choice-name">{{ favorite.stopName }}</span>
+            @if (favorite.type !== 'train') {
+              <span class="choice-note">{{ favorite.direction }}</span>
+            }
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="hint">Save the stop where your trip starts to Favorites first, then come back here.</p>
+  }
 }

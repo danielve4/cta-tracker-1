@@ -1,0 +1,127 @@
+/* The trip as a route line, shared by the trip screen and the builder (listed first in both).
+   Three columns: the time, the rail (the line itself, a ring at each stop, dots for a walk) and
+   what is there. Rows sit flush so the rail runs unbroken from one end to the other. */
+
+.line {
+  display: grid;
+  grid-template-columns: 66px 26px minmax(0, 1fr);
+  column-gap: 12px;
+  margin: 12px 0 20px;
+}
+.line > * { min-width: 0; }
+
+.when {
+  grid-column: 1;
+  align-self: center;
+  text-align: right;
+  font-family: var(--numeral-font);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.when-note { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 600; }
+
+.rail { grid-column: 2; position: relative; min-height: 48px; }
+.what { grid-column: 3; align-self: center; padding: 10px 0; overflow-wrap: anywhere; }
+
+.stop-name { font-size: 19px; font-weight: 800; line-height: 1.2; }
+.stop-note { color: var(--text-secondary); font-size: 14px; font-weight: 600; }
+
+/* A stop: a ring, with the line running in from above and out below, each in its own colour. */
+.rail.stop::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  margin-left: -3px;
+  background: linear-gradient(to bottom,
+    var(--above, transparent) 0 calc(50% - 8px),
+    transparent calc(50% - 8px) calc(50% + 8px),
+    var(--below, transparent) calc(50% + 8px));
+}
+.rail.stop::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 4px solid var(--dot, var(--text-primary));
+}
+.rail.stop.end::after { width: 24px; height: 24px; margin: -12px 0 0 -12px; border-width: 7px; }
+.rail.stop.open::after { border-style: dashed; border-color: var(--text-tertiary); }
+
+/* A ride: the line in its route's colour. One still being planned is a thin dashed line. */
+.rail.ride::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  margin-left: -3px;
+  background: var(--leg);
+}
+.rail.ride.open::before {
+  width: 2px;
+  margin-left: -1px;
+  background: repeating-linear-gradient(to bottom, var(--text-tertiary) 0 5px, transparent 5px 10px);
+}
+
+/* A walk: a column of dots. */
+.rail.walk::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  bottom: 6px;
+  width: 6px;
+  margin-left: -3px;
+  background: radial-gradient(circle, var(--text-tertiary) 0 2.5px, transparent 3px) center top / 6px 11px repeat-y;
+}
+
+/* What is behind the rider fades back. */
+.past { opacity: 0.38; }
+
+/* Where the rider is: a lit marker on the line, in the colour of what they are on. */
+.you {
+  position: absolute;
+  left: 50%;
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-radius: 50%;
+  background: var(--you, var(--text-primary));
+  color: var(--background);
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  transition: top 1.2s ease;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--you, var(--text-primary)) 45%, transparent);
+  animation: you-pulse 2.4s ease-out infinite;
+}
+.you svg { width: 18px; height: 18px; }
+@keyframes you-pulse { to { box-shadow: 0 0 0 12px transparent; } }
+
+button.text-button {
+  width: auto;
+  height: auto;
+  padding: 6px 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+button:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .you { animation: none; transition: none; }
+}

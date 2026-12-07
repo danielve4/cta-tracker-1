@@ -29,7 +29,7 @@ interface LegStart {
 @Component({
   selector: 'app-trip-builder',
   templateUrl: './trip-builder.component.html',
-  styleUrls: ['./trip-builder.component.css'],
+  styleUrls: ['../trip/trip-line.css', './trip-builder.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DestinationPickerComponent]
 })
@@ -48,7 +48,8 @@ export class TripBuilderComponent {
   readonly firstAlight = signal<string | null>(null);
   readonly second = signal<Candidate | null>(null);
   readonly secondAlight = signal<string | null>(null);
-  readonly oneLeg = signal(false);
+  /** The rider tapped Add a connection and is picking one. */
+  readonly connecting = signal(false);
   private readonly typedName = signal<string | null>(null);
 
   constructor() {
@@ -139,10 +140,10 @@ export class TripBuilderComponent {
     return legs;
   });
 
-  /** Ready to save: one ride with nothing after it, or a ride and its connection. */
+  /** Ready to save: one ride with no connection being added, or a ride and its connection. */
   readonly ready = computed(() => {
     const legs = this.legs();
-    return legs.length === 2 || (legs.length === 1 && this.oneLeg());
+    return legs.length === 2 || (legs.length === 1 && !this.second() && !this.connecting());
   });
 
   readonly name = computed(() => this.typedName() ?? defaultTripName(this.legs()));
@@ -196,13 +197,13 @@ export class TripBuilderComponent {
   pickSecond(candidate: Candidate): void {
     this.second.set(candidate);
     this.secondAlight.set(null);
-    this.oneLeg.set(false);
+    this.connecting.set(false);
   }
 
   clearSecond(): void {
     this.second.set(null);
     this.secondAlight.set(null);
-    this.oneLeg.set(false);
+    this.connecting.set(false);
   }
 
   setName(value: string): void {

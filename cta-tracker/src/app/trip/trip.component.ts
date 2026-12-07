@@ -10,8 +10,10 @@ import { formatClockTime } from '../services/arrival-time';
 import { browserStorage } from '../services/prediction/safe-storage';
 import {
   ActiveRide, LegOption, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
-  ownWalk, planFrom, readActiveRide, routeLabel, tripStory, tripWalks, withWalk
+  ownWalk, readActiveRide, routeLabel, stopsWord, tripStory, tripWalks, withWalk
 } from '../services/trip/trip';
+import { TimelineLeg, tripTimeline } from '../services/trip/trip-timeline';
+import { TRIP_GLYPHS } from './trip-glyphs';
 import {
   busAlightFromArrivals, busLegOptions, busRideProgress, trainAlightFromArrivals, trainLegOptions, trainRideProgress
 } from '../services/trip/trip-options';
@@ -21,23 +23,45 @@ import { TRAIN_LINE_CSS_MAP, TrainApiResponse } from '../trainResponse';
 /** The ride under way, kept on the phone so a reload (iOS discards a backgrounded app) keeps it. */
 export const ACTIVE_RIDE_KEY = 'trip-active-ride';
 
-/** One vehicle listed under a leg, worded for the row. */
-interface OptionRow {
+/** One vehicle the rider can say they are on, as a tappable time. */
+interface TimeChoice {
   option: LegOption;
   minutes: string;
-  boardClock: string;
-  alightClock: string;
-  /** For the first leg: what the rest of the trip comes to if the rider takes this one. */
-  then: string;
+  clock: string;
+  picked: boolean;
 }
 
-interface LegView {
+/** One leg as the line draws it: its stops, its ride and the walk onto it. */
+interface LegLine {
   index: number;
   leg: TripLeg;
   label: string;
   color: string;
-  state: 'riding' | 'done' | 'upcoming';
-  rows: OptionRow[];
+  plan: TimelineLeg;
+  first: boolean;
+  last: boolean;
+  /** Times on the stops: when it leaves and when it gets in, or empty when not known. */
+  boardClock: string;
+  alightClock: string;
+  /** How long the ride takes, for the rail's time column. */
+  rideMinutes: string;
+  /** Minutes until it leaves, for the next leg to board. */
+  boardIn: string;
+  /** "to Loop", from the planned vehicle. */
+  toward: string;
+  /** The [ ARRIVING ] style tag for the planned vehicle, kept from the arrivals screens. */
+  tag: string;
+  /** What the rider can tap to pick a vehicle and say they are on it; only on the next leg to board. */
+  times: TimeChoice[];
+  /** The walk onto this leg (legs after the first). */
+  walkMinutes: number;
+  verdict: string;
+  verdictTone: 'likely' | 'tight' | 'none' | '';
+  /** Where the marker sits on this leg, if the rider is on it: a share of the ride rail, or a stop. */
+  youOnRide: number | null;
+  youAtBoard: boolean;
+  youOnWalk: boolean;
+  youAtEnd: boolean;
   loading: boolean;
   failed: boolean;
 }
@@ -45,7 +69,7 @@ interface LegView {
 @Component({
   selector: 'app-trip',
   templateUrl: './trip.component.html',
-  styleUrls: ['./trip.component.css'],
+  styleUrls: ['./trip-line.css', './trip.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink]
 })
@@ -61,6 +85,7 @@ export class TripComponent {
 
   private readonly refreshInterval = 30 * 1000;
   readonly maxWalk = MAX_WALK_MINUTES;
+  readonly glyphs = TRIP_GLYPHS;
 
   private readonly params = toSignal(this.activatedRoute.paramMap,
     { initialValue: this.activatedRoute.snapshot.paramMap });
@@ -188,48 +213,92 @@ export class TripComponent {
     return tripStory({ ...trip, legs: this.legs() }, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now());
   });
 
+  /** The vehicle the rider tapped on the next leg to board; the line is drawn as if they take it. */
+  readonly chosen = signal<string | null>(null);
+
+  readonly timeline = computed(() =>
+    tripTimeline(this.legs().length, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now(), this.chosen()));
+
   readonly arrivalClock = computed(() => {
-    const at = this.story()?.arrivalEpochMs ?? NaN;
+    const at = this.timeline().arrivalEpochMs;
     return Number.isFinite(at) ? formatClockTime(at) : '';
   });
 
-  readonly legViews = computed<LegView[]>(() => {
-    const ride = this.ride();
+  readonly lines = computed<LegLine[]>(() => {
     const now = this.clock.now();
-    const walks = this.walks();
-    const allOptions = this.legOptions();
-    return this.legs().map((leg, index) => {
-      const state: LegView['state'] = !ride || index > ride.legIndex ? 'upcoming'
-        : index === ride.legIndex && ride.alightedAt === undefined ? 'riding' : 'done';
+    const timeline = this.timeline();
+    const legs = this.legs();
+    const options = this.legOptions();
+    const you = timeline.you;
+    return legs.map((leg, index) => {
+      const plan = timeline.legs[index];
       const resource = this.stopsResources[index];
-      const rows = state === 'upcoming' ? allOptions[index].slice(0, 4).map(option => {
-        const minutes = Math.round((option.boardEpochMs - now) / 60_000);
-        let then = '';
-        if (index === 0 && !ride && this.legs().length > 1) {
-          const rest = planFrom(1, option.alightEpochMs + (walks[0] ?? 0) * 60_000, allOptions, walks);
-          const next = rest.connections[0];
-          then = next
-            ? `Then the ${formatClockTime(next.option.boardEpochMs)} ${routeLabel(this.legs()[1])}, ${next.confidence}`
-              + (Number.isFinite(rest.arrivalEpochMs) ? `. Arrive ${formatClockTime(rest.arrivalEpochMs)}` : '')
-            : `No ${routeLabel(this.legs()[1])} listed to connect yet`;
+      const clock = (at: number) => Number.isFinite(at) ? formatClockTime(at) : '';
+      const untilMin = Math.round((plan.boardEpochMs - now) / 60_000);
+      const times: TimeChoice[] = plan.boardable && plan.state === 'upcoming'
+        ? [...options[index]].sort((a, b) => a.boardEpochMs - b.boardEpochMs).slice(0, 4).map(option => {
+          const minutes = Math.round((option.boardEpochMs - now) / 60_000);
+          return {
+            option,
+            minutes: minutes <= 1 ? 'Due' : `${minutes} min`,
+            clock: formatClockTime(option.boardEpochMs),
+            picked: option.vehicleId === plan.vehicleId
+          };
+        })
+        : [];
+      let verdict = '';
+      let verdictTone: LegLine['verdictTone'] = '';
+      if (index > 0 && plan.state === 'upcoming') {
+        if (plan.connection) {
+          const spare = plan.connection.marginMinutes === 1 ? '1 min' : `${plan.connection.marginMinutes} min`;
+          verdict = plan.connection.confidence === 'likely' ? `${spare} to spare` : `Tight, ${spare} to spare`;
+          verdictTone = plan.connection.confidence;
+        } else if (!resource?.isLoading()) {
+          verdict = 'Nothing you can make is listed yet';
+          verdictTone = 'none';
         }
-        return {
-          option,
-          minutes: minutes <= 1 ? 'Due' : `${minutes} min`,
-          boardClock: formatClockTime(option.boardEpochMs),
-          alightClock: formatClockTime(option.alightEpochMs),
-          then
-        };
-      }) : [];
+      }
       return {
-        index, leg, state, rows,
+        index, leg, plan,
         label: routeLabel(leg),
         color: this.legColor(leg),
-        loading: state === 'upcoming' && !!resource && resource.isLoading() && !resource.hasValue(),
-        failed: state === 'upcoming' && !!resource?.error()
+        first: index === 0,
+        last: index === legs.length - 1,
+        boardClock: plan.state === 'upcoming' ? clock(plan.boardEpochMs) : '',
+        alightClock: clock(plan.alightEpochMs),
+        rideMinutes: Number.isFinite(plan.boardEpochMs) && Number.isFinite(plan.alightEpochMs)
+          ? `${Math.max(1, Math.round((plan.alightEpochMs - plan.boardEpochMs) / 60_000))} min` : '',
+        boardIn: plan.boardable && plan.state === 'upcoming' && Number.isFinite(plan.boardEpochMs)
+          ? (untilMin <= 1 ? 'Due' : `in ${untilMin} min`) : '',
+        toward: plan.headsign ? `to ${plan.headsign}` : '',
+        tag: plan.status === 'due' ? '[ ARRIVING ]' : plan.status === 'delayed' ? '[ DELAYED ]'
+          : plan.status === 'scheduled' ? '[ SCHEDULED ]' : '',
+        times,
+        walkMinutes: index > 0 ? this.walks()[index - 1] ?? 0 : 0,
+        verdict, verdictTone,
+        youOnRide: you.at === 'ride' && you.leg === index ? plan.progress : null,
+        youAtBoard: you.at === 'stop' && you.leg === index,
+        youOnWalk: you.at === 'walk' && you.leg === index - 1,
+        youAtEnd: you.at === 'end' && index === legs.length - 1,
+        loading: plan.state === 'upcoming' && !!resource && resource.isLoading() && !resource.hasValue(),
+        failed: plan.state === 'upcoming' && !!resource?.error() && !resource.hasValue()
       };
     });
   });
+
+  /** What the rider is on right now, for the marker's colour and glyph. */
+  readonly youColor = computed(() => {
+    const you = this.timeline().you;
+    return you.at === 'ride' ? this.legColor(this.legs()[you.leg]) : 'var(--text-primary)';
+  });
+
+  stopsLeftWord(count: number | null): string {
+    return count === null ? '' : `${stopsWord(count)} left`;
+  }
+
+  pick(vehicleId: string): void {
+    this.chosen.set(vehicleId);
+  }
 
   readonly refreshing = computed(() => this.follow.isLoading() || this.stops0.isLoading() || this.stops1.isLoading());
 
@@ -294,6 +363,7 @@ export class TripComponent {
       return;
     }
     this.lastAlight.set(null);
+    this.chosen.set(null);
     this.saveRide({ tripId: trip.id, legIndex, vehicleId, startedAt: Date.now() });
   }
 
@@ -301,6 +371,7 @@ export class TripComponent {
   gotOff(): void {
     const ride = this.ride();
     if (ride) {
+      this.chosen.set(null);
       this.saveRide({ ...ride, alightedAt: Date.now() });
     }
   }
@@ -322,6 +393,7 @@ export class TripComponent {
 
   endTrip(): void {
     this.lastAlight.set(null);
+    this.chosen.set(null);
     this.ride.set(null);
     try {
       localStorage.removeItem(ACTIVE_RIDE_KEY);

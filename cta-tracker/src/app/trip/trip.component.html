@@ -1,93 +1,147 @@
 @if (missing()) {
   <h1 class="cols-4">Trip not found</h1>
-  <p class="cols-4 leg-note">It may have been deleted on this phone. <a routerLink="/favorites">Back to Favorites</a></p>
+  <p class="cols-4 note">It may have been deleted on this phone. <a routerLink="/favorites">Back to Favorites</a></p>
 } @else if (trip(); as trip) {
-  <h1 class="cols-4 trip-name">{{ trip.name }}</h1>
+  <h1 class="trip-name">{{ trip.name }}</h1>
 
-  @if (story(); as story) {
-    <section class="cols-4 story" aria-live="polite">
-      <p class="story-lead">{{ story.lead }}</p>
-      @for (line of story.lines; track $index) {
-        <p class="story-line">{{ line }}</p>
+  <section class="hero" aria-live="polite">
+    @if (story(); as story) {
+      @if (arrivalClock()) {
+        <p class="hero-arrive">
+          <span class="hero-label">{{ story.done ? 'Arrived' : 'Arrive' }}</span>
+          <span class="hero-time">{{ arrivalClock() }}</span>
+        </p>
       }
-      @if (ride()) {
-        <div class="story-actions">
-          @if (!story.done && progressLeg() !== null) {
-            <button class="text-button" (click)="gotOff()">I got off</button>
-            <button class="text-button" (click)="notOnIt()">Not on it</button>
+      <p class="hero-lead">{{ story.lead }}</p>
+    }
+    @if (ride()) {
+      <button class="text-button" (click)="endTrip()">End trip</button>
+    }
+  </section>
+
+  <div class="line" [style.--you]="youColor()">
+    @for (l of lines(); track l.index) {
+      @if (!l.first) {
+        <div class="when" [class.past]="l.plan.state !== 'upcoming'"></div>
+        <div class="rail walk" [class.past]="l.plan.state !== 'upcoming'">
+          @if (l.youOnWalk) {
+            <span class="you" style="top: 50%" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path [attr.d]="glyphs.walk"/></svg>
+            </span>
           }
-          <button class="text-button" (click)="endTrip()">End trip</button>
+        </div>
+        <div class="what walk-what" [class.past]="l.plan.state !== 'upcoming'">
+          <span class="walk-row">
+            <span>Walk</span>
+            <button class="step" (click)="changeWalk(l.index - 1, -1)" [disabled]="l.walkMinutes <= 0"
+              aria-label="One minute less">&minus;</button>
+            <span class="walk-minutes">{{ l.walkMinutes }} min</span>
+            <button class="step" (click)="changeWalk(l.index - 1, 1)" [disabled]="l.walkMinutes >= maxWalk"
+              aria-label="One minute more">+</button>
+          </span>
+          @if (l.verdict) {
+            <span class="verdict" [attr.data-tone]="l.verdictTone">{{ l.verdict }}</span>
+          }
+          @if (isOwnWalk(l.index - 1)) {
+            <button class="text-button" (click)="resetWalk(l.index - 1)">Use the worked-out walk</button>
+          }
         </div>
       }
-    </section>
-  }
 
-  @for (view of legViews(); track view.index) {
-    @if (view.index > 0) {
-      <div class="cols-4 walk">
-        <span class="walk-label">Walk to {{ view.leg.boardName }}</span>
-        <span class="walk-stepper">
-          <button class="step" (click)="changeWalk(view.index - 1, -1)" [disabled]="walks()[view.index - 1] <= 0"
-            aria-label="One minute less">&minus;</button>
-          <span class="walk-minutes">{{ walks()[view.index - 1] }} min</span>
-          <button class="step" (click)="changeWalk(view.index - 1, 1)" [disabled]="walks()[view.index - 1] >= maxWalk"
-            aria-label="One minute more">+</button>
-        </span>
-        @if (isOwnWalk(view.index - 1)) {
-          <button class="text-button" (click)="resetWalk(view.index - 1)">Use the worked-out walk</button>
+      <div class="when" [class.past]="l.plan.state !== 'upcoming'">
+        {{ l.boardClock }}
+        @if (l.boardIn) {
+          <span class="when-note">{{ l.boardIn }}</span>
         }
       </div>
-    }
-    <section class="cols-4 leg" [attr.data-state]="view.state" [style.--leg]="view.color">
-      <h2 class="leg-title">
-        <span class="leg-route">{{ view.label }}</span>
-        <span class="leg-stops">{{ view.leg.boardName }} to {{ view.leg.alightName }}</span>
-      </h2>
-      @switch (view.state) {
-        @case ('riding') {
-          <p class="leg-note">You're on {{ view.leg.mode === 'bus' ? 'bus' : 'run' }} #{{ ride()?.vehicleId }}.</p>
+      <div class="rail stop" [class.past]="l.plan.state !== 'upcoming'"
+        [style.--below]="l.color" [style.--dot]="l.color">
+        @if (l.youAtBoard) {
+          <span class="you" style="top: 50%" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path [attr.d]="glyphs.person"/></svg>
+          </span>
         }
-        @case ('done') {
-          <p class="leg-note">Done.</p>
+      </div>
+      <div class="what" [class.past]="l.plan.state !== 'upcoming'">
+        <span class="stop-name">{{ l.leg.boardName }}</span>
+      </div>
+
+      <div class="when" [class.past]="l.plan.state === 'done'">
+        @if (l.rideMinutes) {
+          <span class="when-note">{{ l.rideMinutes }}</span>
         }
-        @default {
-          @if (view.rows.length) {
-            <ul class="options">
-              @for (row of view.rows; track row.option.vehicleId) {
-                <li class="option" [attr.data-status]="row.option.status">
-                  <span class="option-when">
-                    <span class="option-minutes">{{ row.minutes }}</span>
-                    <span class="option-clock">{{ row.boardClock }}</span>
-                  </span>
-                  <span class="option-what">
-                    <span class="option-dest">To {{ row.option.headsign }}, at {{ view.leg.alightName }} {{ row.alightClock }}</span>
-                    @switch (row.option.status) {
-                      @case ('due') { <span class="option-tag">[ ARRIVING ]</span> }
-                      @case ('delayed') { <span class="option-tag">[ DELAYED ]</span> }
-                      @case ('scheduled') { <span class="option-tag">[ SCHEDULED ]</span> }
-                    }
-                    @if (row.then) {
-                      <span class="option-then">{{ row.then }}</span>
-                    }
-                  </span>
-                  <button class="board-button" (click)="board(view.index, row.option.vehicleId)"
-                    [attr.aria-label]="'I\'m on the ' + row.boardClock + ' ' + view.label">I'm on this</button>
-                </li>
+      </div>
+      <div class="rail ride" [class.past]="l.plan.state === 'done'" [style.--leg]="l.color">
+        @if (l.youOnRide !== null) {
+          <span class="you" [style.top.%]="l.youOnRide * 100" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path [attr.d]="l.leg.mode === 'bus' ? glyphs.bus : glyphs.train"/></svg>
+          </span>
+        }
+      </div>
+      <div class="what ride-what" [class.past]="l.plan.state === 'done'">
+        <p class="ride-title">
+          <span class="ride-route" [style.color]="l.color">{{ l.label }}</span>
+          @if (l.toward) {
+            <span class="ride-toward">{{ l.toward }}</span>
+          }
+        </p>
+        @if (l.tag && l.plan.state === 'upcoming') {
+          <span class="ride-tag" [attr.data-status]="l.plan.status">{{ l.tag }}</span>
+        }
+        @switch (l.plan.state) {
+          @case ('riding') {
+            <p class="ride-note">
+              {{ l.leg.mode === 'bus' ? 'Bus' : 'Run' }} #{{ l.plan.vehicleId }}
+              @if (l.plan.stopsLeft !== null) {
+                <span>, {{ stopsLeftWord(l.plan.stopsLeft) }}</span>
               }
-            </ul>
-          } @else if (view.loading) {
-            <p class="leg-note">Asking CTA</p>
-          } @else if (view.failed) {
-            <p class="leg-note">Could not reach CTA. Trying again every 30 seconds.</p>
-          } @else {
-            <p class="leg-note">Nothing listed at {{ view.leg.boardName }} that gets to {{ view.leg.alightName }} right now.</p>
+            </p>
+            <span class="ride-actions">
+              <button class="text-button" (click)="gotOff()">I got off</button>
+              <button class="text-button" (click)="notOnIt()">Not on it</button>
+            </span>
+          }
+          @case ('upcoming') {
+            @if (l.times.length) {
+              <div class="times" role="group" [attr.aria-label]="'Which ' + l.label">
+                @for (t of l.times; track t.option.vehicleId) {
+                  <button class="time" [attr.aria-pressed]="t.picked" [attr.data-status]="t.option.status"
+                    [style.--leg]="l.color" (click)="pick(t.option.vehicleId)">
+                    <span class="time-min">{{ t.minutes }}</span>
+                    <span class="time-clock">{{ t.clock }}</span>
+                  </button>
+                }
+              </div>
+              <button class="board-button" (click)="board(l.index, l.plan.vehicleId!)">
+                I'm on the {{ l.boardClock }}
+              </button>
+            } @else if (l.loading) {
+              <p class="ride-note">Asking CTA</p>
+            } @else if (l.failed) {
+              <p class="ride-note">Could not reach CTA. Trying again every 30 seconds.</p>
+            } @else if (l.plan.boardable || l.first) {
+              <p class="ride-note">Nothing listed at {{ l.leg.boardName }} that gets to {{ l.leg.alightName }} right now.</p>
+            }
           }
         }
-      }
-    </section>
-  }
+      </div>
 
-  <p class="cols-4 trip-foot">
+      <div class="when" [class.past]="l.plan.state === 'done' && !l.last">{{ l.alightClock }}</div>
+      <div class="rail stop" [class.end]="l.last" [class.past]="l.plan.state === 'done' && !l.last"
+        [style.--above]="l.color" [style.--dot]="l.color">
+        @if (l.youAtEnd) {
+          <span class="you" style="top: 50%" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path [attr.d]="glyphs.person"/></svg>
+          </span>
+        }
+      </div>
+      <div class="what" [class.past]="l.plan.state === 'done' && !l.last">
+        <span class="stop-name">{{ l.leg.alightName }}</span>
+      </div>
+    }
+  </div>
+
+  <p class="trip-foot">
     <button class="text-button" (click)="deleteTrip()">Delete trip</button>
   </p>
 
