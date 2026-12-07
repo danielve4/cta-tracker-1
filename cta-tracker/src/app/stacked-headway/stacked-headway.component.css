@@ -7,7 +7,7 @@
 /* A full-width panel has room for the larger countdown the single-direction column uses. */
 .hw-big { font-size: 96px; }
 /* A timetable departure hours away shows its clock time instead, which is wider than two digits. */
-.hw-big-clock { display: block; font-size: 56px; white-space: nowrap; }
+.hw-big-clock { display: block; font-size: clamp(40px, 11vw, 56px); white-space: nowrap; }
 
 .hw-note { margin-top: 4px; color: var(--status-scheduled); font-weight: 700; }
 .hw-hero[data-status="delayed"] .hw-note { color: var(--pink); }
