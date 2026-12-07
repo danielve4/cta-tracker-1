@@ -490,7 +490,8 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line and one
   at once). While waiting, the rider stays at the boarding stop with that vehicle planned on the leg,
   later legs chain from its time off, and the boarding stop's arrivals are asked for it. Once that
   stop stops listing it and its time has come (`waitIsOver`), the ride starts; I'm on it does the
-  same by hand, and Not taking it drops the pick.
+  same by hand, and Not taking it drops the pick. A listing more than `NEW_PASS_GAP_MS` (20 min)
+  after the last known time is the same run's next trip (`samePass`), which counts as gone by.
 - **Connections**: ready time is the time off plus the walk; the first vehicle leaving at least
   `MIN_TRANSFER_MARGIN_MIN` (1) later is the pick, likely from `LIKELY_MARGIN_MIN` (3) and tight below,
   and a scheduled or faulted train is never more than tight.

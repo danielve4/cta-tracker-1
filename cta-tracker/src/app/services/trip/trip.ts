@@ -306,9 +306,23 @@ export function waitIsOver(listedAtBoard: boolean, lastBoardAt: number | undefin
   return lastBoardAt === undefined || !Number.isFinite(lastBoardAt) || now >= lastBoardAt - BOARD_NOW_MS;
 }
 
+/**
+ * A listing this much later than the vehicle's last known time at the stop is a later trip of the same
+ * run, not the one the rider is waiting for: a Brown Line run passes Southport for the Loop, goes on
+ * to Kimball and is listed at Southport again about 50 minutes later, and a bus does the same on its
+ * next trip in that direction. Between two refreshes a prediction never slips this far.
+ */
+export const NEW_PASS_GAP_MS = 20 * 60_000;
+
+/** Whether a time listed at the boarding stop is the same pass as the one last known. */
+export function samePass(listedAt: number, lastBoardAt: number | undefined): boolean {
+  return lastBoardAt === undefined || !Number.isFinite(lastBoardAt) || !Number.isFinite(listedAt)
+    || listedAt - lastBoardAt <= NEW_PASS_GAP_MS;
+}
+
 /** The vehicle the rider is waiting for, from what is listed, or as last known when it is not. */
 export function waitingOption(ride: ActiveRide, options: readonly LegOption[]): LegOption {
-  return options.find(o => o.vehicleId === ride.vehicleId) ?? {
+  return options.find(o => o.vehicleId === ride.vehicleId && samePass(o.boardEpochMs, ride.boardAt)) ?? {
     vehicleId: ride.vehicleId, boardEpochMs: ride.boardAt ?? NaN, alightEpochMs: NaN,
     status: '', headsign: '', scheduled: false
   };

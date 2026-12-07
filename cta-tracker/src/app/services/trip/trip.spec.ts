@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LegOption, Trip, TripLeg, clampWalk, connectionSentence, defaultTripName, isTrip, newTripId,
   noConnectionSentence, pickConnection, planFrom, plansForFirstLeg, readActiveRide, routeLabel,
-  splitFavorites, transferWalk, walkMinutesFor, withWalk, RIDE_EXPIRY_MS, boardsNow, waitIsOver, waitingOption
+  splitFavorites, transferWalk, walkMinutesFor, withWalk, RIDE_EXPIRY_MS, boardsNow, samePass, waitIsOver, waitingOption
 } from './trip';
 
 const MIN = 60_000;
@@ -252,6 +252,16 @@ describe('waiting for a vehicle', () => {
     expect(waitIsOver(false, T0 + 9 * MIN, T0)).toBe(false);
     expect(waitIsOver(false, T0 + 9 * MIN, T0 + 8.5 * MIN)).toBe(true);
     expect(waitIsOver(false, undefined, T0)).toBe(true);
+  });
+
+  it('tells a later trip of the same run from the pass being waited for', () => {
+    expect(samePass(T0 + 12 * MIN, T0 + 9 * MIN)).toBe(true);
+    expect(samePass(T0 + 8 * MIN, T0 + 9 * MIN)).toBe(true);
+    // Run 412 went by Southport at 3:20 and was listed there again for 4:13, its next trip.
+    expect(samePass(T0 + 62 * MIN, T0 + 9 * MIN)).toBe(false);
+    expect(samePass(T0 + 62 * MIN, undefined)).toBe(true);
+    const ride = { tripId: 't1', legIndex: 0, vehicleId: '412', startedAt: T0, waiting: true, boardAt: T0 + 9 * MIN };
+    expect(waitingOption(ride, [option('412', 62, NaN)]).boardEpochMs).toBe(T0 + 9 * MIN);
   });
 
   it('keeps the picked vehicle as last known when it drops out of the list', () => {
