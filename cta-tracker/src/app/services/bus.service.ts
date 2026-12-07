@@ -19,6 +19,7 @@ export class BusService {
   private readonly arrivalsURL = `${this.baseURL}/busstoparrivals`;
   private readonly followURL = `${this.baseURL}/busfollow`;
   private readonly detoursURL = `${this.baseURL}/busdetours`;
+  private readonly scheduleURL = `${this.baseURL}/busschedule`;
   private readonly patternsPath = 'buspatterns';
 
   constructor(private http: HttpClient) {}
@@ -66,6 +67,11 @@ export class BusService {
 
   followUrl(vehicleId: number): string {
     return `${this.followURL}?vehicleId=${vehicleId}`;
+  }
+
+  /** The stop's next scheduled departures, from CTA's timetable; asked only when nothing is live there. */
+  scheduleUrl(stopId: number): string {
+    return `${this.scheduleURL}?stopId=${stopId}`;
   }
 
   /** Bus Tracker v3 detours on a route, in one direction when it is given. */

@@ -30,6 +30,7 @@ import { BusHeadwayInput, busHeadwayGroups } from '../stacked-headway/stacked-he
 import { DestinationPickerComponent } from '../destination-picker/destination-picker.component';
 import { busDestinationEta, busDestinationStops, matchBusDestination } from '../services/bus-destination';
 import { shortStationName } from '../train-arrivals/destination-eta';
+import { BusScheduleResponse, scheduledHeadwayGroups, upcomingDepartures } from '../services/bus-schedule';
 
 interface BusArrivalDisplay extends BusHeadwayInput {
   apiArrivalTime: string;
@@ -236,6 +237,39 @@ export class ArrivalsComponent {
    */
   headwayGroups = computed(() => busHeadwayGroups(this.vehicles() ?? [], this.forStopId(), this.paint(), this.ground().wall));
 
+  /**
+   * Bus Tracker answered and nothing is live at this stop: no bus is being tracked toward it yet.
+   * Only then is the timetable asked for, never alongside live arrivals.
+   */
+  private readonly nothingLive = computed(() =>
+    this.arrivalsResource.hasValue() && !this.arrivalsResource.error() && !this.vehicles()?.length);
+
+  // A side channel like alerts: a failed fetch or an unknown stop shows no schedule and leaves the
+  // screen as it was, with CTA's own message.
+  private readonly scheduleResource = httpResource<BusScheduleResponse>(() => {
+    const stopId = this.forStopId();
+    return stopId && this.nothingLive() ? this.busService.scheduleUrl(stopId) : undefined;
+  });
+
+  private readonly scheduled = computed(() => {
+    if (!this.nothingLive() || !this.scheduleResource.hasValue()) {
+      return [];
+    }
+    try {
+      return upcomingDepartures(this.scheduleResource.value(), this.clock.now());
+    } catch {
+      return [];
+    }
+  });
+
+  /** The timetable's panels, drawn in pencil, when nothing is live; null otherwise. */
+  scheduledGroups = computed(() => {
+    const departures = this.scheduled();
+    return departures.length
+      ? scheduledHeadwayGroups(departures, this.clock.now(), this.paint(), this.ground().wall)
+      : null;
+  });
+
   /** The soonest bus that is still coming; the art plate is scaled to this wait. */
   nextArrival = computed(() => soonestArrival((this.vehicles() ?? [])
     .filter(vehicle => !isCanceled(vehicle))
@@ -302,6 +336,9 @@ export class ArrivalsComponent {
     this.alertsResource.reload();
     this.detoursResource.reload();
     this.destinationResource.reload();
+    if (this.nothingLive()) {
+      this.scheduleResource.reload();
+    }
   }
 
   setDestination(id: string | null): void {

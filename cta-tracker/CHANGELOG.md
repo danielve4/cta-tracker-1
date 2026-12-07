@@ -4,6 +4,9 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.14.0 (2026-12-07)
+- When no bus is being tracked to a stop yet, its arrivals now show the next buses from CTA's schedule instead of only "No arrival times". They are drawn in pencil, marked Scheduled, and replaced by live times as soon as a bus is tracked.
+
 ## 1.12.0 (2026-12-06)
 - The installed app now checks for a new release every time you bring it back, and switches to it right away instead of after a few restarts.
 - Settings has a Force Refresh button under App Version that loads the newest release from the server. Your favorites and settings are kept.

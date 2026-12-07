@@ -26,8 +26,8 @@ export interface HeadwayArrival {
   note: string | null;
   /** How far the vehicle still is, already worded; empty when unknown. */
   distance: string;
-  /** Where tapping the arrival goes: a router link and its query params. */
-  link: { commands: readonly unknown[]; queryParams: Record<string, string | number> };
+  /** Where tapping the arrival goes: a router link and its query params. Null for a timetable row, which no vehicle stands behind. */
+  link: { commands: readonly unknown[]; queryParams: Record<string, string | number> } | null;
   /** What a screen reader hears. */
   ariaLabel: string;
   /** Set only for a train predicted to reach the rider's chosen destination. */

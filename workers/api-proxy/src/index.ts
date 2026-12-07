@@ -24,6 +24,9 @@ const BUS_URL = 'https://www.ctabustracker.com/bustime/api/v3';
 const TRAIN_URL = 'https://lapi.transitchicago.com/api/1.0';
 // The station and line list node/train.js passes through; not a CTA API.
 const TRAIN_DATA_URL = 'https://getcomprehensivectadata-nzqfu6lp7a-uc.a.run.app/';
+// A stop's next scheduled buses, from CTA's GTFS schedule, which the same Firebase project saves
+// twice a month (the-cta-tracker's functions). Not a CTA API, and not live.
+const BUS_SCHEDULE_URL = 'https://getbusschedule-nzqfu6lp7a-uc.a.run.app/';
 // CTA's GTFS Realtime feeds, which CTA labels as beta testing. Protocol buffers, decoded here.
 const GTFS_RT_URL = 'https://transitdata.transitchicago.com/GtfsRealtime';
 const GTFS_RT_FEEDS: Record<FeedKind, string> = {
@@ -50,6 +53,8 @@ const TRAIN_LINES_PATTERN = /^[A-Za-z]{1,5}(,[A-Za-z]{1,5}){0,7}$/;
 const OPTIONAL_ROUTE_PATTERN = /^([A-Za-z0-9]{1,6})?$/;
 const OPTIONAL_DIRECTION_PATTERN = /^([A-Za-z0-9 ]{1,40})?$/;
 const FEED_PATTERN = /^(trips|vehicles|alerts)$/;
+// How many scheduled departures to ask for, 1 to 10; empty for the function's default.
+const OPTIONAL_LIMIT_PATTERN = /^([1-9]|10)?$/;
 // GTFS route ids: up to ten bus routes or train lines, or empty for all of them.
 const GTFS_ROUTES_PATTERN = /^([A-Za-z0-9]{1,6}(,[A-Za-z0-9]{1,6}){0,9})?$/;
 
@@ -140,6 +145,18 @@ const ROUTES: Record<string, ApiRoute> = {
   '/traindata': {
     params: {},
     call: (_, __, upstream) => passThrough(TRAIN_DATA_URL, upstream)
+  },
+  // The app asks only when a stop has no live arrivals.
+  '/busschedule': {
+    params: { stopId: ID_PATTERN, limit: OPTIONAL_LIMIT_PATTERN },
+    call: (q, _, upstream) => {
+      const url = new URL(BUS_SCHEDULE_URL);
+      url.searchParams.set('stopId', q.stopId);
+      if (q.limit) {
+        url.searchParams.set('limit', q.limit);
+      }
+      return passThrough(url.toString(), upstream);
+    }
   }
 };
 
