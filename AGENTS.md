@@ -245,6 +245,26 @@ same reason. The bus arrivals screen lists canceled buses after the rest of thei
 leaves them out of the strip, the countdown and the next arrival the art plate is scaled to. Follow-a-bus keeps route order and shows
 the note beside the stop.
 
+### Follow-a-bus fallback
+
+Bus Tracker's `getpredictions?vid=` (`/busfollow`) sometimes answers "No data found for parameter"
+while the same bus is still listed in the arrivals at the stops ahead of it. The follow screen then
+asks `/busstoparrivals` for **at most 10 stops** in one call (CTA's own limit, and the owner's) and
+keeps only this bus (`services/bus-follow-fallback.ts`, Angular-free, unit-tested). Things to know:
+- Stop order comes from `getpatterns` (`/buspatterns?route=`), since `getstops` lists stops by name.
+  `BusService.patterns` keeps it in `localStorage` through `stored-list.ts`, refreshed once a day like
+  the stop lists, with waypoints and coordinates dropped first (`slimPatterns`); nothing is cached on
+  the Worker. `patternStops` takes the direction's longest
+  regular pattern that serves the stop, and a detour pattern only when no regular one does.
+- The window ends at the rider's stop (`from`) until the bus is found, then starts at the first stop
+  the bus still has (`nextWindowStart`), moved only on the 30 s tick so a landing answer never
+  triggers a second request. Opened with no `from`, it uses where following last worked.
+- The link from bus arrivals carries `rt`, `dir` and `des` (`stacked-headway.ts`), so the header
+  never goes blank. CTA's error text is never shown; the screen says in its own words what it could
+  not find, and while the fallback is in use a note says the stops are limited and when CTA last
+  heard from the bus (the newest `tmstmp`).
+- Following by id is still asked first on every refresh, so the screen goes back to it on its own.
+
 ### Bus detours (Bus Tracker v3 `getdetours`)
 
 The bus arrivals screen also asks `/busdetours?route=&direction=` and turns the detours in force
@@ -626,7 +646,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
@@ -657,7 +677,8 @@ Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); fav
 - `GET /busroutes` — All CTA bus routes
 - `GET /busroutedirections?route={id}` — Directions for a route, each `{ id, name }` (v3); `BusService` also accepts v2's `{ dir }` from older localStorage
 - `GET /busroutestops?route={id}&direction={id}` — Stops for a route/direction (the direction's v3 id)
-- `GET /busstoparrivals?stopId={id}` — Real-time arrival predictions for a stop
+- `GET /busstoparrivals?stopId={ids}` — Real-time arrival predictions for a stop, or up to ten (comma list) for the follow fallback
+- `GET /buspatterns?route={id}` — The route's stop patterns in route order (v3 `getpatterns`); the app keeps them for a day
 - `GET /busfollow?vehicleId={id}` — Track a specific bus
 - `GET /busdetours?route={id}&direction={id}` — Bus Tracker v3 detours (both optional; `direction` needs `route`), unwrapped to `{ dtrs }`; Cloudflare caches CTA's answer for five minutes
 

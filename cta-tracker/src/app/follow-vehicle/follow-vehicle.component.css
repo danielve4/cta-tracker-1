@@ -193,3 +193,17 @@ a.prediction-row:focus-visible {
     transform: rotate(360deg) scale(1);
   }
 }
+
+/* Said once, above the list, while the stops come from the fallback rather than from the bus. */
+.fallback-note {
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+
+.message {
+  color: var(--text-secondary);
+  line-height: 1.4;
+  padding: 12px 0;
+}

@@ -140,7 +140,10 @@ describe('busHeadwayGroups', () => {
       ['delayed', 'DLY', null],
       ['', '', 'Short trip, may end early']
     ]);
-    expect(panel.arrivals[0].link).toEqual({ commands: ['/follow', '1'], queryParams: { from: 1917 } });
+    expect(panel.arrivals[0].link).toEqual({
+      commands: ['/follow', '1'],
+      queryParams: { from: 1917, rt: '22', dir: 'Northbound', des: 'Howard' }
+    });
   });
 });
 
