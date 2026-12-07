@@ -1,12 +1,15 @@
 import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ThemeService } from './theme.service';
-import { ambientGround, ambientPage } from './ambient/ambient';
+import { ambientGround } from './ambient/ambient';
+import { AMBIENT_DEMOS, ambientDemo } from './ambient/styles';
 
 /** Whether the page drifts through a colour for each month. On unless the rider turned it off. */
 export const AMBIENT_MONTHS_KEY = 'ambient-months';
 /** Whether the sun's light crosses the page through the day. On unless the rider turned it off. */
 export const AMBIENT_DAYLIGHT_KEY = 'ambient-daylight';
+/** Which background demo is shown (`ambient/styles/index.ts`). */
+export const AMBIENT_STYLE_KEY = 'ambient-style';
 
 /** How often the light is worked out again: the sun moves about 2.5 degrees in ten minutes. */
 const TICK_MS = 10 * 60_000;
@@ -23,6 +26,10 @@ export class AmbientService {
 
   readonly months = signal<boolean>(this.load(AMBIENT_MONTHS_KEY));
   readonly daylight = signal<boolean>(this.load(AMBIENT_DAYLIGHT_KEY));
+  /** The background demo being tried. */
+  readonly style = signal<string>(this.loadStyle());
+  readonly demos = AMBIENT_DEMOS;
+
   /** An instant to show instead of now, from Settings' preview; not saved. */
   readonly previewAt = signal<number | null>(null);
 
@@ -44,7 +51,8 @@ export class AmbientService {
         this.theme.ambient.set(null);
         return;
       }
-      this.theme.ambient.set(ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }));
+      const demo = ambientDemo(this.style());
+      this.theme.ambient.set(demo.page(this.at(), this.theme.resolvedTheme(), { months, daylight }));
     });
   }
 
@@ -77,6 +85,17 @@ export class AmbientService {
   toggleDaylight(): void {
     this.daylight.update(on => !on);
     this.store(AMBIENT_DAYLIGHT_KEY, this.daylight());
+  }
+
+  setStyle(id: string): void {
+    this.style.set(ambientDemo(id).id);
+    if (this.isBrowser) {
+      localStorage.setItem(AMBIENT_STYLE_KEY, this.style());
+    }
+  }
+
+  private loadStyle(): string {
+    return ambientDemo(this.isBrowser ? localStorage.getItem(AMBIENT_STYLE_KEY) : null).id;
   }
 
   private store(key: string, on: boolean): void {

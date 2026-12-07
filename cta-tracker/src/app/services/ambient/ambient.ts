@@ -10,7 +10,7 @@
 import { Rgb, cssRgb, relativeLuminance } from '../art/art-paint';
 import { wallThroughPlaster } from '../art/gallery-ground';
 import { seedFrom } from '../texture/seeded-random';
-import { plasterTexture } from '../texture/surface-texture';
+import { Ink, plasterTexture } from '../texture/surface-texture';
 
 export type AmbientTheme = 'dark' | 'light';
 
@@ -248,6 +248,60 @@ export interface AmbientOptions {
   daylight: boolean;
 }
 
+export interface AmbientMoment {
+  ms: number;
+  theme: AmbientTheme;
+  options: AmbientOptions;
+  day: ChicagoDay;
+  weights: MonthWeights;
+  sun: SunPosition;
+  /** The sun's light, or null when Daylight is off. */
+  light: Daylight | null;
+  /** How far the night deepens the ground (OKLCH lightness, 0 or below); already in `ground`. */
+  nightShift: number;
+  /** The ground the plain month colours paint: the month blend (or neutral), the night's shade in it. */
+  ground: Oklab;
+  /** Which way a style's marks go: light marks on the dark theme, dark ones on the light. */
+  ink: Ink;
+}
+
+/** One CSS background layer a style adds. `repeat` defaults to `repeat`, `size` to `auto`, `position` to `0% 0%`. */
+export interface AmbientLayer {
+  image: string;
+  repeat?: string;
+  size?: string;
+  position?: string;
+}
+
+/**
+ * A background style: a way of drawing the ground beyond its colour. Every hook is optional; a style
+ * with none is the plain month colours and daylight. Styles live in `ambient/styles/`, one file each,
+ * and are listed in `ambient/styles/index.ts`, which is what Settings offers.
+ */
+export interface AmbientStyle {
+  /** Stable id, saved under `ambient-style`. */
+  id: string;
+  /** What Settings calls it. */
+  name: string;
+  /** One line on what changes, for Settings. */
+  about: string;
+  /** Replaces the ground colour. It must stay inside the luminance bounds; ambient.spec.ts checks every style. */
+  ground?(moment: AmbientMoment): Oklab;
+  /** Replaces the sun's wash (a CSS image, or null for none). Left out: the usual wash. */
+  wash?(moment: AmbientMoment): string | null;
+  /** Layers drawn between the wash and the plaster, top first. Keep their marks faint. */
+  layers?(moment: AmbientMoment): AmbientLayer[];
+  /** Replaces the plaster (a CSS image that tiles, or null for none). Left out: the usual plaster. */
+  plaster?(moment: AmbientMoment): string | null;
+}
+
+/** The plain month colours and daylight: no hooks. */
+export const PLAIN_STYLE: AmbientStyle = {
+  id: 'months',
+  name: 'Colour Only',
+  about: 'The month colours and the day\'s light, nothing else'
+};
+
 export interface AmbientGround {
   /** The flat ground colour, also used for the browser's bars. */
   colour: string;
@@ -263,29 +317,36 @@ const NEUTRAL: Record<AmbientTheme, Oklab> = {
   light: { l: GROUND.light.l, a: 0, b: 0 }
 };
 
-/** The page's ground at an instant. Pure: the same instant and theme always give the same ground. */
-export function ambientGround(ms: number, theme: AmbientTheme, options: AmbientOptions): AmbientGround {
-  const weights = monthWeights(chicagoDay(ms));
+/** Everything a style may draw from, for an instant. Pure. */
+export function ambientMoment(ms: number, theme: AmbientTheme, options: AmbientOptions): AmbientMoment {
+  const day = chicagoDay(ms);
+  const weights = monthWeights(day);
   const sun = sunPosition(ms);
   const light = options.daylight ? daylight(sun) : null;
-  const shift = light ? NIGHT_SHIFT[theme] * light.night : 0;
+  const nightShift = light ? NIGHT_SHIFT[theme] * light.night : 0;
+  const ground = options.months
+    ? monthBlend(weights.from, weights.to, weights.t, theme, nightShift)
+    : { ...NEUTRAL[theme], l: NEUTRAL[theme].l + nightShift };
+  return { ms, theme, options, day, weights, sun, light, nightShift, ground, ink: theme === 'dark' ? 'light' : 'dark' };
+}
 
-  let ground: Oklab;
-  if (options.months) {
-    ground = monthBlend(weights.from, weights.to, weights.t, theme, shift);
-  } else {
-    ground = { ...NEUTRAL[theme], l: NEUTRAL[theme].l + shift };
+/** The usual sun's wash for a moment: a soft radial light from where the sun is, or null. */
+export function sunWash({ light, theme }: AmbientMoment): string | null {
+  if (!light || light.strength <= 0.01) {
+    return null;
   }
+  const { r, g, b } = oklabToRgb(washColour(light, theme));
+  const alpha = (LIGHT_ALPHA[theme] * light.strength).toFixed(3);
+  return `radial-gradient(ellipse 130% ${light.reach}% at ${light.x}% 0%, `
+    + `rgba(${r}, ${g}, ${b}, ${alpha}), rgba(${r}, ${g}, ${b}, 0) 100%)`;
+}
 
-  let wash: string | null = null;
-  if (light && light.strength > 0.01) {
-    const { r, g, b } = oklabToRgb(washColour(light, theme));
-    const alpha = (LIGHT_ALPHA[theme] * light.strength).toFixed(3);
-    wash = `radial-gradient(ellipse 130% ${light.reach}% at ${light.x}% 0%, `
-      + `rgba(${r}, ${g}, ${b}, ${alpha}), rgba(${r}, ${g}, ${b}, 0) 100%)`;
-  }
-
-  return { colour: hex(oklabToRgb(ground)), light: wash, weights, sun };
+/** The page's ground at an instant. Pure: the same instant, theme and style always give the same ground. */
+export function ambientGround(ms: number, theme: AmbientTheme, options: AmbientOptions, style: AmbientStyle = PLAIN_STYLE): AmbientGround {
+  const moment = ambientMoment(ms, theme, options);
+  const ground = style.ground ? style.ground(moment) : moment.ground;
+  const light = style.wash ? style.wash(moment) : sunWash(moment);
+  return { colour: hex(oklabToRgb(ground)), light, weights: moment.weights, sun: moment.sun };
 }
 
 /** Luminance of a ground colour under the wash at full strength (alpha over the flat colour). */
@@ -300,34 +361,65 @@ export function washedLuminance(ground: Rgb, wash: Rgb, alpha: number): number {
  */
 export const PLASTER_STRENGTH = 0.5;
 
-/** What <html> wears: the same three things the arrivals wall hands ThemeService. */
+/** What <html> wears: the same things the arrivals wall hands ThemeService, plus each layer's size and position. */
 export interface AmbientPage {
   /** The ground as seen through its plaster, flat: what iOS paints its bars and strips with. */
   colour: string;
   /** The ground itself, for the surfaces that are tinted to match it. */
   ground: string;
-  /** CSS images, top first: the sun's wash, the plaster, then the ground's own paint. */
+  /** CSS images, top first: the sun's wash, the style's layers, the plaster, then the ground's own paint. */
   texture: string;
   /** One background-repeat per layer in `texture`. */
   repeat: string;
+  /** One background-size per layer in `texture`; every layer is `auto` when left out. */
+  size?: string;
+  /** One background-position per layer in `texture`; every layer at `0% 0%` when left out. */
+  position?: string;
 }
 
 /**
- * The page for an instant. The plaster is the arrivals wall's, seeded by the month, so its marks
+ * The page for an instant. The usual plaster is the arrivals wall's, seeded by the month, so its marks
  * change once a month along with everything else and the rest of the app reads as the same building.
  */
-export function ambientPage(ms: number, theme: AmbientTheme, options: AmbientOptions): AmbientPage {
-  const { colour, light } = ambientGround(ms, theme, options);
-  const { year, month } = chicagoDay(ms);
-  const plaster = plasterTexture(seedFrom(`ambient-${year}-${month}`), theme === 'dark' ? 'light' : 'dark', PLASTER_STRENGTH);
-  const rgb = hexToRgb(colour);
-  const layers = [plaster, `linear-gradient(${colour}, ${colour})`];
-  const repeat = ['repeat', 'repeat'];
+export function ambientPage(ms: number, theme: AmbientTheme, options: AmbientOptions, style: AmbientStyle = PLAIN_STYLE): AmbientPage {
+  const moment = ambientMoment(ms, theme, options);
+  const { colour, light } = ambientGround(ms, theme, options, style);
+  const { year, month } = moment.day;
+  const plaster = style.plaster
+    ? style.plaster(moment)
+    : plasterTexture(seedFrom(`ambient-${year}-${month}`), moment.ink, PLASTER_STRENGTH);
+
+  const layers: AmbientLayer[] = [];
   if (light) {
-    layers.unshift(light);
-    repeat.unshift('no-repeat');
+    layers.push({ image: light, repeat: 'no-repeat' });
   }
-  return { colour: cssRgb(wallThroughPlaster(rgb, theme, PLASTER_STRENGTH)), ground: colour, texture: layers.join(', '), repeat: repeat.join(', ') };
+  layers.push(...(style.layers?.(moment) ?? []));
+  if (plaster) {
+    layers.push({ image: plaster });
+  }
+  layers.push({ image: `linear-gradient(${colour}, ${colour})` });
+
+  const rgb = hexToRgb(colour);
+  return {
+    colour: cssRgb(wallThroughPlaster(rgb, theme, PLASTER_STRENGTH)),
+    ground: colour,
+    texture: layers.map(l => l.image).join(', '),
+    repeat: layers.map(l => l.repeat ?? 'repeat').join(', '),
+    size: layers.map(l => l.size ?? 'auto').join(', '),
+    position: layers.map(l => l.position ?? '0% 0%').join(', ')
+  };
+}
+
+// ---- Calendar helpers for styles ----
+
+/** Days since January 1st (0 to 365) of a Chicago date. */
+export function dayOfYear({ year, month, day }: ChicagoDay): number {
+  return dayIndex(year, month, day) - dayIndex(year, 1, 1);
+}
+
+/** 0 on January 15th, 1 on July 16th and back: how far into summer a day is, moving a step a day. */
+export function summerness(date: ChicagoDay): number {
+  return (1 - Math.cos((2 * Math.PI * (dayOfYear(date) - 14)) / 365)) / 2;
 }
 
 export function hexToRgb(value: string): Rgb {
