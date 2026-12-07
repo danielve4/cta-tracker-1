@@ -321,9 +321,13 @@ export function connectionSentence(leg: TripLeg, connection: Connection): string
   return `Catch the ${formatClockTime(connection.option.boardEpochMs)} ${routeLabel(leg)} at ${leg.boardName}, ${confidenceWord(connection.confidence)}, ${spare}.`;
 }
 
-/** `No Blue Line listed after 9:20 PM yet.` CTA lists vehicles only so far ahead. */
+/**
+ * `No Blue Line at Clark/Lake you can make is listed yet. You get there about 9:20 PM.` Says what
+ * the rule needs, not "after 9:20", because a vehicle a few seconds past that time can be listed
+ * and still leave no margin (`MIN_TRANSFER_MARGIN_MIN`). CTA lists vehicles only so far ahead.
+ */
 export function noConnectionSentence(leg: TripLeg, readyAtMs: number): string {
-  return `No ${routeLabel(leg)} at ${leg.boardName} listed after ${formatClockTime(readyAtMs)} yet.`;
+  return `No ${routeLabel(leg)} at ${leg.boardName} you can make is listed yet. You get there about ${formatClockTime(readyAtMs)}.`;
 }
 
 export function walkSentence(minutes: number, toName: string): string {

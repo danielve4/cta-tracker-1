@@ -155,7 +155,7 @@ describe('wording', () => {
   });
 
   it('says when nothing is listed yet', () => {
-    expect(noConnectionSentence(train, T0 + 15 * MIN)).toBe('No Brown Line at Belmont listed after 9:15 PM yet.');
+    expect(noConnectionSentence(train, T0 + 15 * MIN)).toBe('No Brown Line at Belmont you can make is listed yet. You get there about 9:15 PM.');
   });
 });
 
