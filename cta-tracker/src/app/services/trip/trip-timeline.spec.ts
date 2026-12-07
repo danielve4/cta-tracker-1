@@ -111,6 +111,20 @@ describe('tripTimeline on the way', () => {
   });
 });
 
+describe('tripTimeline while waiting at the stop', () => {
+  it('keeps the rider at the stop with the picked vehicle, and chains the connection from where it gets them off', () => {
+    const ride = { tripId: 't', legIndex: 0, vehicleId: 'b2', startedAt: T0, waiting: true, boardAt: T0 + 9 * MIN };
+    const line = tripTimeline(2, [firstLeg, secondLeg], walks, ride, null, T0);
+    expect(line.you).toEqual({ at: 'stop', leg: 0 });
+    expect(line.legs[0].state).toBe('upcoming');
+    expect(line.legs[0].vehicleId).toBe('b2');
+    expect(line.legs[0].boardable).toBe(true);
+    // Off at 21, ready at 23: r3 at 26 is the first with a minute spare.
+    expect(line.legs[1].vehicleId).toBe('r3');
+    expect(line.arrivalEpochMs).toBe(T0 + 39 * MIN);
+  });
+});
+
 describe('rideFraction', () => {
   it('runs by time and never sits right on a stop', () => {
     expect(rideFraction(T0, T0 + 10 * MIN, T0 + 5 * MIN)).toBeCloseTo(0.5);

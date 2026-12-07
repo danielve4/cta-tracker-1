@@ -112,10 +112,7 @@
         @switch (l.plan.state) {
           @case ('riding') {
             <p class="ride-note">
-              {{ l.leg.mode === 'bus' ? 'Bus' : 'Run' }} #{{ l.plan.vehicleId }}
-              @if (l.plan.stopsLeft !== null) {
-                <span>, {{ stopsLeftWord(l.plan.stopsLeft) }}</span>
-              }
+              {{ l.leg.mode === 'bus' ? 'Bus' : 'Run' }} #{{ l.plan.vehicleId }}{{ l.plan.stopsLeft !== null ? ', ' + stopsLeftWord(l.plan.stopsLeft) : '' }}
             </p>
             <span class="ride-actions">
               <button class="text-button" (click)="gotOff()">I got off</button>
@@ -123,7 +120,18 @@
             </span>
           }
           @case ('upcoming') {
-            @if (l.times.length) {
+            @if (l.waiting) {
+              <p class="ride-note">
+                Waiting for {{ l.leg.mode === 'bus' ? 'bus' : 'run' }} #{{ l.plan.vehicleId }}
+              </p>
+              @if (l.alightUnknown) {
+                <p class="ride-note">Its time at {{ l.leg.alightName }} is not listed yet.</p>
+              }
+              <span class="ride-actions">
+                <button class="text-button" (click)="onItNow()">I'm on it</button>
+                <button class="text-button" (click)="notOnIt()">Not taking it</button>
+              </span>
+            } @else if (l.times.length) {
               <div class="times" role="group" [attr.aria-label]="'Which ' + l.label">
                 @for (t of l.times; track t.option.vehicleId) {
                   <button class="time" [attr.aria-pressed]="t.picked" [attr.data-status]="t.option.status"
@@ -137,7 +145,7 @@
                 <p class="ride-note">Its time at {{ l.leg.alightName }} is not listed yet.</p>
               }
               <button class="board-button" (click)="board(l.index, l.plan.vehicleId!)">
-                I'm on the {{ l.boardClock }}
+                {{ l.boardNow ? "I'm on the" : "I'll take the" }} {{ l.boardClock }}
               </button>
             } @else if (l.loading) {
               <p class="ride-note">Asking CTA</p>

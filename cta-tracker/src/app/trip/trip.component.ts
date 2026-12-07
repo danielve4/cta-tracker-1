@@ -9,7 +9,7 @@ import { FavoritesService } from '../services/favorites.service';
 import { formatClockTime } from '../services/arrival-time';
 import { browserStorage } from '../services/prediction/safe-storage';
 import {
-  ActiveRide, LIKELY_MARGIN_MIN, LegOption, MIN_TRANSFER_MARGIN_MIN, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
+  ActiveRide, LIKELY_MARGIN_MIN, LegOption, MIN_TRANSFER_MARGIN_MIN, boardsNow, waitIsOver, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
   ownWalk, readActiveRide, routeLabel, stopsWord, tripStory, tripWalks, withWalk
 } from '../services/trip/trip';
 import { StripKind, TimelineLeg, tripStrip, tripTimeline } from '../services/trip/trip-timeline';
@@ -68,6 +68,10 @@ interface LegLine {
   alightUnknown: boolean;
   /** A later leg that cannot be planned yet: its next few times at the stop, as words. */
   listed: string;
+  /** The rider picked this leg's vehicle and is waiting for it at the stop. */
+  waiting: boolean;
+  /** The planned vehicle is at the stop: the button says the rider is on it, not that they will take it. */
+  boardNow: boolean;
 }
 
 /** One piece of the strip under the arrival time. */
@@ -138,6 +142,10 @@ export class TripComponent {
     if (i > ride.legIndex) {
       return true;
     }
+    // Waiting for a vehicle: its stop's arrivals say when it comes, and that it has gone by.
+    if (i === ride.legIndex && ride.waiting && ride.alightedAt === undefined) {
+      return true;
+    }
     // The leg being ridden: only to find the vehicle at the alight stop when following it fails.
     return i === ride.legIndex && ride.alightedAt === undefined && this.followMissing();
   }
@@ -160,7 +168,7 @@ export class TripComponent {
 
   private readonly ridingLeg = computed(() => {
     const ride = this.ride();
-    return ride && ride.alightedAt === undefined ? this.legs()[ride.legIndex] : undefined;
+    return ride && ride.alightedAt === undefined && !ride.waiting ? this.legs()[ride.legIndex] : undefined;
   });
 
   /** The leg being ridden right now, or null. */
@@ -210,6 +218,26 @@ export class TripComponent {
     return leg.mode === 'bus'
       ? busAlightFromArrivals(resource.value() as BustimeResponse, leg, ride.vehicleId, received, this.clock.now())
       : trainAlightFromArrivals(resource.value() as TrainApiResponse, leg, ride.vehicleId, received);
+  });
+
+  /** While waiting: the vehicle as the boarding stop lists it, null once it is not listed there. */
+  private readonly waitingAtBoard = computed<number | null | undefined>(() => {
+    const ride = this.ride();
+    if (!ride?.waiting || ride.alightedAt !== undefined) {
+      return undefined;
+    }
+    const leg = this.legs()[ride.legIndex];
+    const resource = this.stopsResources[ride.legIndex];
+    if (!leg || !resource?.hasValue() || resource.isLoading()) {
+      return undefined;
+    }
+    // The alight helpers find a vehicle at a leg's alight stop; asked about the boarding stop instead.
+    const atBoard = { ...leg, alightId: leg.boardId };
+    const received = this.stopsReceived[ride.legIndex]();
+    const found = leg.mode === 'bus'
+      ? busAlightFromArrivals(resource.value() as BustimeResponse, atBoard, ride.vehicleId, received, this.clock.now())
+      : trainAlightFromArrivals(resource.value() as TrainApiResponse, atBoard, ride.vehicleId, received);
+    return found ? found.alightEpochMs : null;
   });
 
   /** The last time the ridden vehicle was predicted at the alight stop; kept when the prediction drops off. */
@@ -300,6 +328,8 @@ export class TripComponent {
           .sort((a, b) => a.boardEpochMs - b.boardEpochMs).slice(0, 3).map(option => formatClockTime(option.boardEpochMs))
         : [];
       const listed = soon.length ? `Leaving ${leg.boardName} at ${listWords(soon)}` : '';
+      const ride = this.ride();
+      const waiting = !!ride?.waiting && ride.alightedAt === undefined && ride.legIndex === index;
       return {
         index, leg, plan,
         label: routeLabel(leg),
@@ -325,7 +355,9 @@ export class TripComponent {
         loading: plan.state === 'upcoming' && !!resource && resource.isLoading() && !resource.hasValue(),
         failed: plan.state === 'upcoming' && !!resource?.error() && !resource.hasValue(),
         alightUnknown: plan.state === 'upcoming' && !!plan.vehicleId && !Number.isFinite(plan.alightEpochMs),
-        listed
+        listed,
+        waiting,
+        boardNow: boardsNow(plan, now)
       };
     });
   });
@@ -385,6 +417,26 @@ export class TripComponent {
       }
     }));
 
+    // Waiting for a vehicle: keep its time at the stop, and once the stop no longer lists it and that
+    // time has come, it has left with the rider on it.
+    effect(() => {
+      const atBoard = this.waitingAtBoard();
+      const ride = this.ride();
+      if (atBoard === undefined || !ride?.waiting) {
+        return;
+      }
+      const now = this.clock.now();
+      if (atBoard !== null) {
+        if (Math.abs((ride.boardAt ?? NaN) - atBoard) >= 30_000 || ride.boardAt === undefined) {
+          this.saveRide({ ...ride, boardAt: atBoard });
+        }
+        return;
+      }
+      if (waitIsOver(false, ride.boardAt, now)) {
+        this.onItNow();
+      }
+    });
+
     // Remember where the ridden vehicle was due at the alight stop; once CTA stops listing it there
     // and that time has come, the rider is off.
     effect(() => {
@@ -425,7 +477,10 @@ export class TripComponent {
     });
   }
 
-  /** "I'm on this": the rider says which vehicle they are riding on this leg. */
+  /**
+   * "I'm on this" or "I'll take this": the rider says which vehicle they ride on this leg. One that is
+   * not at the stop yet is waited for, so the line keeps them at the stop until it has come.
+   */
   board(legIndex: number, vehicleId: string): void {
     const trip = this.trip();
     if (!trip) {
@@ -433,7 +488,22 @@ export class TripComponent {
     }
     this.lastAlight.set(null);
     this.chosen.set(null);
-    this.saveRide({ tripId: trip.id, legIndex, vehicleId, startedAt: Date.now() });
+    const now = Date.now();
+    const option = this.legOptions()[legIndex]?.find(o => o.vehicleId === vehicleId);
+    const waiting = !!option && !boardsNow(option, now);
+    this.saveRide(waiting
+      ? { tripId: trip.id, legIndex, vehicleId, startedAt: now, waiting: true, boardAt: option.boardEpochMs }
+      : { tripId: trip.id, legIndex, vehicleId, startedAt: now });
+  }
+
+  /** The vehicle waited for has come (or the rider says it has): from now on they are riding it. */
+  onItNow(): void {
+    const ride = this.ride();
+    if (!ride?.waiting) {
+      return;
+    }
+    this.lastAlight.set(null);
+    this.saveRide({ tripId: ride.tripId, legIndex: ride.legIndex, vehicleId: ride.vehicleId, startedAt: Date.now() });
   }
 
   /** "I got off": ends the ride on this leg now, whatever CTA says. */

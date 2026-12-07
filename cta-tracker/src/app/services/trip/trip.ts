@@ -276,6 +276,42 @@ export interface ActiveRide {
   startedAt: number;
   /** Set once the vehicle has reached where the rider gets off: when it got there. */
   alightedAt?: number;
+  /**
+   * The rider has picked this vehicle but it has not reached their stop yet: they are still waiting
+   * for it. It turns into the ride once CTA stops listing it at the boarding stop and its time there
+   * has come, or when the rider says they are on it.
+   */
+  waiting?: boolean;
+  /** While waiting: when the vehicle was last due at the boarding stop. */
+  boardAt?: number;
+}
+
+/** A vehicle due this soon (or marked due) is at the stop: the rider can be on it now. */
+export const BOARD_NOW_MS = 60_000;
+
+/** Whether picking this vehicle means the rider is on it now, or will wait for it. */
+export function boardsNow(option: Pick<LegOption, 'boardEpochMs' | 'status'>, now: number): boolean {
+  return option.status === 'due' || !Number.isFinite(option.boardEpochMs) || option.boardEpochMs - now <= BOARD_NOW_MS;
+}
+
+/**
+ * While waiting for a vehicle: whether it has left the boarding stop with the rider on it. CTA stops
+ * listing a vehicle at a stop once it has gone by, so it has when it is no longer listed there and
+ * its last known time there has come (a minute's slack for a prediction that drops off early).
+ */
+export function waitIsOver(listedAtBoard: boolean, lastBoardAt: number | undefined, now: number): boolean {
+  if (listedAtBoard) {
+    return false;
+  }
+  return lastBoardAt === undefined || !Number.isFinite(lastBoardAt) || now >= lastBoardAt - BOARD_NOW_MS;
+}
+
+/** The vehicle the rider is waiting for, from what is listed, or as last known when it is not. */
+export function waitingOption(ride: ActiveRide, options: readonly LegOption[]): LegOption {
+  return options.find(o => o.vehicleId === ride.vehicleId) ?? {
+    vehicleId: ride.vehicleId, boardEpochMs: ride.boardAt ?? NaN, alightEpochMs: NaN,
+    status: '', headsign: '', scheduled: false
+  };
 }
 
 /** A ride older than this is over, whatever it says. */
@@ -420,6 +456,27 @@ export function tripStory(
   const r = ride.legIndex;
   const leg = legs[r];
   const last = r === legs.length - 1;
+
+  if (ride.waiting && ride.alightedAt === undefined) {
+    const option = waitingOption(ride, legOptions[r] ?? []);
+    const vehicle = `${Number.isFinite(option.boardEpochMs) ? `${formatClockTime(option.boardEpochMs)} ` : ''}${routeLabel(leg)}`;
+    const minutes = Math.round((option.boardEpochMs - now) / 60_000);
+    const lead = !Number.isFinite(option.boardEpochMs) || minutes <= 1
+      ? `The ${vehicle} you are waiting for is due at ${leg.boardName}.`
+      : `Waiting for the ${vehicle} at ${leg.boardName}, in ${minutes} min.`;
+    const lines: string[] = Number.isFinite(option.alightEpochMs)
+      ? [`Off at ${leg.alightName} ${formatClockTime(option.alightEpochMs)}.`]
+      : [];
+    if (last) {
+      return {
+        lead, lines: Number.isFinite(option.alightEpochMs) ? [arriveSentence(trip, option.alightEpochMs)] : [],
+        arrivalEpochMs: option.alightEpochMs, done: false, nextLeg: r
+      };
+    }
+    lines.push(walkSentence(walks[r] ?? 0, legs[r + 1].boardName));
+    const rest = chainSentences(trip, r + 1, option.alightEpochMs + (walks[r] ?? 0) * 60_000, legOptions, walks);
+    return { lead, lines: [...lines, ...rest.lines], arrivalEpochMs: rest.arrivalEpochMs, done: false, nextLeg: r };
+  }
 
   if (ride.alightedAt !== undefined) {
     if (last) {

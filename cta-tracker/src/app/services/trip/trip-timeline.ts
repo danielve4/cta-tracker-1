@@ -3,7 +3,8 @@
 // in trip.ts. Angular-free and unit-tested.
 
 import {
-  ActiveRide, Confidence, Connection, LIKELY_MARGIN_MIN, LegOption, OptionStatus, RideProgress, pickConnection
+  ActiveRide, Confidence, Connection, LIKELY_MARGIN_MIN, LegOption, OptionStatus, RideProgress, pickConnection,
+  waitingOption
 } from './trip';
 
 export type LegState = 'upcoming' | 'riding' | 'done';
@@ -115,6 +116,17 @@ export function tripTimeline(
     legs.push({ ...(option ? fromOption(emptyLeg('upcoming'), option) : emptyLeg('upcoming')), boardable: true });
     readyAt = option ? option.alightEpochMs + walkMs(0) : NaN;
     start = 1;
+  } else if (ride.waiting && ride.alightedAt === undefined) {
+    // Picked but not there yet: the rider is still at the stop, and the leg is planned on that vehicle.
+    const r = ride.legIndex;
+    for (let i = 0; i < r; i++) {
+      legs.push(emptyLeg('done'));
+    }
+    const option = waitingOption(ride, legOptions[r] ?? []);
+    legs.push({ ...fromOption(emptyLeg('upcoming'), option), boardable: true });
+    you = { at: 'stop', leg: r };
+    readyAt = option.alightEpochMs + walkMs(r);
+    start = r + 1;
   } else {
     const r = ride.legIndex;
     for (let i = 0; i < r; i++) {

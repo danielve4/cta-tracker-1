@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LegOption, Trip, TripLeg, clampWalk, connectionSentence, defaultTripName, isTrip, newTripId,
   noConnectionSentence, pickConnection, planFrom, plansForFirstLeg, readActiveRide, routeLabel,
-  splitFavorites, transferWalk, walkMinutesFor, withWalk, RIDE_EXPIRY_MS
+  splitFavorites, transferWalk, walkMinutesFor, withWalk, RIDE_EXPIRY_MS, boardsNow, waitIsOver, waitingOption
 } from './trip';
 
 const MIN = 60_000;
@@ -219,5 +219,47 @@ describe('the story at the top', () => {
     const { tripStory } = await import('./trip');
     expect(tripStory(trip, [[], []], [3], null, null, T0).lead)
       .toBe('No #22 bus listed at Clark & Division that gets to Clark & Belmont yet.');
+  });
+
+  it('waiting for a vehicle that is not at the stop yet: the wait leads, then the ride and the rest', async () => {
+    const { tripStory } = await import('./trip');
+    const ride = { tripId: 't1', legIndex: 0, vehicleId: 'bus1', startedAt: T0, waiting: true, boardAt: T0 + 4 * MIN };
+    const story = tripStory(trip, options, [3], ride, null, T0);
+    expect(story.lead).toBe('Waiting for the 9:04 PM #22 bus at Clark & Division, in 4 min.');
+    expect(story.lines).toEqual([
+      'Off at Clark & Belmont 9:12 PM.',
+      'Walk 3 min to Belmont.',
+      'Catch the 9:18 PM Brown Line at Belmont, likely, 3 min to spare.',
+      'Arrive at Clark/Lake 9:34 PM.'
+    ]);
+    expect(story.done).toBe(false);
+    expect(story.nextLeg).toBe(0);
+    expect(tripStory(trip, options, [3], ride, null, T0 + 3.5 * MIN).lead)
+      .toBe('The 9:04 PM #22 bus you are waiting for is due at Clark & Division.');
+  });
+});
+
+describe('waiting for a vehicle', () => {
+  it('boards now only when the vehicle is due or about a minute out', () => {
+    expect(boardsNow(option('a', 9, 20), T0)).toBe(false);
+    expect(boardsNow(option('a', 1, 20), T0)).toBe(true);
+    expect(boardsNow(option('a', 5, 20, { status: 'due' }), T0)).toBe(true);
+    expect(boardsNow(option('a', NaN, 20), T0)).toBe(true);
+  });
+
+  it('is over once the stop stops listing the vehicle and its time has come, never while it is listed', () => {
+    expect(waitIsOver(true, T0, T0 + 5 * MIN)).toBe(false);
+    expect(waitIsOver(false, T0 + 9 * MIN, T0)).toBe(false);
+    expect(waitIsOver(false, T0 + 9 * MIN, T0 + 8.5 * MIN)).toBe(true);
+    expect(waitIsOver(false, undefined, T0)).toBe(true);
+  });
+
+  it('keeps the picked vehicle as last known when it drops out of the list', () => {
+    const ride = { tripId: 't1', legIndex: 0, vehicleId: 'bus2', startedAt: T0, waiting: true, boardAt: T0 + 6 * MIN };
+    expect(waitingOption(ride, [option('bus2', 7, 15)]).boardEpochMs).toBe(T0 + 7 * MIN);
+    const kept = waitingOption(ride, [option('bus1', 4, 12)]);
+    expect(kept.vehicleId).toBe('bus2');
+    expect(kept.boardEpochMs).toBe(T0 + 6 * MIN);
+    expect(kept.alightEpochMs).toBeNaN();
   });
 });
