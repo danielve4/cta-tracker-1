@@ -9,7 +9,7 @@ import { FavoritesService } from '../services/favorites.service';
 import { formatClockTime } from '../services/arrival-time';
 import { browserStorage } from '../services/prediction/safe-storage';
 import {
-  ActiveRide, LIKELY_MARGIN_MIN, LegOption, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
+  ActiveRide, LIKELY_MARGIN_MIN, LegOption, MIN_TRANSFER_MARGIN_MIN, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
   ownWalk, readActiveRide, routeLabel, stopsWord, tripStory, tripWalks, withWalk
 } from '../services/trip/trip';
 import { StripKind, TimelineLeg, tripStrip, tripTimeline } from '../services/trip/trip-timeline';
@@ -291,11 +291,12 @@ export class TripComponent {
       // when that is not timed yet, at least after the leg before leaves.
       const before = timeline.legs[index - 1];
       const walkMs = (this.walks()[index - 1] ?? 0) * 60_000;
-      const readyAt = Number.isFinite(before?.alightEpochMs) ? before.alightEpochMs + walkMs
+      // The same one-minute margin the pick asks for, so a listed time is always one the rider can make.
+      const readyAt = Number.isFinite(before?.alightEpochMs) ? before.alightEpochMs + walkMs + MIN_TRANSFER_MARGIN_MIN * 60_000
         : Number.isFinite(before?.boardEpochMs) ? before.boardEpochMs : -Infinity;
       const earliest = Math.max(now - 60_000, readyAt);
       const soon = unplanned
-        ? [...options[index]].filter(option => option.boardEpochMs > earliest)
+        ? [...options[index]].filter(option => option.boardEpochMs >= earliest)
           .sort((a, b) => a.boardEpochMs - b.boardEpochMs).slice(0, 3).map(option => formatClockTime(option.boardEpochMs))
         : [];
       const listed = soon.length ? `Leaving ${leg.boardName} at ${listWords(soon)}` : '';
