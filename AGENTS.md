@@ -295,6 +295,14 @@ Angular-free and unit-tested in `services/ambient/ambient.ts`.
   `ambient.spec.ts` checks it. Switches: `ambient-months`, `ambient-daylight` (both default on, in
   `PRESERVED_KEYS`). Settings' preview sliders set `previewAt`, which is never saved and is cleared
   when Settings closes.
+- **Demo styles** (`services/ambient/styles/`): Settings → Background offers every entry of
+  `AMBIENT_DEMOS` (`styles/index.ts`), saved under `ambient-style`. A demo is
+  `{ id, name, about?, page(ms, theme, options) }` returning an `AmbientPage`, whose `repeat`, `size`
+  and `position` have one value per layer. Hook styles (`AmbientStyle`: `ground`, `wash`, `layers`,
+  `plaster`) become demos through `fromStyle`, with the usual wash, plaster and fill around them. Each
+  style is one file, so dropping a demo is deleting its file and its line in `index.ts`.
+  `styles.spec.ts` keeps every demo's ground inside the luminance bounds. These are demos for the
+  owner to compare; all but the one picked are meant to go.
 
 ### Bus changes (Bus Tracker v3 `dyn`)
 

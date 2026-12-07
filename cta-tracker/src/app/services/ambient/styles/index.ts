@@ -6,7 +6,10 @@
 // through `fromStyle`, which runs them through `ambientPage` with the usual wash, plaster and fill.
 
 import { AmbientOptions, AmbientPage, AmbientStyle, AmbientTheme, PLAIN_STYLE, ambientPage } from '../ambient';
+import { DRIFTING_LINES_STYLE } from './drifting-lines';
 import { MONTH_MOTIFS_STYLE } from './month-motifs';
+import { RISING_TIDE_STYLE } from './rising-tide';
+import { SEASONAL_GRAIN_STYLE } from './seasonal-grain';
 
 export interface AmbientDemo {
   /** Stable id, saved under `ambient-style`. */
@@ -32,7 +35,10 @@ export function fromStyle(style: AmbientStyle): AmbientDemo {
 /** What Settings lists, in order. The first is the default. */
 export const AMBIENT_DEMOS: readonly AmbientDemo[] = [
   fromStyle(PLAIN_STYLE),
-  fromStyle(MONTH_MOTIFS_STYLE)
+  fromStyle(MONTH_MOTIFS_STYLE),
+  fromStyle(DRIFTING_LINES_STYLE),
+  fromStyle(RISING_TIDE_STYLE),
+  fromStyle(SEASONAL_GRAIN_STYLE)
 ];
 
 export const DEFAULT_AMBIENT_DEMO = AMBIENT_DEMOS[0].id;
