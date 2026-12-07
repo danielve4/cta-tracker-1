@@ -26,6 +26,7 @@ base URL (`environment.ctaBaseURL`).
 | `GET /trainstoparrivals?stopId=40570,40790` | `ttarrivals.aspx?mapid=` (up to four ids) |
 | `GET /trainfollow?vehicleId=1225` | `ttfollow.aspx?runnumber=` |
 | `GET /traindata` | The station and line list from the Cloud Run function `node/` used |
+| `GET /busschedule?stopId=1932&limit=4` | A stop's next scheduled buses (not live), from the-cta-tracker's `getBusSchedule` Firebase function; the app asks only when a stop has no live arrivals |
 | `GET /busdetours?route=22&direction=Northbound` | v3 `getdetours` (`rt`, `rtdir`; both optional) |
 | `GET /trainpositions?lines=Red,Blue` | `ttpositions.aspx?rt=` (up to eight lines) |
 | `GET /gtfsrt?feed=vehicles&routes=Red` | GTFS Realtime `VehiclePositions.pb`, `TripUpdates.pb` or `ServiceAlerts.pb`, decoded to JSON (`src/gtfs-rt.ts`) and narrowed to up to ten route ids |

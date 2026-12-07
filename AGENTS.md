@@ -304,6 +304,20 @@ keeps only this bus (`services/bus-follow-fallback.ts`, Angular-free, unit-teste
   heard from the bus (the newest `tmstmp`).
 - Following by id is still asked first on every refresh, so the screen goes back to it on its own.
 
+### Scheduled buses (when nothing is live)
+
+When Bus Tracker has nothing live at a stop (an error such as "No arrival times", or no
+predictions left after invalidated trips are dropped), the bus arrivals screen asks
+`/busschedule?stopId=` and shows the stop's next departures from CTA's timetable as Stacked
+Headway panels in which every row is `scheduled` (pencil, `SCH`, "Scheduled time, not live") and
+links nowhere, under a note saying these are CTA's scheduled times, not live tracking, and that a bus can still show up live before them. A departure more than an hour out (`CLOCK_ONLY_AFTER_MS`) shows its clock time and day (Today, Tomorrow, a weekday) instead of a minute count; its `HeadwayArrival.day` is what switches the panel's hero and ETA column to that. It is never asked while a live
+bus is listed, and the live panels replace it on the next refresh that has one. A failed fetch or
+an unknown stop leaves CTA's own message. The timetable comes from the scheduled GTFS refresh in
+the separate `danielve4/the-cta-tracker` repo (Firebase functions, project `bus-train-tracker-cta`),
+which saves each bus stop's departures to Firestore; its `getBusSchedule` function answers with
+absolute instants, so the app does no time zone maths. The Worker passes the call through with
+no caching. The logic is in `services/bus-schedule.ts` (Angular-free, unit-tested).
+
 ### Bus detours (Bus Tracker v3 `getdetours`)
 
 The bus arrivals screen also asks `/busdetours?route=&direction=` and turns the detours in force
@@ -686,7 +700,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
@@ -720,6 +734,7 @@ Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); fav
 - `GET /busstoparrivals?stopId={ids}` — Real-time arrival predictions for a stop, or up to ten (comma list) for the follow fallback
 - `GET /buspatterns?route={id}` — The route's stop patterns in route order (v3 `getpatterns`); the app keeps them for a day
 - `GET /busfollow?vehicleId={id}` — Track a specific bus
+- `GET /busschedule?stopId={id}&limit={1-10}` — The stop's next scheduled departures (`{ known, departures: [{ rt, rtdir, des, at }] }`), passed through from the Firebase `getBusSchedule` function; asked only when nothing is live
 - `GET /busdetours?route={id}&direction={id}` — Bus Tracker v3 detours (both optional; `direction` needs `route`), unwrapped to `{ dtrs }`; Cloudflare caches CTA's answer for five minutes
 
 ### Train

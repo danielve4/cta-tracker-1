@@ -26,12 +26,18 @@ export interface HeadwayArrival {
   note: string | null;
   /** How far the vehicle still is, already worded; empty when unknown. */
   distance: string;
-  /** Where tapping the arrival goes: a router link and its query params. */
-  link: { commands: readonly unknown[]; queryParams: Record<string, string | number> };
+  /** Where tapping the arrival goes: a router link and its query params. Null for a timetable row, which no vehicle stands behind. */
+  link: { commands: readonly unknown[]; queryParams: Record<string, string | number> } | null;
   /** What a screen reader hears. */
   ariaLabel: string;
   /** Set only for a train predicted to reach the rider's chosen destination. */
   destination?: { name: string; epochMs: number; rideMinutes: number };
+  /**
+   * Set for a timetable departure over an hour away, where a minute count stops meaning anything:
+   * the first arrival shows its clock time large with this day under it ("Tomorrow"), and
+   * `countdown` holds the short day for the table ("TMRW").
+   */
+  day?: string;
 }
 
 export interface HeadwayPanelGroup {

@@ -99,6 +99,24 @@ describe('train calls go to Train Tracker 1.0', () => {
     expect(upstream.mock.calls[0][0]).toBe('https://getcomprehensivectadata-nzqfu6lp7a-uc.a.run.app/');
     expect(await response.text()).toBe('{"lines":[]}');
   });
+
+  it('passes a stop\'s scheduled buses through, with or without a limit', async () => {
+    const upstream = upstreamAnswering('{"departures":[]}');
+    const response = await handleRequest(get('/busschedule?stopId=1932&limit=3'), ENV, upstream);
+    await handleRequest(get('/busschedule?stopId=1932'), ENV, upstream);
+
+    expect(upstream.mock.calls[0][0]).toBe('https://us-central1-bus-train-tracker-cta.cloudfunctions.net/getBusSchedule?stopId=1932&limit=3');
+    expect(upstream.mock.calls[0][1]).toEqual({ cache: 'no-store' });
+    expect(upstream.mock.calls[1][0]).toBe('https://us-central1-bus-train-tracker-cta.cloudfunctions.net/getBusSchedule?stopId=1932');
+    expect(await response.text()).toBe('{"departures":[]}');
+  });
+
+  it('refuses a scheduled-bus request with a bad stop or limit', async () => {
+    const upstream = upstreamAnswering('{}');
+    expect((await handleRequest(get('/busschedule'), ENV, upstream)).status).toBe(400);
+    expect((await handleRequest(get('/busschedule?stopId=1932&limit=11'), ENV, upstream)).status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  });
 });
 
 describe('no caching anywhere', () => {

@@ -28,11 +28,16 @@
             <a class="arrival-link hw-hero"
                [attr.data-status]="hero.status"
                [attr.aria-label]="hero.ariaLabel"
-               [routerLink]="hero.link.commands"
-               [queryParams]="hero.link.queryParams">
+               [routerLink]="hero.link?.commands ?? null"
+               [queryParams]="hero.link?.queryParams">
               <span class="hw-hero-main">
-                <span class="hw-big">{{ countdownDigits(hero.countdown) }}</span><span class="hw-unit">MIN</span>
-                <span class="hw-hero-clock">{{ clock(hero.arrivalEpochMs) }}</span>
+                @if (hero.day; as day) {
+                  <span class="hw-big hw-big-clock">{{ clock(hero.arrivalEpochMs) }}</span>
+                  <span class="hw-hero-clock">{{ day }}</span>
+                } @else {
+                  <span class="hw-big">{{ countdownDigits(hero.countdown) }}</span><span class="hw-unit">MIN</span>
+                  <span class="hw-hero-clock">{{ clock(hero.arrivalEpochMs) }}</span>
+                }
                 @if (heroDistance(hero); as distance) {
                   <span class="hw-dest hw-hero-meta">{{ distance }}</span>
                 }
@@ -88,9 +93,9 @@
                   <a class="arrival-link hw-row"
                      [attr.data-status]="arrival.status"
                      [attr.aria-label]="arrival.ariaLabel"
-                     [routerLink]="arrival.link.commands"
-                     [queryParams]="arrival.link.queryParams">
-                    <span class="hw-row-eta">{{ arrival.countdown }}</span>
+                     [routerLink]="arrival.link?.commands ?? null"
+                     [queryParams]="arrival.link?.queryParams">
+                    <span class="hw-row-eta" [class.hw-row-day]="arrival.day">{{ arrival.countdown }}</span>
                     <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}@if (arrival.flag) {<span class="hw-row-flag">{{ arrival.flag }}</span>}</span>
                     <span class="hw-row-gap" [class.wide]="gap !== null && gap >= wideGapMin">{{ gap === null ? '' : '+' + gap }}</span>
                     @if (showsDestination(panel, arrival) || arrival.destination || arrival.note) {
@@ -115,8 +120,8 @@
                   <a class="arrival-link hw-row"
                      data-status="canceled"
                      [attr.aria-label]="arrival.ariaLabel"
-                     [routerLink]="arrival.link.commands"
-                     [queryParams]="arrival.link.queryParams">
+                     [routerLink]="arrival.link?.commands ?? null"
+                     [queryParams]="arrival.link?.queryParams">
                     <span class="hw-row-eta">{{ arrival.countdown }}</span>
                     <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}</span>
                     <span class="hw-row-gap">CXL</span>
@@ -131,5 +136,5 @@
     }
   </div>
   <p class="hw-foot">* Δ = minutes after the {{ vehicle() }} before</p>
-  <p class="hw-foot hw-foot-src">SRC: {{ vehicle() === 'bus' ? 'CTA_BUS_TRACKER_API' : 'CTA_TRAIN_TRACKER_API' }}</p>
+  <p class="hw-foot hw-foot-src">SRC: {{ source() ?? (vehicle() === 'bus' ? 'CTA_BUS_TRACKER_API' : 'CTA_TRAIN_TRACKER_API') }}</p>
 }

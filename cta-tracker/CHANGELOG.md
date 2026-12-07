@@ -4,6 +4,11 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.14.0 (2026-12-07)
+- When no bus is being tracked to a stop yet, its arrivals now show the next buses from CTA's schedule instead of only "No arrival times". They are drawn in pencil, marked Scheduled, and replaced by live times as soon as a bus is tracked.
+- A line above those times says plainly that they are CTA's schedule, not live tracking, and that a bus can still show up live before them.
+- A scheduled bus more than an hour away shows its time and day, such as 6:14 AM Tomorrow, instead of a long minute count.
+
 ## 1.13.1 (2026-12-07)
 
 - The installed app on iPhone looks as it did before 1.13.0 again, with the stop's wall all the way to the bottom of the screen instead of a flat band under the menu. Safari keeps the full-screen wall.

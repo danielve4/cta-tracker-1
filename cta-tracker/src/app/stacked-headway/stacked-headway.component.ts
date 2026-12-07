@@ -56,6 +56,8 @@ export class StackedHeadwayComponent {
   readonly refreshing = input(false);
   /** "train" or "bus": only the footnote's wording changes. */
   readonly vehicle = input<'train' | 'bus'>('train');
+  /** The footnote's source line, when it is not the vehicle's live tracker (a timetable). */
+  readonly source = input<string | null>(null);
 
   protected readonly prefs = inject(DisplayPreferencesService);
 
