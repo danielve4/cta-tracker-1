@@ -284,8 +284,15 @@ export class TripComponent {
         }
       }
       const unplanned = plan.state === 'upcoming' && !plan.vehicleId && !plan.boardable && index > 0;
+      // Only what leaves after the rider could be there: once off the leg before and walked over, or
+      // when that is not timed yet, at least after the leg before leaves.
+      const before = timeline.legs[index - 1];
+      const walkMs = (this.walks()[index - 1] ?? 0) * 60_000;
+      const readyAt = Number.isFinite(before?.alightEpochMs) ? before.alightEpochMs + walkMs
+        : Number.isFinite(before?.boardEpochMs) ? before.boardEpochMs : -Infinity;
+      const earliest = Math.max(now - 60_000, readyAt);
       const soon = unplanned
-        ? [...options[index]].filter(option => option.boardEpochMs > now - 60_000)
+        ? [...options[index]].filter(option => option.boardEpochMs > earliest)
           .sort((a, b) => a.boardEpochMs - b.boardEpochMs).slice(0, 3).map(option => formatClockTime(option.boardEpochMs))
         : [];
       const listed = soon.length ? `Leaving ${leg.boardName} at ${listWords(soon)}` : '';
@@ -322,16 +329,24 @@ export class TripComponent {
   /** The whole trip from now as one row: waits, rides and walks, each as long as it takes. */
   readonly strip = computed<StripPiece[]>(() => {
     const legs = this.legs();
-    return tripStrip(this.timeline(), this.walks(), this.clock.now()).map(segment => {
+    const segments = tripStrip(this.timeline(), this.walks(), this.clock.now());
+    const grows = segments.map(segment =>
+      Math.max(segment.kind === 'wait' ? 1 : 2, (segment.endMs - segment.startMs) / 60_000));
+    const total = grows.reduce((sum, grow) => sum + grow, 0) || 1;
+    return segments.map((segment, i) => {
       const leg = legs[segment.leg];
       const ride = segment.kind === 'ride';
+      // A label needs room: the route's name on a ride a fifth of the strip or more, the glyph alone
+      // on a shorter one, and a walk's glyph only when it is not a sliver.
+      const share = grows[i] / total;
+      const glyph = ride ? (leg.mode === 'bus' ? TRIP_GLYPHS.bus : TRIP_GLYPHS.train) : TRIP_GLYPHS.walk;
       return {
         kind: segment.kind,
-        grow: Math.max(segment.kind === 'wait' ? 1 : 2, (segment.endMs - segment.startMs) / 60_000),
+        grow: grows[i],
         color: ride ? this.legColor(leg) : 'var(--text-tertiary)',
         known: segment.known,
-        label: ride ? (leg.mode === 'bus' ? leg.route : routeLabel(leg).replace(/ Line$/, '')) : '',
-        glyph: ride ? (leg.mode === 'bus' ? TRIP_GLYPHS.bus : TRIP_GLYPHS.train) : segment.kind === 'walk' ? TRIP_GLYPHS.walk : ''
+        label: ride && share >= 0.2 ? (leg.mode === 'bus' ? leg.route : routeLabel(leg).replace(/ Line$/, '')) : '',
+        glyph: segment.kind === 'wait' || (segment.kind === 'walk' && share < 0.1) || share < 0.06 ? '' : glyph
       };
     });
   });
