@@ -262,6 +262,7 @@ html {
      toolbar and in an overscroll (the page runs there with viewport-fit=cover). */
   background-color: var(--page-ground, var(--background));
   background-image: var(--page-texture, none);
+  background-repeat: var(--page-repeat, repeat);
   font-family: -apple-system, "SF Pro Display", "SF Pro Text", ".SFNSText-Regular", system-ui, Helvetica, sans-serif;
   font-size: 1.125em;
   line-height: 1.35em;
@@ -272,6 +273,16 @@ html {
               background-color var(--duration-medium) var(--ease-standard);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* The ambient ground (AmbientService): the month's colour, its plaster and the day's light are
+   painted on <html> like the arrivals wall. On the dark theme the cards take the month's colour
+   too, a shade lighter, so they do not read as grey patches on a tinted wall. The light theme's
+   white cards sit on it like paper and keep their white. */
+html[data-ambient][data-theme="dark"] {
+  --surface-card: color-mix(in oklab, var(--ambient-ground), white 5%);
+  --surface-card-hover: color-mix(in oklab, var(--ambient-ground), white 8%);
+  --surface: color-mix(in oklab, var(--ambient-ground), white 7%);
 }
 
 body {

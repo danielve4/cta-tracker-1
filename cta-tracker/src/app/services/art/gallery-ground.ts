@@ -45,9 +45,9 @@ export function galleryGround(
  * The wall under its plaster as one flat colour: the paint with the plaster's average coat of ink
  * (black on the light theme, white on the dark) laid over it.
  */
-export function wallThroughPlaster(wall: Rgb, theme: GalleryTheme): Rgb {
+export function wallThroughPlaster(wall: Rgb, theme: GalleryTheme, strength = 1): Rgb {
   const marks = theme === 'dark' ? 'light' : 'dark';
-  const cover = PLASTER_COVER[marks];
+  const cover = PLASTER_COVER[marks] * strength;
   const ink = marks === 'light' ? 255 : 0;
   const mix = (c: number) => Math.round(c * (1 - cover) + ink * cover);
   return { r: mix(wall.r), g: mix(wall.g), b: mix(wall.b) };

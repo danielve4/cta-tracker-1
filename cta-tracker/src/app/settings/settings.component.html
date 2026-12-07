@@ -12,6 +12,61 @@
   </div>
 </section>
 
+<!-- Background -->
+<section class="cols-4 settings-section">
+  <h2 class="section-title">Background</h2>
+  <p class="section-description">Every month has its own colour and a faint pattern, both taken from Chicago that month: shelf ice in January, prairie grass in August, fir sprigs in December. The background moves a little closer to the next month each day, so it never jumps. On top, the sun crosses the screen through the day: morning light comes in from the right, the lake side, and evening light from the left. All of it is kept faint; the arrivals screens still paint their own wall.</p>
+  <div class="settings-row">
+    <div class="settings-row-label">
+      <span class="settings-row-title">Months</span>
+      <span class="settings-row-subtitle">{{ ambient.months() ? monthLine() : 'Off' }}</span>
+    </div>
+    <app-toggle-switch
+      [checked]="ambient.months()"
+      label="Month colours and patterns"
+      (toggled)="ambient.toggleMonths()" />
+  </div>
+  <div class="settings-row">
+    <div class="settings-row-label">
+      <span class="settings-row-title">Daylight</span>
+      <span class="settings-row-subtitle">{{ ambient.daylight() ? daylightLine() : 'Off' }}</span>
+    </div>
+    <app-toggle-switch
+      [checked]="ambient.daylight()"
+      label="Daylight"
+      (toggled)="ambient.toggleDaylight()" />
+  </div>
+  <div class="settings-subrow">
+    <span class="settings-row-title">The Year</span>
+    <div class="year-strip" role="img" aria-label="The twelve month colours, January to December, shown stronger than the background wears them">
+      @for (swatch of swatches(); track swatch.name) {
+        <span class="year-swatch" [style.background-color]="swatch.colour" [attr.title]="swatch.name"></span>
+      }
+      <span class="year-marker" [style.left]="yearMarker()"></span>
+    </div>
+    <div class="year-months" aria-hidden="true">
+      <span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span>
+    </div>
+  </div>
+  <div class="settings-subrow">
+    <span class="settings-row-title">Try Another Day</span>
+    <span class="settings-row-subtitle">{{ previewLabel() }}</span>
+    <label class="preview-slider">
+      <span>Day</span>
+      <input type="range" min="0" max="364" step="1" [value]="previewDay()"
+             (input)="setPreviewDay($any($event.target).value)" aria-label="Days from today" />
+    </label>
+    <label class="preview-slider">
+      <span>Time</span>
+      <input type="range" min="0" max="1425" step="15" [value]="previewMinute()"
+             (input)="setPreviewMinute($any($event.target).value)" aria-label="Time of day" />
+    </label>
+    @if (ambient.previewAt() !== null) {
+      <button type="button" class="settings-btn" (click)="backToNow()">Back to Now</button>
+    }
+  </div>
+</section>
+
 <!-- Arrivals -->
 <section class="cols-4 settings-section">
   <h2 class="section-title">Arrivals</h2>

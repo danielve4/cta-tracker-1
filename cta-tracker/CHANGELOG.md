@@ -4,6 +4,12 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.15.0 (2026-12-07)
+- Every screen without its own wall now has a faint textured background whose colour comes from the month: shelf ice in January, river green in March, lake turquoise in June, rust in October, and so on. It moves a little closer to the next month every day, so it never jumps.
+- Each month also has a faint pattern of its own, drawn from Chicago that month: cracked shelf ice in January, ripples on the river in March, prairie grass in August, fir sprigs in December. Next month's pattern fades in a little each day as this one fades out.
+- On top of it, the sun crosses the screen through the day: warm morning light comes in from the right, the lake side, midday light is pale and from above, evening light comes from the left, and at night the background sits a shade darker.
+- Settings has a new Background section with a switch for the months and one for the daylight, the year's colours with a marker for today, and sliders to try any day and time.
+
 ## 1.14.0 (2026-12-07)
 - When no bus is being tracked to a stop yet, its arrivals now show the next buses from CTA's schedule instead of only "No arrival times". They are drawn in pencil, marked Scheduled, and replaced by live times as soon as a bus is tracked.
 - A line above those times says plainly that they are CTA's schedule, not live tracking, and that a bus can still show up live before them.

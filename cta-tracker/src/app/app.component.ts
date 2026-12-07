@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, inject, afterNextRender, PLATFORM_ID } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, afterNextRender, DestroyRef, PLATFORM_ID } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, Event, NavigationEnd, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
@@ -10,6 +10,7 @@ import { SessionService } from './services/prediction/session.service';
 import { StopViewTrackerService } from './services/prediction/stop-view-tracker.service';
 import { EventLogStore } from './services/prediction/event-log.store';
 import { AppUpdateService } from './services/app-update.service';
+import { AmbientService } from './services/ambient.service';
 
 @Component({
   selector: 'app-root',
@@ -34,6 +35,8 @@ export class AppComponent {
   private readonly predictor = inject(PredictorService);
   private readonly eventLog = inject(EventLogStore);
   private readonly appUpdate = inject(AppUpdateService);
+  private readonly ambient = inject(AmbientService);
+  private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
     // Restore the last visited route, but only when the document was launched from the
@@ -43,6 +46,7 @@ export class AppComponent {
     // may not have resolved the initial navigation yet at this point.
     afterNextRender(() => {
       this.appUpdate.start();
+      this.ambient.start(this.destroyRef);
       this.session.start();
       this.tracker.start();
       void this.eventLog.prune();
