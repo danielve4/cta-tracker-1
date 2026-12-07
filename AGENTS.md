@@ -307,8 +307,8 @@ Angular-free and unit-tested in `services/ambient/ambient.ts`.
   alone, null with Months off) over their own wall, which keeps its colour from the line's artwork.
   Bus arrivals have no line colour, so their room is `AmbientService.page` (exactly what the other
   screens wear, wash included); only with both switches off do they fall back to the artwork's wall.
-  Each screen binds `--wall-texture` (and the bus `--wall-repeat`) for the installed app's fixed
-  `.gallery-wall`, and hands the same images to `ThemeService.pageGround` for the browser.
+  Each screen binds the same images on the installed app's fixed `.gallery-wall` (inline, as
+  `arrivals-gallery.css` sits at its size budget) and hands them to `ThemeService.pageGround`.
 
 ### Bus changes (Bus Tracker v3 `dyn`)
 

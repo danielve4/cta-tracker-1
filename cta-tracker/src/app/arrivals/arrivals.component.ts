@@ -50,8 +50,6 @@ interface BusArrivalDisplay extends BusHeadwayInput {
     '[style.--paint]': 'paint()',
     '[style.--wall]': 'room().wall',
     '[style.--plaster]': 'ground().plaster',
-    '[style.--wall-texture]': 'room().texture',
-    '[style.--wall-repeat]': 'room().repeat',
     '[style.--linen]': 'ground().linen',
     '[style.--title-mark]': 'ground().titleMark'
   },

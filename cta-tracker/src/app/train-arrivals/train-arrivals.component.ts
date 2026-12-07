@@ -46,7 +46,6 @@ import { DestinationPickerComponent } from '../destination-picker/destination-pi
     '[style.--paint]': 'paint()',
     '[style.--wall]': 'ground().wall',
     '[style.--plaster]': 'ground().plaster',
-    '[style.--wall-texture]': 'wallTexture()',
     '[style.--linen]': 'ground().linen',
     '[style.--title-mark]': 'ground().titleMark'
   },
