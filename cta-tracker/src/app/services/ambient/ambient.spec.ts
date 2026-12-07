@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   AmbientTheme, LIGHT_ALPHA, MONTH_COLOURS, ambientGround, ambientPage, chicagoDay, daylight, daylightWords,
-  hexToRgb, monthBlend, monthWeights, monthWords, oklabToRgb, sunPosition, washColour, washedLuminance, yearPosition
+  hexToRgb, lineGroundStyle, monthBlend, monthWeights, monthWords, oklabToRgb, rgbToOklch, sunPosition, washColour, washedLuminance, yearPosition
 } from './ambient';
-import { DARK_GROUND_MAX_LUMINANCE, LIGHT_GROUND_MIN_LUMINANCE, relativeLuminance } from '../art/art-paint';
+import { DARK_GROUND_MAX_LUMINANCE, LIGHT_GROUND_MIN_LUMINANCE, LINE_COLOURS, relativeLuminance } from '../art/art-paint';
+import { MONTH_MOTIFS_STYLE } from './month-motifs';
 
 const DAY = 86_400_000;
 /** Noon in Chicago (18:00 UTC in winter, 17:00 in summer; either is close enough to noon here). */
@@ -154,5 +155,35 @@ describe('words', () => {
     expect(daylightWords({ elevation: -20, azimuth: 300 })).toMatch(/^Night/);
     expect(daylightWords({ elevation: 1, azimuth: 120 })).toMatch(/^Sunrise/);
     expect(daylightWords({ elevation: 1, azimuth: 240 })).toMatch(/^Sunset/);
+  });
+});
+
+describe('lineGroundStyle', () => {
+  const ms = Date.UTC(2026, 11, 7, 18);
+
+  it('keeps every line inside the arrivals wall\'s luminance bounds at any hour', () => {
+    for (const line of Object.values(LINE_COLOURS)) {
+      for (let hour = 0; hour < 24; hour += 3) {
+        const at = ms + hour * 3_600_000;
+        const dark = ambientPage(at, 'dark', { months: true, daylight: true }, lineGroundStyle(line));
+        const light = ambientPage(at, 'light', { months: true, daylight: true }, lineGroundStyle(line));
+        expect(relativeLuminance(hexToRgb(dark.ground))).toBeLessThanOrEqual(DARK_GROUND_MAX_LUMINANCE);
+        expect(relativeLuminance(hexToRgb(light.ground))).toBeGreaterThanOrEqual(LIGHT_GROUND_MIN_LUMINANCE);
+      }
+    }
+  });
+
+  it('takes the line\'s hue, not the month\'s', () => {
+    const red = rgbToOklch(hexToRgb(ambientPage(ms, 'light', { months: true, daylight: false }, lineGroundStyle(LINE_COLOURS['Red'])).ground));
+    const blue = rgbToOklch(hexToRgb(ambientPage(ms, 'light', { months: true, daylight: false }, lineGroundStyle(LINE_COLOURS['Blue'])).ground));
+    expect(Math.abs(red.h - rgbToOklch(LINE_COLOURS['Red']).h)).toBeLessThan(15);
+    expect(Math.abs(blue.h - rgbToOklch(LINE_COLOURS['Blue']).h)).toBeLessThan(15);
+  });
+
+  it('keeps the base style\'s pattern', () => {
+    const page = ambientPage(ms, 'dark', { months: true, daylight: false }, lineGroundStyle(LINE_COLOURS['G'], MONTH_MOTIFS_STYLE));
+    const plain = ambientPage(ms, 'dark', { months: true, daylight: false }, MONTH_MOTIFS_STYLE);
+    expect(page.repeat).toBe(plain.repeat);
+    expect(page.ground).not.toBe(plain.ground);
   });
 });

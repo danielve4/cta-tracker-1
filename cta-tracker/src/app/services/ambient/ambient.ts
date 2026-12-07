@@ -131,6 +131,20 @@ export function oklabToRgb({ l, a, b }: Oklab): Rgb {
   return { r, g, b: bl };
 }
 
+const toLinear = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+
+/** 8-bit sRGB to OKLCH: lightness, chroma and hue in degrees. */
+export function rgbToOklch({ r, g, b }: Rgb): { l: number; c: number; h: number } {
+  const [R, G, B] = [r, g, b].map(toLinear);
+  const l_ = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m_ = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s_ = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  const L = 0.2104542553 * l_ + 0.793617785 * m_ - 0.0040720468 * s_;
+  const a = 1.9779984951 * l_ - 2.428592205 * m_ + 0.4505937099 * s_;
+  const bb = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.808675766 * s_;
+  return { l: L, c: Math.hypot(a, bb), h: ((Math.atan2(bb, a) * 180) / Math.PI + 360) % 360 };
+}
+
 export const hex = ({ r, g, b }: Rgb) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
 
 /** A month's colour on a theme, as the page wears it on that month's 15th. */
@@ -288,6 +302,28 @@ export interface AmbientStyle {
 
 /** The plain month colours and daylight: no hooks. */
 export const PLAIN_STYLE: AmbientStyle = {};
+
+/**
+ * How much of the theme's ground chroma a train line's ground takes, against a line of this chroma.
+ * Lines are bolder than months, so a station reads as its line at a glance; Brown, the greyest line,
+ * comes out quietest and stays apart from Orange, which shares its hue.
+ */
+const LINE_REFERENCE_CHROMA = 0.12;
+const LINE_SHARE = { min: 0.7, max: 2 } as const;
+
+/**
+ * A style's ground painted in a train line's colour instead of the month's: the line's hue, at the
+ * theme's ground lightness (with the night's shade) and a chroma share that follows how bold the
+ * line is. Everything else, the wash, the month's pattern and the plaster, is the base style's.
+ */
+export function lineGroundStyle(line: Rgb, base: AmbientStyle = PLAIN_STYLE): AmbientStyle {
+  const { c, h } = rgbToOklch(line);
+  const share = Math.min(LINE_SHARE.max, Math.max(LINE_SHARE.min, c / LINE_REFERENCE_CHROMA));
+  return {
+    ...base,
+    ground: ({ theme, nightShift }) => oklch(GROUND[theme].l + nightShift, GROUND[theme].c * share, h)
+  };
+}
 
 export interface AmbientGround {
   /** The flat ground colour, also used for the browser's bars. */

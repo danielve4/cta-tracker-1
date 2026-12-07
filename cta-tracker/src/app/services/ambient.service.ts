@@ -1,8 +1,9 @@
 import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ThemeService } from './theme.service';
-import { AmbientPage, ambientGround, ambientMoment, ambientPage } from './ambient/ambient';
-import { MONTH_MOTIFS_STYLE, motifLayers } from './ambient/month-motifs';
+import { AmbientPage, ambientGround, ambientPage, lineGroundStyle } from './ambient/ambient';
+import { MONTH_MOTIFS_STYLE } from './ambient/month-motifs';
+import { Rgb } from './art/art-paint';
 
 /** Whether the page drifts through a colour and a pattern for each month. On unless the rider turned it off. */
 export const AMBIENT_MONTHS_KEY = 'ambient-months';
@@ -13,8 +14,8 @@ export const AMBIENT_DAYLIGHT_KEY = 'ambient-daylight';
 const TICK_MS = 10 * 60_000;
 
 /**
- * The page's ambient ground. Bus arrivals wear `page` as their room; train arrivals keep their own
- * wall and lay `motifs` over it, and their pageGround wins over this. Pure maths lives in `ambient/ambient.ts`; this only keeps the clock, the two switches and a
+ * The page's ambient ground. Bus arrivals wear `page` as their room and train arrivals wear
+ * `linePage`, the same thing in their line's colour; their pageGround wins over this. Pure maths lives in `ambient/ambient.ts`; this only keeps the clock, the two switches and a
  * preview instant for Settings, and hands the result to ThemeService.
  */
 @Injectable({ providedIn: 'root' })
@@ -48,16 +49,17 @@ export class AmbientService {
   });
 
   /**
-   * The month's pattern alone, as CSS images top first, or null with Months off. Train arrivals lay
-   * it over their own wall, which keeps the colour taken from the line's artwork.
+   * `page` with the ground in a train line's colour instead of the month's: the same pattern, light
+   * and plaster as every other screen. Null with both switches off, or for a line with no colour.
+   * Reads the signals, so a computed that calls it follows the clock, the switches and the theme.
    */
-  readonly motifs = computed<string | null>(() => {
-    if (!this.months()) {
-      return null;
-    }
-    const layers = motifLayers(ambientMoment(this.at(), this.theme.resolvedTheme(), { months: true, daylight: false }));
-    return layers.length ? layers.map(layer => layer.image).join(', ') : null;
-  });
+  linePage(line: Rgb | null | undefined): AmbientPage | null {
+    const months = this.months();
+    const daylight = this.daylight();
+    return line && (months || daylight)
+      ? ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, lineGroundStyle(line, MONTH_MOTIFS_STYLE))
+      : null;
+  }
 
   /** Off until AppComponent starts it after the first render, so the prerender stays neutral. */
   private readonly running = signal(false);

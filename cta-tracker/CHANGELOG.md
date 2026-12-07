@@ -5,7 +5,7 @@ in this format. Settings lists these entries under What's New, so write them for
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
 ## 1.16.0 (2026-12-07)
-- The arrivals screens now carry the month's faint pattern too. A train station keeps the wall colour it has now, matched to its line's artwork, with the pattern over it.
+- A train station's screen now wears the same background as the rest of the app, the month's pattern and the day's light, tinted in its line's colour: red at a Red Line stop, blue at a Blue Line stop.
 - A bus stop's screen now wears the same background as the rest of the app: the month's colour and pattern, and the day's light. Its artwork still hangs beside the stop's name.
 
 ## 1.15.0 (2026-12-07)

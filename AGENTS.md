@@ -303,12 +303,15 @@ Angular-free and unit-tested in `services/ambient/ambient.ts`.
   `AmbientStyle` (`layers` hook) that `AmbientService` hands `ambientPage`; it goes with the Months
   switch, and the drawings are seeded per month so a month looks the same every year. Marks stay
   faint (`ALPHA`), since text sits on them; `month-motifs.spec.ts` checks every month draws.
-- **On the arrivals screens** (owner's ask): train arrivals lay `AmbientService.motifs` (the pattern
-  alone, null with Months off) over their own wall, which keeps its colour from the line's artwork.
-  Bus arrivals have no line colour, so their room is `AmbientService.page` (exactly what the other
-  screens wear, wash included); only with both switches off do they fall back to the artwork's wall.
-  Each screen binds the same images on the installed app's fixed `.gallery-wall` (inline, as
-  `arrivals-gallery.css` sits at its size budget) and hands them to `ThemeService.pageGround`.
+- **On the arrivals screens** (owner's ask): both wear the same background as every other screen.
+  Bus arrivals have no line colour, so their room is `AmbientService.page` exactly. Train arrivals
+  wear `AmbientService.linePage`, the same page with the ground in the line's colour
+  (`lineGroundStyle` in `ambient.ts`: the line's OKLCH hue at the theme's ground lightness, its
+  chroma share following how bold the line is, kept inside the wall's luminance bounds;
+  `ambient.spec.ts` checks every line). Only with both switches off do they fall back to the
+  artwork's wall. Each screen binds the same images on the installed app's fixed `.gallery-wall`
+  (inline, as `arrivals-gallery.css` sits at its size budget) and hands them to
+  `ThemeService.pageGround`.
 
 ### Bus changes (Bus Tracker v3 `dyn`)
 
@@ -555,7 +558,8 @@ Things to know before changing any of it:
   `--plaster`, `--linen` and `--title-mark` (see `galleryGround` and `art-paint.ts`), and each row
   binds `--mark`. The stylesheet's own values for these are only what shows before the bindings
   land. Both screens read `ThemeService.resolvedTheme()` so the bound values match the theme.
-- **The wall is painted from the piece**, the way a gallery repaints a room for what hangs in it
+- **The wall is painted from the piece** only while both background switches are off (otherwise the
+  arrivals screens wear the ambient background; see Month Motifs), the way a gallery repaints a room for what hangs in it
   (`wallColour`): the work's hue and a share of its saturation at a lightness fixed per theme, so a
   grey work gives a near-neutral wall with no threshold to jump across. With art off the wall is
   bare. In a browser the wall is painted on `<html>`, and in the installed app on the fixed
