@@ -5,7 +5,22 @@
   <meta charset="utf-8">
   <title>CTArrivals</title>
   <base href="/">
-  <meta name="viewport" content="width=device-width,initial-scale=1.0,shrink-to-fit=no,viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,shrink-to-fit=no" />
+  <script>
+    // In a Safari tab the page runs under the status bar and the toolbar (viewport-fit=cover), so the
+    // arrivals wall reaches both ends. The installed app keeps the plain viewport: there iOS leaves a
+    // flat band over the home bar with cover on, so it gets the wall as a fixed element instead.
+    (function() {
+      var standalone = window.navigator.standalone === true ||
+        window.matchMedia('(display-mode: standalone)').matches;
+      if (standalone) {
+        document.documentElement.classList.add('standalone');
+      } else {
+        var v = document.querySelector('meta[name="viewport"]');
+        v.setAttribute('content', v.getAttribute('content') + ',viewport-fit=cover');
+      }
+    })();
+  </script>
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="CTArrivals">
   <meta name="apple-mobile-web-app-capable" content="yes">

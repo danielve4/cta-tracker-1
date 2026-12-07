@@ -49,10 +49,21 @@
 
 /*
  * ---- The wall: painted for the piece, rolled by hand. ----
- * Drawn on <html>, not here: each screen hands --wall and --plaster to ThemeService.pageGround,
- * because <html> is the only surface iOS Safari paints under its status bar and toolbar. A fixed
- * element stops at the bars and leaves them a flat band.
+ * In a browser it is drawn on <html>: each screen hands --wall and --plaster to
+ * ThemeService.pageGround, because <html> is the only surface iOS Safari paints under its status bar
+ * and toolbar. The installed app runs without viewport-fit=cover (see index.html), and there the
+ * wall is this fixed element, which fills its whole screen. In a browser it is an empty div.
  */
+:host-context(.standalone) .gallery-wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--wall);
+  background-image: var(--plaster);
+  /* The catalog lands a moment after the screen does; the wall takes its colour, it does not snap. */
+  transition: background-color 700ms var(--ease-standard);
+}
 
 /*
  * ---- The stop: lettered straight onto the wall, to the right of the piece, where a label goes. ----
@@ -291,6 +302,7 @@
 @keyframes refreshSpin { from { transform: rotate(0deg); } 50% { transform: rotate(200deg) scale(1.15); } to { transform: rotate(360deg) scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
+  :host-context(.standalone) .gallery-wall { transition: none; }
   .stop-label h2::after,
   .arrival-count::after,
   [data-status="due"] .arrival-count::after,

@@ -249,9 +249,14 @@ in `services/app-update/app-update.ts`.
 
 ### Edge to edge on iOS
 
-`index.html` sets `viewport-fit=cover` (and the installed app uses a `black-translucent` status
-bar), so the page runs under the status bar, the notch, Safari's toolbar and the home indicator.
-Two things keep that from looking cut off or covering anything:
+In a browser tab, a script in `index.html`'s head adds `viewport-fit=cover` to the viewport, so
+the page runs under the status bar, the notch, Safari's toolbar and the home indicator. The
+installed app (`navigator.standalone` or `display-mode: standalone`) keeps the plain viewport and
+gets the class `standalone` on `<html>` instead: with cover on, iOS left a flat band over the home
+bar there that no page paint reached. So in the installed app the arrivals wall is the fixed
+`.gallery-wall` element (shown only under `.standalone`), the safe-area insets are all 0, and
+everything below is for the browser. The installed app uses a `black-translucent` status bar
+either way. Things that keep the browser from looking cut off or covering anything:
 - The arrivals wall is painted on `<html>`, not on an element: `ThemeService.pageGround` carries
   the wall's colour and plaster (`ground().wall`, `ground().plaster`) into `--page-ground` and
   `--page-texture`, and the colour into the `theme-color` meta. The arrivals screens set it and
@@ -502,7 +507,8 @@ Things to know before changing any of it:
 - **The wall is painted from the piece**, the way a gallery repaints a room for what hangs in it
   (`wallColour`): the work's hue and a share of its saturation at a lightness fixed per theme, so a
   grey work gives a near-neutral wall with no threshold to jump across. With art off the wall is
-  bare. The wall is painted on `<html>` (see Edge to edge on iOS), not on an element.
+  bare. In a browser the wall is painted on `<html>`, and in the installed app on the fixed
+  `.gallery-wall` (see Edge to edge on iOS).
 - **The line's colour appears only as paint**: one brushstroke under the stop's name and one under
   each countdown, which stands free in ink. A train's paint is its line colour (`linePaint`); a bus
   has no line colour, so it takes the artwork's (`busPaint`), or slate when the work is a grey (most
