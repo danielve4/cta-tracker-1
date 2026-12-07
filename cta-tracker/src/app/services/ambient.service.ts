@@ -13,8 +13,8 @@ export const AMBIENT_DAYLIGHT_KEY = 'ambient-daylight';
 const TICK_MS = 10 * 60_000;
 
 /**
- * The page's ambient ground everywhere but the arrivals screens, which paint their own wall over
- * it. Pure maths lives in `ambient/ambient.ts`; this only keeps the clock, the two switches and a
+ * The page's ambient ground. Bus arrivals wear `page` as their room; train arrivals keep their own
+ * wall and lay `motifs` over it, and their pageGround wins over this. Pure maths lives in `ambient/ambient.ts`; this only keeps the clock, the two switches and a
  * preview instant for Settings, and hands the result to ThemeService.
  */
 @Injectable({ providedIn: 'root' })
