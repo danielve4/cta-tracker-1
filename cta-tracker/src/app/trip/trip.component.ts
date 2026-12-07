@@ -12,7 +12,7 @@ import {
   ActiveRide, LegOption, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
   ownWalk, readActiveRide, routeLabel, stopsWord, tripStory, tripWalks, withWalk
 } from '../services/trip/trip';
-import { TimelineLeg, tripTimeline } from '../services/trip/trip-timeline';
+import { StripKind, TimelineLeg, tripStrip, tripTimeline } from '../services/trip/trip-timeline';
 import { TRIP_GLYPHS } from './trip-glyphs';
 import {
   busAlightFromArrivals, busLegOptions, busRideProgress, trainAlightFromArrivals, trainLegOptions, trainRideProgress
@@ -68,6 +68,18 @@ interface LegLine {
   alightUnknown: boolean;
   /** A later leg that cannot be planned yet: its next few times at the stop, as words. */
   listed: string;
+}
+
+/** One piece of the strip under the arrival time. */
+interface StripPiece {
+  kind: StripKind;
+  /** Its share of the row: minutes, with a floor so a short walk still shows. */
+  grow: number;
+  color: string;
+  known: boolean;
+  /** A ride's route, short ("77", "Blue"), and its glyph. */
+  label: string;
+  glyph: string;
 }
 
 /** "7:31, 7:39 and 7:46". */
@@ -303,6 +315,23 @@ export class TripComponent {
         failed: plan.state === 'upcoming' && !!resource?.error() && !resource.hasValue(),
         alightUnknown: plan.state === 'upcoming' && !!plan.vehicleId && !Number.isFinite(plan.alightEpochMs),
         listed
+      };
+    });
+  });
+
+  /** The whole trip from now as one row: waits, rides and walks, each as long as it takes. */
+  readonly strip = computed<StripPiece[]>(() => {
+    const legs = this.legs();
+    return tripStrip(this.timeline(), this.walks(), this.clock.now()).map(segment => {
+      const leg = legs[segment.leg];
+      const ride = segment.kind === 'ride';
+      return {
+        kind: segment.kind,
+        grow: Math.max(segment.kind === 'wait' ? 1 : 2, (segment.endMs - segment.startMs) / 60_000),
+        color: ride ? this.legColor(leg) : 'var(--text-tertiary)',
+        known: segment.known,
+        label: ride ? (leg.mode === 'bus' ? leg.route : routeLabel(leg).replace(/ Line$/, '')) : '',
+        glyph: ride ? (leg.mode === 'bus' ? TRIP_GLYPHS.bus : TRIP_GLYPHS.train) : segment.kind === 'walk' ? TRIP_GLYPHS.walk : ''
       };
     });
   });

@@ -163,3 +163,62 @@ export function tripTimeline(
   const last = legs[legCount - 1];
   return { legs, arrivalEpochMs: last ? last.alightEpochMs : NaN, you };
 }
+
+// ── The trip as one strip ──
+
+export type StripKind = 'wait' | 'ride' | 'walk';
+
+export interface StripSegment {
+  kind: StripKind;
+  /** The leg a ride is on, or the leg a wait or walk leads to. */
+  leg: number;
+  startMs: number;
+  endMs: number;
+  /** False when the segment's end is not known yet; it is drawn at a nominal length. */
+  known: boolean;
+}
+
+/** How long a segment whose end is not known is drawn, in minutes. */
+export const UNKNOWN_SEGMENT_MIN = 8;
+
+/**
+ * The trip from now to the end as one row of segments, in time order: waiting for a vehicle, riding
+ * it, walking to the next stop. Built from the timeline and the walks, so it agrees with the line.
+ * Once a time is unknown, everything after it is drawn at a nominal length.
+ */
+export function tripStrip(timeline: Timeline, walks: readonly number[], now: number): StripSegment[] {
+  const segments: StripSegment[] = [];
+  const legCount = timeline.legs.length;
+  let at = now;
+  let known = true;
+  const push = (kind: StripKind, leg: number, endMs: number) => {
+    const ok = known && Number.isFinite(endMs);
+    if (!ok) {
+      known = false;
+    }
+    const end = ok ? Math.max(endMs, at) : at + UNKNOWN_SEGMENT_MIN * 60_000;
+    if (end > at || !ok) {
+      segments.push({ kind, leg, startMs: at, endMs: end, known: ok });
+    }
+    at = end;
+  };
+
+  for (let k = 0; k < legCount; k++) {
+    const leg = timeline.legs[k];
+    if (leg.state === 'done') {
+      const walkingNow = timeline.you.at === 'walk' && timeline.you.leg === k;
+      if (walkingNow && k < legCount - 1) {
+        push('walk', k + 1, leg.alightEpochMs + (walks[k] ?? 0) * 60_000);
+      }
+      continue;
+    }
+    if (leg.state === 'upcoming') {
+      push('wait', k, leg.boardEpochMs);
+    }
+    push('ride', k, leg.alightEpochMs);
+    if (k < legCount - 1) {
+      push('walk', k + 1, at + (walks[k] ?? 0) * 60_000);
+    }
+  }
+  return segments;
+}

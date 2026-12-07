@@ -16,6 +16,40 @@
 .hero-arrive { display: flex; align-items: baseline; gap: 10px; }
 .hero-label { color: var(--text-secondary); font-size: 18px; font-weight: 700; }
 .hero-time { font-family: var(--numeral-font); font-size: 44px; font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; }
+/* The whole trip as one strip, each piece as long as it takes: a wait is a hairline, a ride is a
+   bar in its route's colour with the route above it, a walk is dots. */
+.strip { display: flex; align-items: flex-end; gap: 3px; margin-top: 14px; height: 40px; }
+.piece { position: relative; flex-basis: 0; min-width: 6px; height: 2px; background: var(--piece); }
+.piece[data-kind="ride"] { height: 10px; border-radius: 5px; }
+.piece[data-kind="walk"] {
+  height: 4px;
+  background: radial-gradient(circle, var(--text-tertiary) 1.6px, transparent 2px) left center / 8px 4px repeat-x;
+}
+.piece.unknown { opacity: 0.45; }
+.piece[data-kind="ride"].unknown { background: repeating-linear-gradient(90deg, var(--piece) 0 8px, transparent 8px 12px); }
+.piece-label {
+  position: absolute;
+  left: 0;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  color: var(--piece);
+  font-size: 14px;
+  font-weight: 900;
+}
+.piece[data-kind="walk"] .piece-label { bottom: 10px; color: var(--text-secondary); }
+.piece-label svg { width: 18px; height: 18px; }
+.strip-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-family: var(--numeral-font);
+  font-size: 13px;
+  font-weight: 700;
+}
 .hero-lead { color: var(--text-secondary); font-size: 16px; font-weight: 600; line-height: 1.35; margin-top: 4px; }
 
 .ride-title { font-size: 16px; font-weight: 700; line-height: 1.3; }

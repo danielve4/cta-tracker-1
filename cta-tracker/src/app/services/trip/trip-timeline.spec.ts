@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LegOption } from './trip';
-import { rideFraction, tripTimeline } from './trip-timeline';
+import { rideFraction, tripStrip, tripTimeline } from './trip-timeline';
 
 const MIN = 60_000;
 const T0 = new Date(2026, 11, 7, 21, 0).getTime();
@@ -117,5 +117,24 @@ describe('rideFraction', () => {
     expect(rideFraction(T0, T0 + 10 * MIN, T0 - MIN)).toBe(0.08);
     expect(rideFraction(T0, T0 + 10 * MIN, T0 + 20 * MIN)).toBe(0.92);
     expect(rideFraction(T0, NaN, T0)).toBe(0.08);
+  });
+});
+
+describe('tripStrip', () => {
+  it('lays the trip out in time order from now', () => {
+    const line = tripTimeline(2, [firstLeg, secondLeg], walks, null, null, T0);
+    const strip = tripStrip(line, walks, T0);
+    expect(strip.map(s => [s.kind, s.leg, (s.startMs - T0) / MIN, (s.endMs - T0) / MIN])).toEqual([
+      ['wait', 0, 0, 4], ['ride', 0, 4, 16], ['walk', 1, 16, 18], ['wait', 1, 18, 20], ['ride', 1, 20, 33]
+    ]);
+    expect(strip.every(s => s.known)).toBe(true);
+  });
+
+  it('draws everything after an unknown time at a nominal length', () => {
+    const far = [{ ...option('b9', 26, 0), alightEpochMs: NaN }];
+    const strip = tripStrip(tripTimeline(2, [far, secondLeg], walks, null, null, T0), walks, T0);
+    expect(strip.map(s => [s.kind, s.known])).toEqual([
+      ['wait', true], ['ride', false], ['walk', false], ['wait', false], ['ride', false]
+    ]);
   });
 });
