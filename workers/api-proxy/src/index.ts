@@ -26,7 +26,7 @@ const TRAIN_URL = 'https://lapi.transitchicago.com/api/1.0';
 const TRAIN_DATA_URL = 'https://getcomprehensivectadata-nzqfu6lp7a-uc.a.run.app/';
 // A stop's next scheduled buses, from CTA's GTFS schedule, which the same Firebase project saves
 // twice a month (the-cta-tracker's functions). Not a CTA API, and not live.
-const BUS_SCHEDULE_URL = 'https://getbusschedule-nzqfu6lp7a-uc.a.run.app/';
+const BUS_SCHEDULE_URL = 'https://us-central1-bus-train-tracker-cta.cloudfunctions.net/getBusSchedule';
 // CTA's GTFS Realtime feeds, which CTA labels as beta testing. Protocol buffers, decoded here.
 const GTFS_RT_URL = 'https://transitdata.transitchicago.com/GtfsRealtime';
 const GTFS_RT_FEEDS: Record<FeedKind, string> = {

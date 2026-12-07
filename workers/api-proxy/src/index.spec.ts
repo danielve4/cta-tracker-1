@@ -105,9 +105,9 @@ describe('train calls go to Train Tracker 1.0', () => {
     const response = await handleRequest(get('/busschedule?stopId=1932&limit=3'), ENV, upstream);
     await handleRequest(get('/busschedule?stopId=1932'), ENV, upstream);
 
-    expect(upstream.mock.calls[0][0]).toBe('https://getbusschedule-nzqfu6lp7a-uc.a.run.app/?stopId=1932&limit=3');
+    expect(upstream.mock.calls[0][0]).toBe('https://us-central1-bus-train-tracker-cta.cloudfunctions.net/getBusSchedule?stopId=1932&limit=3');
     expect(upstream.mock.calls[0][1]).toEqual({ cache: 'no-store' });
-    expect(upstream.mock.calls[1][0]).toBe('https://getbusschedule-nzqfu6lp7a-uc.a.run.app/?stopId=1932');
+    expect(upstream.mock.calls[1][0]).toBe('https://us-central1-bus-train-tracker-cta.cloudfunctions.net/getBusSchedule?stopId=1932');
     expect(await response.text()).toBe('{"departures":[]}');
   });
 
