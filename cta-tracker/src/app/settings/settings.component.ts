@@ -21,6 +21,7 @@ import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { version as packageVersion } from '../../../package.json';
 import changelogText from '../../../CHANGELOG.md';
 import { formatReleaseDate, parseChangelog } from '../services/changelog/changelog';
+import { AppUpdateService } from '../services/app-update.service';
 
 /** Read once at build time: the version is package.json's, the entries are CHANGELOG.md's. */
 const RELEASES = parseChangelog(changelogText).map(entry => ({ ...entry, label: formatReleaseDate(entry.date) }));
@@ -74,6 +75,9 @@ export class SettingsComponent {
   private readonly eventLog = inject(EventLogStore);
   private readonly location = inject(LocationService);
   private readonly predictor = inject(PredictorService);
+  private readonly appUpdate = inject(AppUpdateService);
+  /** True from the press until the reload takes the page away. */
+  protected readonly refreshing = signal(false);
   private readonly loadFavoritesService = injectAsync(
     () => import('../services/favorites.service').then(m => m.FavoritesService),
     { prefetch: onIdle }
@@ -234,6 +238,14 @@ export class SettingsComponent {
         this.syncStatus.set('Error: ' + (error.error || 'Could not sync'));
       }
     });
+  }
+
+  forceRefresh(): void {
+    if (this.refreshing()) {
+      return;
+    }
+    this.refreshing.set(true);
+    void this.appUpdate.forceRefresh();
   }
 
   clearCache(): void {

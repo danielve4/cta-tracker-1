@@ -9,6 +9,7 @@ import { stopViewUrl } from './services/prediction/stop-key';
 import { SessionService } from './services/prediction/session.service';
 import { StopViewTrackerService } from './services/prediction/stop-view-tracker.service';
 import { EventLogStore } from './services/prediction/event-log.store';
+import { AppUpdateService } from './services/app-update.service';
 
 @Component({
   selector: 'app-root',
@@ -32,6 +33,7 @@ export class AppComponent {
   private readonly tracker = inject(StopViewTrackerService);
   private readonly predictor = inject(PredictorService);
   private readonly eventLog = inject(EventLogStore);
+  private readonly appUpdate = inject(AppUpdateService);
 
   constructor() {
     // Restore the last visited route, but only when the document was launched from the
@@ -40,6 +42,7 @@ export class AppComponent {
     // render. Use location.pathname (the real launch URL) rather than router.url, which
     // may not have resolved the initial navigation yet at this point.
     afterNextRender(() => {
+      this.appUpdate.start();
       this.session.start();
       this.tracker.start();
       void this.eventLog.prune();
