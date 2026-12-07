@@ -264,6 +264,15 @@ export class ArrivalsComponent {
   }));
 
   constructor() {
+    // The wall is painted on <html>, so it runs under the status bar and Safari's toolbar too.
+    // Safari fills those strips with the flat background colour, so that is the wall as seen
+    // through its plaster, and the paint itself goes under the plaster as an image layer.
+    effect(() => {
+      const { wall, wallSeen, plaster } = this.ground();
+      this.theme.pageGround.set({ colour: wallSeen, texture: `${plaster}, linear-gradient(${wall}, ${wall})` });
+    });
+    this.destroyRef.onDestroy(() => this.theme.pageGround.set(null));
+
     // Refresh timestamp + haptic feedback on each successful load/reload.
     effect(() => {
       if (this.arrivalsResource.status() === 'resolved') {

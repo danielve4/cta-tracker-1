@@ -1,6 +1,6 @@
 /*
  * The arrivals screens as a room in a gallery, shared by the train and bus components and listed
- * first in both components' styleUrls. Three things are in it: the wall (.gallery-wall), the stop
+ * first in both components' styleUrls. Three things are in it: the wall, the stop
  * lettered on it beside the piece that hangs there (.stop-header), and the arrivals, listed on one
  * sheet of linen per direction.
  *
@@ -47,17 +47,12 @@
   --note-scheduled: #865000;
 }
 
-/* ---- The wall: painted for the piece, rolled by hand. ---- */
-.gallery-wall {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-color: var(--wall);
-  background-image: var(--plaster);
-  /* The catalog lands a moment after the screen does; the wall takes its colour, it does not snap. */
-  transition: background-color 700ms var(--ease-standard);
-}
+/*
+ * ---- The wall: painted for the piece, rolled by hand. ----
+ * Drawn on <html>, not here: each screen hands --wall and --plaster to ThemeService.pageGround,
+ * because <html> is the only surface iOS Safari paints under its status bar and toolbar. A fixed
+ * element stops at the bars and leaves them a flat band.
+ */
 
 /*
  * ---- The stop: lettered straight onto the wall, to the right of the piece, where a label goes. ----
@@ -289,14 +284,13 @@
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 /* Floating buttons */
-.button-favorite { bottom: calc(72px + 16px + 16px + 52px + 12px); }
+.button-favorite { bottom: calc(72px + 16px + var(--nav-inset) + 52px + 12px); }
 .favorited { animation: favorited 0.5s var(--ease-decelerate) 1; }
 .refreshing { animation: refreshSpin 0.6s var(--ease-decelerate) 1; }
 @keyframes favorited { 0% { transform: scale(1); } 20% { transform: scale(1.4); } 85%, 100% { transform: scale(0); } }
 @keyframes refreshSpin { from { transform: rotate(0deg); } 50% { transform: rotate(200deg) scale(1.15); } to { transform: rotate(360deg) scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gallery-wall { transition: none; }
   .stop-label h2::after,
   .arrival-count::after,
   [data-status="due"] .arrival-count::after,
