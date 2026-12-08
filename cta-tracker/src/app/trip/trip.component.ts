@@ -47,8 +47,6 @@ interface LegLine {
   rideMinutes: string;
   /** Minutes until it leaves, for the next leg to board: 0 when due, null when not shown. */
   boardIn: number | null;
-  /** How tall the ride is drawn against the other rides: its minutes, or a middling guess. */
-  rideWeight: number;
   /** "to Loop", from the planned vehicle. */
   toward: string;
   /** The [ ARRIVING ] style tag for the planned vehicle, kept from the arrivals screens. */
@@ -277,12 +275,13 @@ export class TripComponent {
   });
 
   /**
-   * The line's rows: a walk, the boarding stop, the ride and the stop off, per leg. The rides take
-   * whatever height is left on the screen, shared by how long each takes, so a short trip fills the
-   * screen instead of leaving it empty below.
+   * The line's rows: a walk, the boarding stop, the ride and the stop off, per leg. The rides share
+   * whatever height is left on the screen, so a short trip fills it instead of leaving it empty below.
+   * Equal shares, not by minutes: with fr weighted by minutes a short ride with the time pills in it
+   * forces every fr up to its height, and a long ride after it runs off the screen.
    */
   readonly lineRows = computed(() => this.lines()
-    .map(l => `${l.first ? '' : 'auto '}auto ${l.rideWeight}fr auto`).join(' '));
+    .map(l => `${l.first ? '' : 'auto '}auto 1fr auto`).join(' '));
 
   readonly lines = computed<LegLine[]>(() => {
     const now = this.clock.now();
@@ -353,8 +352,6 @@ export class TripComponent {
           ? `${Math.max(1, Math.round((plan.alightEpochMs - plan.boardEpochMs) / 60_000))} min` : '',
         boardIn: plan.boardable && plan.state === 'upcoming' && Number.isFinite(plan.boardEpochMs)
           ? (untilMin <= 1 ? 0 : untilMin) : null,
-        rideWeight: Number.isFinite(plan.boardEpochMs) && Number.isFinite(plan.alightEpochMs)
-          ? Math.max(4, Math.round((plan.alightEpochMs - plan.boardEpochMs) / 60_000)) : 12,
         toward: plan.headsign ? `to ${plan.headsign}` : '',
         tag: plan.status === 'due' ? '[ ARRIVING ]' : plan.status === 'delayed' ? '[ DELAYED ]'
           : plan.status === 'scheduled' ? '[ SCHEDULED ]' : '',

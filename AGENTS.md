@@ -470,7 +470,8 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line and one
   each wait, ride and walk as wide as its minutes. Tapping a time pill sets `chosen`, and the line
   and strip are drawn as if the rider takes that vehicle.
   On the trip screen the line takes the height the page has left (`:host` is a flex column at
-  `100dvh`): `lineRows` gives each ride row `fr` by its minutes, so a short trip fills the screen. The
+  `100dvh`): `lineRows` gives each ride row an equal `1fr` (weighting by minutes let a short
+  ride's content inflate every fr and push a long ride off the screen), so a short trip fills it. The
   next vehicle to board shows its minutes large (`.when-in`) over its clock time.
 - **Trips live in the `favorites` list** as entries with `type: 'trip'`, so they survive Clear
   Cache and ride along with favorites sync with no server change. `FavoritesService.getFavorites()`
