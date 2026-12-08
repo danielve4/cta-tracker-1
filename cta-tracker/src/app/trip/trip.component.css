@@ -7,7 +7,18 @@
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
   padding-bottom: calc(72px + 52px + 32px + var(--nav-inset, 16px));
+  /* The line takes the height left over, so a short trip fills the screen. */
+  box-sizing: border-box;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
+.line { flex-grow: 1; grid-template-columns: 78px 26px minmax(0, 1fr); }
+.line[data-legs="1"] .stop-name { font-size: 24px; }
+.line[data-legs="1"] .when { font-size: 17px; }
+/* How long until the vehicle to board leaves: the number large, the clock time under it. */
+.when-in { display: block; font-size: 30px; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+.when-in small { font-size: 15px; font-weight: 800; letter-spacing: 0; }
 
 .trip-name { margin-bottom: 4px; overflow-wrap: anywhere; }
 .note { color: var(--text-secondary); line-height: 1.4; }

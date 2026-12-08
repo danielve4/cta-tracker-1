@@ -469,6 +469,9 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line and one
   time. Above the trip screen's line, `tripStrip` lays the trip from now to the end out as one row,
   each wait, ride and walk as wide as its minutes. Tapping a time pill sets `chosen`, and the line
   and strip are drawn as if the rider takes that vehicle.
+  On the trip screen the line takes the height the page has left (`:host` is a flex column at
+  `100dvh`): `lineRows` gives each ride row `fr` by its minutes, so a short trip fills the screen. The
+  next vehicle to board shows its minutes large (`.when-in`) over its clock time.
 - **Trips live in the `favorites` list** as entries with `type: 'trip'`, so they survive Clear
   Cache and ride along with favorites sync with no server change. `FavoritesService.getFavorites()`
   hands out stops only (`splitFavorites`), so nothing else that reads favorites ever meets a trip;

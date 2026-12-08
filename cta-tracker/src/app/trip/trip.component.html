@@ -40,7 +40,8 @@
     }
   </section>
 
-  <div class="line" [style.--you]="youColor()">
+  <div class="line" [style.--you]="youColor()" [style.grid-template-rows]="lineRows()"
+    [attr.data-legs]="lines().length">
     @for (l of lines(); track l.index) {
       @if (!l.first) {
         <div class="when" [class.past]="l.plan.state !== 'upcoming'"></div>
@@ -70,10 +71,16 @@
       }
 
       <div class="when" [class.past]="l.plan.state !== 'upcoming'">
-        {{ l.boardClock }}
-        @if (l.boardIn) {
-          <span class="when-note">{{ l.boardIn }}</span>
+        @if (l.boardIn !== null) {
+          <span class="when-in">
+            @if (l.boardIn === 0) {
+              Due
+            } @else {
+              {{ l.boardIn }}<small> min</small>
+            }
+          </span>
         }
+        {{ l.boardClock }}
       </div>
       <div class="rail stop" [class.past]="l.plan.state !== 'upcoming'"
         [style.--below]="l.color" [style.--dot]="l.color">
