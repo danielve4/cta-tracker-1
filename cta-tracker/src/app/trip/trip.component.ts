@@ -12,7 +12,7 @@ import {
   ActiveRide, LIKELY_MARGIN_MIN, LegOption, MIN_TRANSFER_MARGIN_MIN, boardsNow, samePass, waitIsOver, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
   ownWalk, readActiveRide, routeLabel, stopsWord, tripStory, tripWalks, withWalk
 } from '../services/trip/trip';
-import { StripKind, TimelineLeg, tripStrip, tripTimeline } from '../services/trip/trip-timeline';
+import { TimelineLeg, choiceCost, tripTimeline } from '../services/trip/trip-timeline';
 import { TRIP_GLYPHS } from './trip-glyphs';
 import {
   busAlightFromArrivals, busLegOptions, busRideProgress, trainAlightFromArrivals, trainLegOptions, trainRideProgress
@@ -72,18 +72,6 @@ interface LegLine {
   waiting: boolean;
   /** The planned vehicle is at the stop: the button says the rider is on it, not that they will take it. */
   boardNow: boolean;
-}
-
-/** One piece of the strip under the arrival time. */
-interface StripPiece {
-  kind: StripKind;
-  /** Its share of the row: minutes, with a floor so a short walk still shows. */
-  grow: number;
-  color: string;
-  known: boolean;
-  /** A ride's route, short ("77", "Blue"), and its glyph. */
-  label: string;
-  glyph: string;
 }
 
 /** "7:31, 7:39 and 7:46". */
@@ -269,6 +257,24 @@ export class TripComponent {
   readonly timeline = computed(() =>
     tripTimeline(this.legs().length, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now(), this.chosen()));
 
+  /**
+   * What the picked vehicle does to the arrival, in words, against the soonest one on the same leg:
+   * "The 10:03 PM gets you there 19 min later than the 9:44 PM." Empty when nothing later is picked.
+   */
+  readonly choiceNote = computed(() => {
+    const soonest = tripTimeline(this.legs().length, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now());
+    const cost = choiceCost(soonest, this.timeline());
+    if (!cost) {
+      return '';
+    }
+    const picked = formatClockTime(cost.pickedBoardMs);
+    const first = formatClockTime(cost.soonestBoardMs);
+    const by = Math.abs(cost.laterByMin);
+    return cost.laterByMin === 0
+      ? `The ${picked} gets you there at the same time as the ${first}.`
+      : `The ${picked} gets you there ${by} min ${cost.laterByMin > 0 ? 'later' : 'sooner'} than the ${first}.`;
+  });
+
   readonly arrivalClock = computed(() => {
     const at = this.timeline().arrivalEpochMs;
     return Number.isFinite(at) ? formatClockTime(at) : '';
@@ -369,31 +375,6 @@ export class TripComponent {
         listed,
         waiting,
         boardNow: boardsNow(plan, now)
-      };
-    });
-  });
-
-  /** The whole trip from now as one row: waits, rides and walks, each as long as it takes. */
-  readonly strip = computed<StripPiece[]>(() => {
-    const legs = this.legs();
-    const segments = tripStrip(this.timeline(), this.walks(), this.clock.now());
-    const grows = segments.map(segment =>
-      Math.max(segment.kind === 'wait' ? 1 : 2, (segment.endMs - segment.startMs) / 60_000));
-    const total = grows.reduce((sum, grow) => sum + grow, 0) || 1;
-    return segments.map((segment, i) => {
-      const leg = legs[segment.leg];
-      const ride = segment.kind === 'ride';
-      // A label needs room: the route's name on a ride a fifth of the strip or more, the glyph alone
-      // on a shorter one, and a walk's glyph only when it is not a sliver.
-      const share = grows[i] / total;
-      const glyph = ride ? (leg.mode === 'bus' ? TRIP_GLYPHS.bus : TRIP_GLYPHS.train) : TRIP_GLYPHS.walk;
-      return {
-        kind: segment.kind,
-        grow: grows[i],
-        color: ride ? this.legColor(leg) : 'var(--text-tertiary)',
-        known: segment.known,
-        label: ride && share >= 0.2 ? (leg.mode === 'bus' ? leg.route : routeLabel(leg).replace(/ Line$/, '')) : '',
-        glyph: segment.kind === 'wait' || (segment.kind === 'walk' && share < 0.1) || share < 0.06 ? '' : glyph
       };
     });
   });

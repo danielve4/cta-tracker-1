@@ -7,9 +7,10 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 ## 1.18.0 (2026-12-07)
 - Trips: save a ride and the connection after it as one favorite, such as the 77 bus to Kimball and then the Blue Line to Monroe. Start one from Favorites with Plan a trip.
 - Making a trip draws it as you go: pick a favorite stop and the line starts there, pick where you get off and it ends there, then Add a connection lists what is within a walk and the line carries on. A bus lists its stops in the order it reaches them.
-- A trip's screen shows the whole trip as one line: each stop as a ring with its time, each ride in its route's colour, the walk as dots, and you on it. Above it, the arrival time and a strip of the trip from now to the end, each part as long as it takes.
+- A trip's screen shows the whole trip as one line: each stop as a ring with its time, each ride in its route's colour, the walk as dots, and you on it. Above it, the arrival time.
 - Tap a time to see the trip as if you take that bus or train, then I'm on the one you board. The trip follows that vehicle, so it shows how many stops are left and when you get off, without needing your location.
 - For a bus or train that has not reached your stop yet, the button says I'll take the 9:10 instead. The trip keeps you waiting at the stop with that one picked and moves you onto the ride once it has come by. I'm on it and Not taking it are there if you get on early or change your mind.
+- Pick a later bus or train and the trip says what it costs, such as the 10:03 PM getting you there 19 min later than the 9:44 PM, or at the same time when both make the same connection.
 - While you wait, the minutes until it comes are shown large beside the stop, with the clock time under them. A short trip's line now fills the screen instead of leaving it empty below.
 - The walk says how much time you will have to spare for the connection, or that it will be tight, and moves on to the next one when you would miss it. A train running from the timetable is never more than tight.
 - A bus or train too far off for CTA to time it where you get off is still listed, and the connection is picked once it has a time there.

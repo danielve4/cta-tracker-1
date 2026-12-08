@@ -460,15 +460,17 @@ times the arrival. All of the rules are Angular-free and unit-tested in `service
 `trip.ts` (model, walks, `pickConnection`, `planFrom`, `tripStory`, the saved ride),
 `trip-options.ts` (CTA answers to the vehicles a leg can be ridden on, and ride progress),
 `trip-candidates.ts` (connections within a walk), `trip-stops.ts` (a bus leg's stops in route order,
-from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line and one strip). Things to know:
+from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and what a later pick costs). Things to know:
 - **The screens are drawn, not written** (owner's ask): both are a route line (`trip/trip-line.css`,
   listed first in both components) of three columns, time, rail and what is there. A stop is a ring,
   a ride a bar in its route's colour, a walk a column of dots, and on the trip screen the rider is a
   marker on it (`trip-glyphs.ts`), placed by `tripTimeline`: at the boarding stop, along the ride by
   time (`rideFraction`), on the walk, or at the end. The builder grows the same line one pick at a
-  time. Above the trip screen's line, `tripStrip` lays the trip from now to the end out as one row,
-  each wait, ride and walk as wide as its minutes. Tapping a time pill sets `chosen`, and the line
-  and strip are drawn as if the rider takes that vehicle.
+  time. Tapping a time pill sets `chosen`, and the line and the arrival time are drawn as if the
+  rider takes that vehicle; `choiceCost` compares that arrival with the soonest vehicle's, and the
+  screen says how much later (or that it is the same, when both make one connection). There used to
+  be a strip of the trip from now to the end above the line; the owner dropped it because it filled
+  the same width whichever train was picked, so a later train looked like the shortest trip.
   On the trip screen the line takes the height the page has left (`:host` is a flex column at
   `100dvh`): `lineRows` makes ride rows `auto` and the rest `min-content`, so the grid's
   stretch grows only the rides and a short trip fills it (`fr` rows would all grow to the tallest

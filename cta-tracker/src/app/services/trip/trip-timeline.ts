@@ -176,61 +176,35 @@ export function tripTimeline(
   return { legs, arrivalEpochMs: last ? last.alightEpochMs : NaN, you };
 }
 
-// ── The trip as one strip ──
+// ── What picking a later vehicle costs ──
 
-export type StripKind = 'wait' | 'ride' | 'walk';
-
-export interface StripSegment {
-  kind: StripKind;
-  /** The leg a ride is on, or the leg a wait or walk leads to. */
-  leg: number;
-  startMs: number;
-  endMs: number;
-  /** False when the segment's end is not known yet; it is drawn at a nominal length. */
-  known: boolean;
+export interface ChoiceCost {
+  /** When the vehicle the rider picked leaves, and when the soonest one does. */
+  pickedBoardMs: number;
+  soonestBoardMs: number;
+  /** How much later (positive) or sooner (negative) the trip ends on the picked vehicle, in whole minutes. */
+  laterByMin: number;
 }
 
-/** How long a segment whose end is not known is drawn, in minutes. */
-export const UNKNOWN_SEGMENT_MIN = 8;
-
 /**
- * The trip from now to the end as one row of segments, in time order: waiting for a vehicle, riding
- * it, walking to the next stop. Built from the timeline and the walks, so it agrees with the line.
- * Once a time is unknown, everything after it is drawn at a nominal length.
+ * What the rider's pick does to the arrival, against taking the soonest vehicle on the same leg:
+ * `soonest` is the timeline with nothing picked, `picked` the one drawn. Null when nothing later was
+ * picked, or either arrival cannot be timed yet. A later first vehicle can still make the same
+ * connection, so the answer can be zero.
  */
-export function tripStrip(timeline: Timeline, walks: readonly number[], now: number): StripSegment[] {
-  const segments: StripSegment[] = [];
-  const legCount = timeline.legs.length;
-  let at = now;
-  let known = true;
-  const push = (kind: StripKind, leg: number, endMs: number) => {
-    const ok = known && Number.isFinite(endMs);
-    if (!ok) {
-      known = false;
-    }
-    const end = ok ? Math.max(endMs, at) : at + UNKNOWN_SEGMENT_MIN * 60_000;
-    if (end > at || !ok) {
-      segments.push({ kind, leg, startMs: at, endMs: end, known: ok });
-    }
-    at = end;
-  };
-
-  for (let k = 0; k < legCount; k++) {
-    const leg = timeline.legs[k];
-    if (leg.state === 'done') {
-      const walkingNow = timeline.you.at === 'walk' && timeline.you.leg === k;
-      if (walkingNow && k < legCount - 1) {
-        push('walk', k + 1, leg.alightEpochMs + (walks[k] ?? 0) * 60_000);
-      }
-      continue;
-    }
-    if (leg.state === 'upcoming') {
-      push('wait', k, leg.boardEpochMs);
-    }
-    push('ride', k, leg.alightEpochMs);
-    if (k < legCount - 1) {
-      push('walk', k + 1, at + (walks[k] ?? 0) * 60_000);
-    }
+export function choiceCost(soonest: Timeline, picked: Timeline): ChoiceCost | null {
+  const k = picked.legs.findIndex(leg => leg.boardable && leg.state === 'upcoming');
+  const mine = picked.legs[k];
+  const first = soonest.legs[k];
+  if (k < 0 || !first || !mine.vehicleId || mine.vehicleId === first.vehicleId) {
+    return null;
   }
-  return segments;
+  if (![picked.arrivalEpochMs, soonest.arrivalEpochMs, mine.boardEpochMs, first.boardEpochMs].every(Number.isFinite)) {
+    return null;
+  }
+  return {
+    pickedBoardMs: mine.boardEpochMs,
+    soonestBoardMs: first.boardEpochMs,
+    laterByMin: Math.round((picked.arrivalEpochMs - soonest.arrivalEpochMs) / 60_000)
+  };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LegOption } from './trip';
-import { rideFraction, tripStrip, tripTimeline } from './trip-timeline';
+import { choiceCost, rideFraction, tripTimeline } from './trip-timeline';
 
 const MIN = 60_000;
 const T0 = new Date(2026, 11, 7, 21, 0).getTime();
@@ -134,21 +134,32 @@ describe('rideFraction', () => {
   });
 });
 
-describe('tripStrip', () => {
-  it('lays the trip out in time order from now', () => {
-    const line = tripTimeline(2, [firstLeg, secondLeg], walks, null, null, T0);
-    const strip = tripStrip(line, walks, T0);
-    expect(strip.map(s => [s.kind, s.leg, (s.startMs - T0) / MIN, (s.endMs - T0) / MIN])).toEqual([
-      ['wait', 0, 0, 4], ['ride', 0, 4, 16], ['walk', 1, 16, 18], ['wait', 1, 18, 20], ['ride', 1, 20, 33]
-    ]);
-    expect(strip.every(s => s.known)).toBe(true);
+describe('choiceCost', () => {
+  const soonest = (legs: LegOption[][]) => tripTimeline(legs.length, legs, walks, null, null, T0);
+  const picked = (legs: LegOption[][], id: string) => tripTimeline(legs.length, legs, walks, null, null, T0, id);
+
+  it('is null when nothing later is picked', () => {
+    const legs = [firstLeg, secondLeg];
+    expect(choiceCost(soonest(legs), soonest(legs))).toBeNull();
+    expect(choiceCost(soonest(legs), picked(legs, 'b1'))).toBeNull();
   });
 
-  it('draws everything after an unknown time at a nominal length', () => {
-    const far = [{ ...option('b9', 26, 0), alightEpochMs: NaN }];
-    const strip = tripStrip(tripTimeline(2, [far, secondLeg], walks, null, null, T0), walks, T0);
-    expect(strip.map(s => [s.kind, s.known])).toEqual([
-      ['wait', true], ['ride', false], ['walk', false], ['wait', false], ['ride', false]
-    ]);
+  it('says how much later a later train gets in on a one-leg trip', () => {
+    const legs = [[option('t1', 3, 17), option('t2', 22, 36)]];
+    expect(choiceCost(soonest(legs), picked(legs, 't2'))).toEqual({
+      pickedBoardMs: T0 + 22 * MIN, soonestBoardMs: T0 + 3 * MIN, laterByMin: 19
+    });
+  });
+
+  it('can be zero when a later first vehicle still makes the same connection', () => {
+    // b1 off at 16 and b2 off at 21: both are ready for r3 at 26 once r1 and r2 are out of reach.
+    const second = [option('r3', 26, 39)];
+    const cost = choiceCost(soonest([firstLeg, second]), picked([firstLeg, second], 'b2'));
+    expect(cost?.laterByMin).toBe(0);
+  });
+
+  it('is null while the picked vehicle has no time at the alight stop', () => {
+    const legs = [[option('t1', 3, 17), { ...option('t2', 22, 0), alightEpochMs: NaN }]];
+    expect(choiceCost(soonest(legs), picked(legs, 't2'))).toBeNull();
   });
 });

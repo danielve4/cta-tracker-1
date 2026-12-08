@@ -14,26 +14,8 @@
       }
       <p class="hero-lead">{{ story.lead }}</p>
     }
-    @if (strip().length) {
-      <div class="strip" aria-hidden="true">
-        @for (piece of strip(); track $index) {
-          <span class="piece" [attr.data-kind]="piece.kind" [class.unknown]="!piece.known"
-            [style.flex-grow]="piece.grow" [style.--piece]="piece.color">
-            @if (piece.glyph) {
-              <span class="piece-label">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path [attr.d]="piece.glyph"/></svg>
-                @if (piece.label) {
-                  <span>{{ piece.label }}</span>
-                }
-              </span>
-            }
-          </span>
-        }
-      </div>
-      <div class="strip-ends" aria-hidden="true">
-        <span>Now</span>
-        <span>{{ arrivalClock() }}</span>
-      </div>
+    @if (choiceNote(); as note) {
+      <p class="hero-choice">{{ note }}</p>
     }
     @if (ride()) {
       <button class="text-button" (click)="endTrip()">End trip</button>
