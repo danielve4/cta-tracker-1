@@ -184,6 +184,26 @@ export class TripComponent {
       : trainRideProgress(value as TrainApiResponse, leg, this.followReceived());
   });
 
+  /**
+   * The stop the ridden vehicle heads to next. From the ride's progress when it has one, else straight
+   * from following it, which names the next stop even before CTA times the stop the rider gets off at.
+   */
+  private readonly rideNextStop = computed(() => {
+    const fromProgress = this.progress()?.nextStop;
+    if (fromProgress) {
+      return fromProgress;
+    }
+    const leg = this.ridingLeg();
+    if (!leg || !this.follow.hasValue()) {
+      return '';
+    }
+    const value = this.follow.value();
+    const where = leg.mode === 'bus'
+      ? busApproach((value as BustimeResponse)?.prd, leg)
+      : trainApproach(value as TrainApiResponse, leg);
+    return where?.nextStop ?? '';
+  });
+
   /** CTA answered, but following the vehicle by id gave nothing about the alight stop. */
   private readonly followMissing = computed(() =>
     !!this.ridingLeg() && (!!this.follow.error() || (this.follow.status() === 'resolved' && !this.followProgress())));
@@ -409,7 +429,7 @@ export class TripComponent {
         waiting,
         boardNow: boardsNow(plan, now),
         approach: approach?.index === index && !boardsNow(plan, now) ? approachWords(approach.where, leg.boardName) : '',
-        nextStop: plan.state === 'riding' ? this.progress()?.nextStop ?? '' : ''
+        nextStop: plan.state === 'riding' ? this.rideNextStop() : ''
       };
     });
   });
