@@ -177,3 +177,49 @@ export function markerOnPips(positions: readonly number[], stopsLeft: number | n
   const hi = next === n ? 1 : positions[next];
   return Math.min(hi, Math.max(lo, timeFraction));
 }
+
+/** A station's name as CTA's headsigns spell it, folded so "O’Hare" and "O'Hare" compare equal. */
+function foldName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Whether a train signed for `headsign` passes `alightId` on its way from `boardId`: the headsign's
+ * station lies past the alight station along the line's stop sequence, or is it. This is what lets a
+ * train that has not left its terminal yet be listed before CTA times it anywhere further along.
+ * False when the headsign names no station on the line (such as "Loop"), so nothing is guessed.
+ */
+export function trainHeadsPast(
+  sequence: readonly string[] | undefined,
+  nameOf: (id: string) => string,
+  boardId: string,
+  alightId: string,
+  headsign: string
+): boolean {
+  const ids = sequence ?? [];
+  const wanted = foldName(headsign);
+  if (!wanted) {
+    return false;
+  }
+  const isHeadsign = (id: string) => {
+    const name = foldName(nameOf(id));
+    return !!name && (name === wanted || (wanted.length >= 4 && name.startsWith(wanted)));
+  };
+  for (let b = 0; b < ids.length; b++) {
+    if (ids[b] !== boardId) {
+      continue;
+    }
+    for (let a = 0; a < ids.length; a++) {
+      if (ids[a] !== alightId || a === b) {
+        continue;
+      }
+      for (let d = 0; d < ids.length; d++) {
+        const past = b < a ? a <= d : d <= a;
+        if (past && isHeadsign(ids[d])) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}

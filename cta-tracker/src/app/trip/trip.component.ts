@@ -15,7 +15,7 @@ import {
 import { TimelineLeg, choiceCost, tripTimeline } from '../services/trip/trip-timeline';
 import { TRIP_GLYPHS } from './trip-glyphs';
 import { RailHeightDirective } from './rail-height.directive';
-import { RidePip, busStopsBetween, markerOnPips, pipsThatFit, ridePips, trainStopsBetween } from '../services/trip/trip-stops';
+import { RidePip, busStopsBetween, markerOnPips, pipsThatFit, ridePips, trainHeadsPast, trainStopsBetween } from '../services/trip/trip-stops';
 import { PatternsResponse } from '../services/bus-follow-fallback';
 import {
   VehicleApproach, approachWords, busAlightFromArrivals, busApproach, busLegOptions, busRideProgress, trainAlightFromArrivals,
@@ -277,8 +277,20 @@ export class TripComponent {
     const received = this.stopsReceived[i]();
     return leg.mode === 'bus'
       ? busLegOptions(resource.value() as BustimeResponse, leg, received, this.clock.now())
-      : trainLegOptions(resource.value() as TrainApiResponse, leg, received);
+      : trainLegOptions(resource.value() as TrainApiResponse, leg, received, this.headsPast(i));
   }));
+
+  /** For a train leg: whether a train with a given headsign passes the alight station, by the line's order. */
+  private headsPast(i: number): ((headsign: string) => boolean) | undefined {
+    const leg = this.legs()[i];
+    const resource = this.stopData[i];
+    if (leg?.mode !== 'train' || !resource?.hasValue()) {
+      return undefined;
+    }
+    const data = resource.value() as CTAComprehensiveData | null;
+    const sequence = data?.stopSequences?.[TRAIN_ROUTE_ID_TO_LINE_NAME[leg.route]]?.stops;
+    return headsign => trainHeadsPast(sequence, id => data?.stations?.[id]?.name ?? '', leg.boardId, leg.alightId, headsign);
+  }
 
   readonly story = computed(() => {
     const trip = this.trip();

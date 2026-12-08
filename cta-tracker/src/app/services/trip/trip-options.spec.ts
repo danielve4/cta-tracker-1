@@ -139,6 +139,19 @@ describe('train legs', () => {
     expect(options.map(o => o.vehicleId)).toEqual(['239', '224']);
   });
 
+  it('keeps a train that the line order says gets there when CTA times none there, as at a terminal', () => {
+    // O'Hare to Forest Park, from CTA's answer on Dec 8: Forest Park lists no train headed for itself.
+    const terminalLeg = { ...trainLeg, route: 'Blue', boardId: '40890', alightId: '40390' };
+    const response = trainResponse([
+      eta('40890', '228', 20, { rt: 'Blue', stpId: '30172', destNm: 'Forest Park', isSch: '1' }),
+      eta('40890', '236', 35, { rt: 'Blue', stpId: '30172', destNm: 'Forest Park', isSch: '1' })
+    ]);
+    expect(trainLegOptions(response, terminalLeg, RECEIVED)).toEqual([]);
+    const options = trainLegOptions(response, terminalLeg, RECEIVED, headsign => headsign === 'Forest Park');
+    expect(options.map(o => o.vehicleId)).toEqual(['228', '236']);
+    expect(options.every(o => Number.isNaN(o.alightEpochMs))).toBe(true);
+  });
+
   it('marks a scheduled or faulted run as from the timetable', () => {
     const options = trainLegOptions(trainResponse([
       eta('41320', '401', 4, { isSch: '1' }), eta('40380', '401', 22),

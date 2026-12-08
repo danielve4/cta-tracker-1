@@ -115,7 +115,8 @@ function trainOptionStatus(eta: TrainEta): OptionStatus {
 export function trainLegOptions(
   response: TrainApiResponse | null | undefined,
   leg: TripLeg,
-  receivedAt: number
+  receivedAt: number,
+  headsPast?: (headsign: string) => boolean
 ): LegOption[] {
   const etas = response?.ctatt?.eta;
   if (!response || !etas?.length) {
@@ -151,13 +152,17 @@ export function trainLegOptions(
       unmatched.push({ eta, option });
     }
   }
-  // A train headed for the same terminal as one that gets there, but later than every train listed
-  // there, is most likely just past how far ahead CTA lists the far station: keep it with its time
-  // there unknown, as for buses. The headsign, not the platform, says it runs the right way: near a
-  // terminal CTA lists a train that has yet to turn on the platform it will leave from.
+  // A train headed for the same terminal as one that gets there, or signed for a station at or past
+  // the alight station along the line (`headsPast`), but later than every train listed there, is most
+  // likely just past how far ahead CTA lists the far station: keep it with its time there unknown, as
+  // for buses. CTA never times a train into some terminals at all (Forest Park), and a train still at
+  // its own terminal is timed nowhere else, so the line's order is often the only sign it gets there.
+  // The headsign, not the platform, says it runs the right way: near a terminal CTA lists a train that
+  // has yet to turn on the platform it will leave from.
   const lastMatched = Math.max(-Infinity, ...options.map(option => option.boardEpochMs));
   for (const { eta, option } of unmatched) {
-    if (headsigns.has(eta.destNm) && option.boardEpochMs > lastMatched) {
+    const reaches = headsigns.has(eta.destNm) || !!headsPast?.(eta.destNm);
+    if (reaches && option.boardEpochMs > lastMatched) {
       options.push(option);
     }
   }

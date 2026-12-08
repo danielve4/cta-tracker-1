@@ -504,7 +504,9 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and wh
   stop is not an option; neither is a canceled or drop-off-only bus. A bus later than every bus timed
   at the alight stop is kept with `alightEpochMs` NaN, since CTA predicts only so far ahead, and so is
   a train headed for the same terminal (`destNm`) as one that gets there, not the same platform, which
-  CTA mixes up near a terminal; the connection after it stays
+  CTA mixes up near a terminal, or whose headsign is a station at or past the alight stop along the
+  line's stop sequence (`trainHeadsPast`), since CTA never times a train into some terminals (Forest
+  Park) and times one still at its own terminal nowhere else; the connection after it stays
   unplanned until it has a time there.
 - **Once the rider taps I'm on this**, the ride (`trip-active-ride` in localStorage, three hours at
   most) is followed by id (`/busfollow`, `/trainfollow`) for the stops left and the time off. If that

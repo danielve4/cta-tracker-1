@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { busStopsAhead, busStopsBetween, markerOnPips, pipsThatFit, ridePips, stopsRidden, trainStopsBetween } from './trip-stops';
+import { busStopsAhead, busStopsBetween, markerOnPips, pipsThatFit, ridePips, stopsRidden, trainHeadsPast, trainStopsBetween } from './trip-stops';
 import type { PatternsResponse } from '../bus-follow-fallback';
 
 const point = (seq: number, stpid: string, stpnm: string) => ({ seq, typ: 'S', stpid, stpnm });
@@ -107,5 +107,27 @@ describe('markerOnPips', () => {
   });
   it('goes by time alone when the stops left are not known', () => {
     expect(markerOnPips(positions, null, 0.6)).toBe(0.6);
+  });
+});
+
+describe('trainHeadsPast', () => {
+  const blue = ['ohare', 'rosemont', 'belmont', 'clark', 'uic', 'forest'];
+  const names: Record<string, string> = {
+    ohare: "O'Hare", rosemont: 'Rosemont', belmont: 'Belmont', clark: 'Clark/Lake', uic: 'UIC-Halsted', forest: 'Forest Park'
+  };
+  const nameOf = (id: string) => names[id] ?? '';
+
+  it('is true when the headsign is the alight station or past it, either way along the line', () => {
+    expect(trainHeadsPast(blue, nameOf, 'ohare', 'forest', 'Forest Park')).toBe(true);
+    expect(trainHeadsPast(blue, nameOf, 'belmont', 'clark', 'Forest Park')).toBe(true);
+    expect(trainHeadsPast(blue, nameOf, 'clark', 'rosemont', 'O\u2019Hare')).toBe(true);
+    expect(trainHeadsPast(blue, nameOf, 'belmont', 'clark', 'UIC-Halsted')).toBe(true);
+  });
+
+  it('is false for a train going the other way, one ending short, or a headsign on no station', () => {
+    expect(trainHeadsPast(blue, nameOf, 'belmont', 'clark', "O'Hare")).toBe(false);
+    expect(trainHeadsPast(blue, nameOf, 'belmont', 'forest', 'UIC-Halsted')).toBe(false);
+    expect(trainHeadsPast(blue, nameOf, 'belmont', 'clark', 'Loop')).toBe(false);
+    expect(trainHeadsPast(undefined, nameOf, 'belmont', 'clark', 'Forest Park')).toBe(false);
   });
 });

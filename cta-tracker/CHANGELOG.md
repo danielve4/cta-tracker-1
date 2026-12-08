@@ -17,6 +17,7 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 - While you wait, the minutes until it comes are shown large beside the stop, with the clock time under them. A short trip's line now fills the screen instead of leaving it empty below.
 - The walk says how much time you will have to spare for the connection, or that it will be tight, and moves on to the next one when you would miss it. A train running from the timetable is never more than tight.
 - A bus or train too far off for CTA to time it where you get off is still listed, and the connection is picked once it has a time there.
+- A train that has not left its first station yet, or one going to the end of the line, is listed too when CTA times none where you get off, such as a Blue Line from O'Hare to Forest Park. The line's own order says it gets there; its time there shows once CTA gives one.
 - The walk between the two stops is worked out from how far apart they are, and you can set your own with the minus and plus buttons.
 
 ## 1.17.0 (2026-12-07)
