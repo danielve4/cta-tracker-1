@@ -16,6 +16,8 @@ import { TimelineLeg, choiceCost, tripTimeline } from '../services/trip/trip-tim
 import { TRIP_GLYPHS } from './trip-glyphs';
 import { RailHeightDirective } from './rail-height.directive';
 import { TripAheadComponent } from '../trip-ahead/trip-ahead.component';
+import { ArtPlateComponent } from '../art-plate/art-plate.component';
+import { ArtService } from '../services/art.service';
 import { RidePip, busStopsBetween, markerOnPips, pipsThatFit, ridePips, trainHeadsPast, trainStopsBetween } from '../services/trip/trip-stops';
 import { PatternsResponse } from '../services/bus-follow-fallback';
 import {
@@ -110,9 +112,9 @@ function listWords(items: string[]): string {
 @Component({
   selector: 'app-trip',
   templateUrl: './trip.component.html',
-  styleUrls: ['./trip-line.css', './trip.component.css'],
+  styleUrls: ['./trip-line.css', './trip.component.css', './trip-head.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RailHeightDirective, TripAheadComponent]
+  imports: [RouterLink, RailHeightDirective, TripAheadComponent, ArtPlateComponent]
 })
 export class TripComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -120,6 +122,7 @@ export class TripComponent {
   private readonly trainService = inject(TrainService);
   private readonly favoritesService = inject(FavoritesService);
   private readonly clock = inject(ClockService);
+  private readonly artService = inject(ArtService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly storage = browserStorage();
 
@@ -477,6 +480,31 @@ export class TripComponent {
     return cost.laterByMin === 0
       ? `The ${picked} gets you there at the same time as the ${first}.`
       : `The ${picked} gets you there ${by} min ${cost.laterByMin > 0 ? 'later' : 'sooner'} than the ${first}.`;
+  });
+
+  /** Where the trip ends: the last ride's stop, whose artwork hangs beside the trip's name. */
+  readonly destinationLeg = computed(() => this.legs().at(-1) ?? null);
+  readonly destinationArt = computed(() => {
+    const leg = this.destinationLeg();
+    if (!leg) {
+      return null;
+    }
+    return this.artService.pick(leg.mode === 'bus'
+      ? { kind: 'bus', stopId: leg.alightId }
+      : { kind: 'train', line: leg.route, stopId: leg.alightId });
+  });
+  readonly destinationLine = computed(() => {
+    const leg = this.destinationLeg();
+    return leg?.mode === 'train' ? TRAIN_ROUTE_ID_TO_LINE_NAME[leg.route] ?? '' : '';
+  });
+  /** Pinned over the gallery view: where the trip ends and, when it can be timed, when. */
+  readonly destinationPinned = computed(() => {
+    const leg = this.destinationLeg();
+    if (!leg) {
+      return null;
+    }
+    const at = this.arrivalClock();
+    return at ? `${this.arrivalScheduled() ? 'Scheduled at' : 'At'} ${leg.alightName} ${at}` : `On the way to ${leg.alightName}`;
   });
 
   /** The arrival rests on a ride from CTA's timetable somewhere along the way. */

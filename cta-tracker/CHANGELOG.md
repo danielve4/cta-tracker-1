@@ -29,6 +29,7 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 - Change trip on a trip's screen opens it again to change where any ride starts or ends, swap a connection for another, or add and remove one. Your own walk times stay where both ends are the same.
 - New trip sits beside the Trips heading at the top of Favorites, so a long list of stops never hides it.
 - When no bus or train you can make is tracked yet, a trip plans that ride on CTA's timetable instead of saying nothing can be made. It is marked Scheduled with its time, says it is not live yet, and the arrival reads Scheduled arrival. Live times take its place once CTA tracks one you can make.
+- A trip's name has the artwork of the stop it ends at hung beside it, the same piece that stop's own screen shows today. Tap it to look at it large, with when you get there pinned at the top.
 
 ## 1.17.0 (2026-12-07)
 - Settings is sorted into five groups: Arrivals, Look, Extras, Your Data and About. Each starts closed and opens with a tap on its name, so the whole page fits on one screen. Alert style now sits with the other arrivals choices, and the version, Force Refresh and What's New are together at the end.

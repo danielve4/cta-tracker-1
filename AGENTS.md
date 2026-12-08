@@ -513,6 +513,9 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and wh
   saved trip (Change trip, beside Plan for later) to change any ride, keeping the id. Changing a ride
   drops the rides after it; a saved walk time is kept only where both ends of that walk are the same.
   New trip sits on the Trips heading's row in Favorites, above every stop.
+- **The destination's artwork** hangs beside the trip's name: `ArtPlateComponent` with the last ride's
+  alight stop picked as that stop's own screen would (`destinationArt`), and its `pinned` and
+  `closeLabel` inputs in place of the next arrival and Back to arrivals. Rides are never painted.
 - **Trips live in the `favorites` list** as entries with `type: 'trip'`, so they survive Clear
   Cache and ride along with favorites sync with no server change. `FavoritesService.getFavorites()`
   hands out stops only (`splitFavorites`), so nothing else that reads favorites ever meets a trip;
