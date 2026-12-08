@@ -15,6 +15,7 @@ import {
 import { TimelineLeg, choiceCost, tripTimeline } from '../services/trip/trip-timeline';
 import { TRIP_GLYPHS } from './trip-glyphs';
 import { RailHeightDirective } from './rail-height.directive';
+import { TripAheadComponent } from '../trip-ahead/trip-ahead.component';
 import { RidePip, busStopsBetween, markerOnPips, pipsThatFit, ridePips, trainHeadsPast, trainStopsBetween } from '../services/trip/trip-stops';
 import { PatternsResponse } from '../services/bus-follow-fallback';
 import {
@@ -23,9 +24,13 @@ import {
 } from '../services/trip/trip-options';
 import { TimetableResponse, TimetableRide, ridesOf, timetableRideUrl } from '../services/timetable';
 import { environment } from '../../environments/environment';
+import { knownRoute, lastRideSentence, serviceEnd } from '../services/trip/trip-timetable';
 
 /** Boarding times asked of the timetable are rounded to this. */
 const RIDE_ROUND_MS = 10 * 60_000;
+
+/** Last rides are asked from the quarter hour. */
+const END_STEP_MS = 15 * 60_000;
 import { BustimeResponse } from '../busResponse';
 import { CTAComprehensiveData, TRAIN_LINE_CSS_MAP, TRAIN_ROUTE_ID_TO_LINE_NAME, TrainApiResponse } from '../trainResponse';
 
@@ -74,6 +79,8 @@ interface LegLine {
   alightUnknown: boolean;
   /** Its time off comes from CTA's timetable, as CTA has not timed it there yet. */
   alightEstimated: boolean;
+  /** When this leg's last ride leaves tonight, or its first once service has stopped; empty when not soon. */
+  lastRide: string;
   /** A later leg that cannot be planned yet: its next few times at the stop, as words. */
   listed: string;
   /** The rider picked this leg's vehicle and is waiting for it at the stop. */
@@ -103,7 +110,7 @@ function listWords(items: string[]): string {
   templateUrl: './trip.component.html',
   styleUrls: ['./trip-line.css', './trip.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RailHeightDirective]
+  imports: [RouterLink, RailHeightDirective, TripAheadComponent]
 })
 export class TripComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -193,6 +200,17 @@ export class TripComponent {
       : undefined;
   }));
   private readonly ridesResources = this.ridesUrls.map(url => httpResource<TimetableResponse>(() => url()));
+
+  // For each leg, when its last ride tonight leaves (or, once service has stopped, when the first
+  // one does), asked from the quarter hour so the address changes four times an hour.
+  private readonly endFrom = computed(() => Math.floor(this.clock.now() / END_STEP_MS) * END_STEP_MS);
+  private readonly endUrls = Array.from({ length: MAX_TRIP_LEGS }, (_, i) => computed(() => {
+    const leg = this.legs()[i];
+    return leg ? timetableRideUrl(environment.ctaBaseURL, leg.route, leg.boardId, leg.alightId, { after: this.endFrom(), limit: 1 }) : undefined;
+  }));
+  private readonly endResources = this.endUrls.map(url => httpResource<TimetableResponse>(() => url()));
+  private readonly serviceEnds = computed(() => this.endResources.map(resource =>
+    resource.hasValue() ? serviceEnd(knownRoute(resource.value()), this.endFrom()) : null));
   private readonly heldRides = this.ridesUrls.map(() => signal<TimetableRide[]>([]));
 
   private readonly ridingLeg = computed(() => {
@@ -540,6 +558,7 @@ export class TripComponent {
         failed: plan.state === 'upcoming' && !!resource?.error() && !resource.hasValue(),
         alightUnknown: plan.state === 'upcoming' && !!plan.vehicleId && !Number.isFinite(plan.alightEpochMs),
         alightEstimated: plan.state === 'upcoming' && estimated,
+        lastRide: plan.state === 'upcoming' ? lastRideSentence(leg, this.serviceEnds()[index] ?? null, now) ?? '' : '',
         listed,
         waiting,
         boardNow: boardsNow(plan, now),
