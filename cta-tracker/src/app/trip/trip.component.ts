@@ -504,7 +504,7 @@ export class TripComponent {
       return null;
     }
     const at = this.arrivalClock();
-    return at ? `${this.arrivalScheduled() ? 'Scheduled at' : 'At'} ${leg.alightName} ${at}` : `On the way to ${leg.alightName}`;
+    return at ? `At ${leg.alightName} ${at}${this.arrivalScheduled() ? ', on the timetable' : ''}` : `On the way to ${leg.alightName}`;
   });
 
   /** The arrival rests on a ride from CTA's timetable somewhere along the way. */
