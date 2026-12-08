@@ -83,6 +83,7 @@ cta-tracker-1/
 │   │   │   ├── holiday-train/    # Live CTA Holiday Train (run #1225) and Holiday Bus (#4374), seasonal card
 │   │   │   ├── trip/             # A saved trip: the ride, the walk, the connection and the arrival
 │   │   │   ├── trip-builder/     # Making a trip from a favorite stop and a nearby connection
+│   │   │   ├── trip-ahead/       # Plan for later: a trip worked out from CTA's timetable for a time picked
 │   │   │   ├── routes/           # Route listing with search
 │   │   │   ├── stops/            # Stop listing for a route/direction
 │   │   │   ├── services/         # BusService, FavoritesService, AlertsService
@@ -360,6 +361,31 @@ the separate `danielve4/the-cta-tracker` repo (Firebase functions, project `bus-
 which saves each bus stop's departures to Firestore; its `getBusSchedule` function answers with
 absolute instants, so the app does no time zone maths. The Worker passes the call through with
 no caching. The logic is in `services/bus-schedule.ts` (Angular-free, unit-tested).
+
+### CTA's timetable (`/timetable`)
+
+The scheduled GTFS refresh in `danielve4/the-cta-tracker` also saves each route's timetable to
+Firestore (`timetables/{route}`, one document per route, trips stored as patterns and shared running
+times), and its `getTimetable` function answers four kinds of question. The Worker passes
+`/timetable` through with no caching, and the app reads every answer in `services/timetable.ts`
+(Angular-free, unit-tested):
+- `kind=stop` (up to eight routes at a stop): each way's next, last tonight and first after, and how
+  often it runs now. The arrivals panels print it as one line (`serviceLine`: "Every 8 min now. Last
+  train 12:58 AM."). A break of `SERVICE_GAP_MS` (75 min) or more counts as service over for the night.
+- `kind=late` (trip numbers: a bus's `tatripid`, a train's `R` and run): when each is scheduled at the
+  stop, so a row can say "6 min behind schedule" (`scheduleNote`, quiet within a minute).
+- `kind=along`: minutes from a stop to each later one, shown on the Stops screen (from the route's
+  start) and in the destination list (from the open stop).
+- `kind=ride&from=&to=` with `departs=` (live boarding times) or `after=` (a moment): scheduled rides
+  between two stops. Trips use it three ways (`services/trip/trip-timetable.ts`): `estimateAlights`
+  gives a vehicle CTA has not timed at the alight stop an about time from the nearest scheduled ride
+  (within 30 min), `serviceEnd` and `lastRideSentence` say when the last ride that reaches the alight
+  stop leaves tonight, and `planAhead` chains the legs for Plan for later (`trip-ahead/`, a dialog
+  with a Leave at time). Ride inputs are rounded (ten minutes, the quarter hour) so a clock tick does
+  not refetch.
+Times come back as absolute instants, so the app does no time zone maths. A failed or unknown answer
+shows nothing; the timetable never blocks live arrivals. Not yet checked against real data: that
+`schd_trip_id` matches `tatripid` and `R`+`rn`, and how rail headsigns and Loop lines read.
 
 ### Bus detours (Bus Tracker v3 `getdetours`)
 
@@ -823,7 +849,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
@@ -868,6 +894,9 @@ Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); fav
 
 ### GTFS Realtime (beta)
 - `GET /gtfsrt?feed={trips|vehicles|alerts}&routes={ids}` — One of CTA's GTFS Realtime feeds, decoded from protobuf to JSON by `workers/api-proxy/src/gtfs-rt.ts` and narrowed to up to ten route ids (empty for all). Uses `CTA_GTFS_KEY`, else tries the Train then Bus Tracker key; answers 503 `{ needsKey: true }` when CTA refuses them all
+
+### Timetable
+- `GET /timetable?kind={stop|late|along|ride}&route={ids}&stop=&from=&to=&departs=&after=&limit=&trips=&ats=` — CTA's scheduled service, passed through from the Firebase `getTimetable` function with no caching (see "CTA's timetable")
 
 ### Alerts (Cloudflare Worker, `environment.alertsBaseURL`)
 - `GET /alerts?routeid={ids}` — Active alerts for train lines / bus routes (comma list)
