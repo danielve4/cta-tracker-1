@@ -129,3 +129,23 @@ button.step { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-si
 @media (prefers-reduced-motion: reduce) {
   .vehicle { transition: none; }
 }
+
+/* Ending the trip is the one thing in the header to press, so it reads as a button. */
+button.end-button {
+  width: auto;
+  height: auto;
+  margin-top: 12px;
+  padding: 11px 22px;
+  border: 2px solid var(--pink);
+  border-radius: 22px;
+  background: var(--pink-opacity);
+  color: var(--pink);
+  font-size: 17px;
+  font-weight: 800;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button.end-button:active { transform: scale(0.96); }
+@media (prefers-reduced-motion: reduce) {
+  button.end-button:active { transform: none; }
+}
