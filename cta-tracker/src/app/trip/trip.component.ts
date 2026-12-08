@@ -275,13 +275,14 @@ export class TripComponent {
   });
 
   /**
-   * The line's rows: a walk, the boarding stop, the ride and the stop off, per leg. The rides share
-   * whatever height is left on the screen, so a short trip fills it instead of leaving it empty below.
-   * Equal shares, not by minutes: with fr weighted by minutes a short ride with the time pills in it
-   * forces every fr up to its height, and a long ride after it runs off the screen.
+   * The line's rows: a walk, the boarding stop, the ride and the stop off, per leg. The rides are
+   * `auto` and everything else `min-content`, so when the line is taller than its rows (it takes the
+   * height left on the screen) the grid stretches only the rides, and a short trip fills the screen
+   * instead of leaving it empty below. Not `fr`: with no definite height, every fr grows to the
+   * tallest ride's content, so a ride with the time pills in it pushes a long ride off the screen.
    */
   readonly lineRows = computed(() => this.lines()
-    .map(l => `${l.first ? '' : 'auto '}auto 1fr auto`).join(' '));
+    .map(l => `${l.first ? '' : 'min-content '}min-content auto min-content`).join(' '));
 
   readonly lines = computed<LegLine[]>(() => {
     const now = this.clock.now();
