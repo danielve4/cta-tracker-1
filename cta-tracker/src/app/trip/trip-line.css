@@ -85,6 +85,27 @@
   background: radial-gradient(circle, var(--text-tertiary) 0 2.5px, transparent 3px) center top / 6px 11px repeat-y;
 }
 
+/* The stops on the way: small marks on the ride's line, and an ellipsis where they do not all fit. */
+.pip {
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--background);
+  border: 2px solid var(--leg);
+}
+.pip-more {
+  position: absolute;
+  left: 50%;
+  width: 6px;
+  height: 22px;
+  margin: -11px 0 0 -3px;
+  background: radial-gradient(circle, var(--background) 0 1.6px, transparent 2px) center / 6px 7px repeat-y;
+}
+
 /* What is behind the rider fades back. */
 .past { opacity: 0.38; }
 

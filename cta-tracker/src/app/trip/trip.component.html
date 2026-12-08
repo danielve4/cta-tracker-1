@@ -94,7 +94,17 @@
           <span class="when-note">{{ l.rideMinutes }}</span>
         }
       </div>
-      <div class="rail ride" [class.past]="l.plan.state === 'done'" [style.--leg]="l.color">
+      <div class="rail ride" [class.past]="l.plan.state === 'done'" [style.--leg]="l.color"
+        (appRailHeight)="setRailHeight(l.index, $event)"
+        [attr.aria-label]="l.between ? l.between + (l.between === 1 ? ' stop' : ' stops') + ' on the way' : null"
+        [attr.role]="l.between ? 'img' : null">
+        @for (pip of l.pips; track $index) {
+          @if (pip.kind === 'stop') {
+            <span class="pip" [style.top.%]="pip.at * 100" [attr.title]="pip.name" aria-hidden="true"></span>
+          } @else {
+            <span class="pip-more" [style.top.%]="pip.at * 100" [attr.title]="pip.count + ' more stops'" aria-hidden="true"></span>
+          }
+        }
         @if (l.youOnRide !== null) {
           <span class="you" [style.top.%]="l.youOnRide * 100" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="currentColor"><path [attr.d]="l.leg.mode === 'bus' ? glyphs.bus : glyphs.train"/></svg>

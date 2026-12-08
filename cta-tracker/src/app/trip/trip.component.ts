@@ -1,5 +1,5 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef, afterNextRender } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BusService } from '../services/bus.service';
@@ -14,12 +14,15 @@ import {
 } from '../services/trip/trip';
 import { TimelineLeg, choiceCost, tripTimeline } from '../services/trip/trip-timeline';
 import { TRIP_GLYPHS } from './trip-glyphs';
+import { RailHeightDirective } from './rail-height.directive';
+import { RidePip, busStopsBetween, markerOnPips, pipsThatFit, ridePips, trainStopsBetween } from '../services/trip/trip-stops';
+import { PatternsResponse } from '../services/bus-follow-fallback';
 import {
   VehicleApproach, approachWords, busAlightFromArrivals, busApproach, busLegOptions, busRideProgress, trainAlightFromArrivals,
   trainApproach, trainLegOptions, trainRideProgress
 } from '../services/trip/trip-options';
 import { BustimeResponse } from '../busResponse';
-import { TRAIN_LINE_CSS_MAP, TrainApiResponse } from '../trainResponse';
+import { CTAComprehensiveData, TRAIN_LINE_CSS_MAP, TRAIN_ROUTE_ID_TO_LINE_NAME, TrainApiResponse } from '../trainResponse';
 
 /** One vehicle the rider can say they are on, as a tappable time. */
 interface TimeChoice {
@@ -74,7 +77,14 @@ interface LegLine {
   approach: string;
   /** The stop the ridden vehicle heads to next, when following it says. */
   nextStop: string;
+  /** The stops on the way, as marks on the ride's line; empty when their order is not known. */
+  pips: RidePip[];
+  /** How many stops the ride makes on the way, for screen readers; null when not known. */
+  between: number | null;
 }
+
+/** How long the approaching vehicle's last known place is kept when a refresh finds nothing. */
+const APPROACH_HOLD_MS = 2 * 60 * 1000;
 
 /** "7:31, 7:39 and 7:46". */
 function listWords(items: string[]): string {
@@ -86,7 +96,7 @@ function listWords(items: string[]): string {
   templateUrl: './trip.component.html',
   styleUrls: ['./trip-line.css', './trip.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink]
+  imports: [RouterLink, RailHeightDirective]
 })
 export class TripComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
@@ -150,8 +160,13 @@ export class TripComponent {
   }
 
   // One resource per leg; phase one has at most two.
-  private readonly stops0 = httpResource<unknown>(() => this.stopsUrl(0));
-  private readonly stops1 = httpResource<unknown>(() => this.stopsUrl(1));
+  // Each resource asks by a computed URL string: a resource starts a fresh request, and drops what it
+  // has, whenever its request function runs again, even for the same address, so it must only run
+  // when the address itself changes.
+  private readonly stopsUrl0 = computed(() => this.stopsUrl(0));
+  private readonly stopsUrl1 = computed(() => this.stopsUrl(1));
+  private readonly stops0 = httpResource<unknown>(() => this.stopsUrl0());
+  private readonly stops1 = httpResource<unknown>(() => this.stopsUrl1());
   private readonly stopsResources = [this.stops0, this.stops1];
   private readonly stopsReceived = [signal(0), signal(0)];
 
@@ -163,7 +178,7 @@ export class TripComponent {
   /** The leg being ridden right now, or null. */
   readonly progressLeg = computed(() => this.ridingLeg() ? this.ride()!.legIndex : null);
 
-  private readonly follow = httpResource<unknown>(() => {
+  private readonly followUrl = computed(() => {
     const ride = this.ride();
     const leg = this.ridingLeg();
     if (!ride || !leg) {
@@ -171,6 +186,7 @@ export class TripComponent {
     }
     return leg.mode === 'bus' ? this.busService.followUrl(+ride.vehicleId) : this.trainService.followUrl(ride.vehicleId);
   });
+  private readonly follow = httpResource<unknown>(() => this.followUrl());
   private readonly followReceived = signal(0);
 
   private readonly followProgress = computed<RideProgress | null>(() => {
@@ -206,7 +222,7 @@ export class TripComponent {
 
   /** CTA answered, but following the vehicle by id gave nothing about the alight stop. */
   private readonly followMissing = computed(() =>
-    !!this.ridingLeg() && (!!this.follow.error() || (this.follow.status() === 'resolved' && !this.followProgress())));
+    !!this.ridingLeg() && (!!this.follow.error() || (this.follow.hasValue() && !this.followProgress())));
 
   /** How far along the ridden vehicle is: from following it, else from the alight stop's arrivals. */
   readonly progress = computed<RideProgress | null>(() => {
@@ -278,6 +294,44 @@ export class TripComponent {
   readonly timeline = computed(() =>
     tripTimeline(this.legs().length, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now(), this.chosen()));
 
+  /** Each leg's stops on the way, in the order the vehicle reaches them; null when not known. */
+  private readonly stopData = [0, 1].map(i => rxResource<unknown, { mode: string; route: string } | undefined>({
+    params: () => {
+      const leg = this.legs()[i];
+      return leg ? { mode: leg.mode, route: leg.route } : undefined;
+    },
+    stream: ({ params }) => params.mode === 'bus'
+      ? this.busService.patterns(params.route)
+      : this.trainService.getComprehensiveData()
+  }));
+
+  private readonly stopsBetween = computed(() => this.legs().map((leg, i) => {
+    const resource = this.stopData[i];
+    if (!resource?.hasValue()) {
+      return null;
+    }
+    const value = resource.value();
+    if (leg.mode === 'bus') {
+      return busStopsBetween(value as PatternsResponse, leg.direction, leg.boardId, leg.alightId);
+    }
+    const data = value as CTAComprehensiveData | null;
+    const sequence = data?.stopSequences?.[TRAIN_ROUTE_ID_TO_LINE_NAME[leg.route]]?.stops;
+    return trainStopsBetween(sequence, id => data?.stations?.[id]?.name ?? '', leg.boardId, leg.alightId);
+  }));
+
+  /** How tall each ride's line is drawn, measured on the page. */
+  readonly railHeights = signal<number[]>([0, 0]);
+
+  setRailHeight(index: number, height: number): void {
+    const rounded = Math.round(height);
+    if (this.railHeights()[index] !== rounded) {
+      this.railHeights.update(heights => heights.map((h, i) => i === index ? rounded : h));
+    }
+  }
+
+  private readonly ridePips = computed(() => this.stopsBetween().map((names, i) =>
+    names ? ridePips(names, pipsThatFit(this.railHeights()[i] ?? 0)) : null));
+
   /** The next leg to board, and the vehicle planned on it, while that vehicle is still on its way. */
   private readonly approachTarget = computed(() => {
     const index = this.timeline().legs.findIndex(leg => leg.boardable && leg.state === 'upcoming' && !!leg.vehicleId);
@@ -286,7 +340,7 @@ export class TripComponent {
   });
 
   /** Following that vehicle by id, for the stops it still has before the boarding stop. */
-  private readonly approachFollow = httpResource<unknown>(() => {
+  private readonly approachUrl = computed(() => {
     const target = this.approachTarget();
     if (!target) {
       return undefined;
@@ -295,18 +349,31 @@ export class TripComponent {
       ? this.busService.followUrl(+target.vehicleId)
       : this.trainService.followUrl(target.vehicleId);
   });
+  private readonly approachFollow = httpResource<unknown>(() => this.approachUrl());
+
+  /** The last place the approaching vehicle was seen, kept through a refresh that comes back empty. */
+  private lastApproach: { key: string; where: VehicleApproach; seenAt: number } | null = null;
 
   /** Where the vehicle planned on the next leg to board is heading next. */
   private readonly approach = computed<{ index: number; where: VehicleApproach } | null>(() => {
     const target = this.approachTarget();
-    if (!target || !this.approachFollow.hasValue()) {
+    if (!target) {
       return null;
     }
-    const value = this.approachFollow.value();
-    const where = target.leg.mode === 'bus'
+    const key = `${target.index}:${target.vehicleId}`;
+    const value = this.approachFollow.hasValue() ? this.approachFollow.value() : undefined;
+    const where = value === undefined ? null : target.leg.mode === 'bus'
       ? busApproach((value as BustimeResponse)?.prd, target.leg)
       : trainApproach(value as TrainApiResponse, target.leg);
-    return where ? { index: target.index, where } : null;
+    const now = this.clock.now();
+    if (where) {
+      this.lastApproach = { key, where, seenAt: now };
+      return { index: target.index, where };
+    }
+    // CTA's follow answer now and then comes back empty for a vehicle sitting at a stop; keep the last
+    // answer for the same vehicle a little while rather than drop the row and bring it straight back.
+    const last = this.lastApproach;
+    return last && last.key === key && now - last.seenAt < APPROACH_HOLD_MS ? { index: target.index, where: last.where } : null;
   });
 
   /**
@@ -400,6 +467,9 @@ export class TripComponent {
       const ride = this.ride();
       const waiting = !!ride?.waiting && ride.alightedAt === undefined && ride.legIndex === index;
       const approach = this.approach();
+      const pips = this.ridePips()[index];
+      const youOnRide = you.at === 'ride' && you.leg === index && plan.progress !== null
+        ? (pips ? markerOnPips(pips.positions, plan.stopsLeft, plan.progress) : plan.progress) : null;
       return {
         index, leg, plan,
         label: routeLabel(leg),
@@ -418,7 +488,7 @@ export class TripComponent {
         times,
         walkMinutes: index > 0 ? this.walks()[index - 1] ?? 0 : 0,
         verdict, verdictTone,
-        youOnRide: you.at === 'ride' && you.leg === index ? plan.progress : null,
+        youOnRide,
         youAtBoard: you.at === 'stop' && you.leg === index,
         youOnWalk: you.at === 'walk' && you.leg === index - 1,
         youAtEnd: you.at === 'end' && index === legs.length - 1,
@@ -429,7 +499,9 @@ export class TripComponent {
         waiting,
         boardNow: boardsNow(plan, now),
         approach: approach?.index === index && !boardsNow(plan, now) ? approachWords(approach.where, leg.boardName) : '',
-        nextStop: plan.state === 'riding' ? this.rideNextStop() : ''
+        nextStop: plan.state === 'riding' ? this.rideNextStop() : '',
+        pips: pips?.pips ?? [],
+        between: this.stopsBetween()[index]?.length ?? null
       };
     });
   });

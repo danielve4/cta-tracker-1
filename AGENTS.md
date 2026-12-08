@@ -485,6 +485,14 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and wh
   under its name. Edit mode reorders (`reorderTrips`) and deletes trips like stops; the trip screen
   has no delete. `deleteTrip` also clears `trip-active-ride` (`ACTIVE_RIDE_KEY`, in `trip.ts`) when
   it belongs to that trip.
+- **Stops on the way** are marks on each ride's line (`busStopsBetween` from the patterns, `trainStopsBetween`
+  from the line's stop sequence, shortest span for a Loop line). `RailHeightDirective` measures the ride's
+  line, `pipsThatFit` turns that into a count, and `ridePips` shows them all or the first few and the last
+  few around an ellipsis. `markerOnPips` keeps the rider's marker between the stop last passed and the next.
+- **Resources ask by a computed URL string.** `httpResource` starts over, and drops its value, every time its
+  request function runs, even for the same address, so each one reads a `computed` that returns the URL;
+  otherwise every clock tick or stops refresh made the approaching vehicle blink out. The approach is also
+  held for two minutes (`APPROACH_HOLD_MS`) when a follow answer comes back empty.
 - **The vehicle on its way in**: for the next leg to board, the planned vehicle is followed by id
   (`/busfollow`, `/trainfollow`) and drawn on a row just above the boarding stop with the stop it
   heads to next and how many stops away it is (`busApproach`, `trainApproach`, `approachWords`; a
