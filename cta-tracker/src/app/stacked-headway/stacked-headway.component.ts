@@ -86,6 +86,10 @@ export class StackedHeadwayComponent {
       };
     }));
 
+  /** Whether any panel shows a line from CTA's timetable, which the footnote then names. */
+  readonly hasService = computed(() => (this.groups() ?? []).some(group =>
+    group.service || group.arrivals.some(arrival => arrival.schedule)));
+
   heroDistance(arrival: HeadwayArrival): string {
     return heroDistance(arrival, this.prefs.showDistance());
   }

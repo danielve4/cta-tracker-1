@@ -32,6 +32,10 @@ export interface HeadwayArrival {
   ariaLabel: string;
   /** Set only for a train predicted to reach the rider's chosen destination. */
   destination?: { name: string; epochMs: number; rideMinutes: number };
+  /** CTA's trip number: a bus's tatripid or a train's run, to look the trip up in the timetable. */
+  trip?: string;
+  /** How far it runs from CTA's timetable here ("6 min behind schedule"), when known. */
+  schedule?: string;
   /**
    * Set for a timetable departure over an hour away, where a minute count stops meaning anything:
    * the first arrival shows its clock time large with this day under it ("Tomorrow"), and
@@ -54,6 +58,10 @@ export interface HeadwayPanelGroup {
   arrivals: HeadwayArrival[];
   /** Arrivals CTA has canceled, listed crossed out after the rest. */
   canceled: HeadwayArrival[];
+  /** The bus route or train line, for the timetable. */
+  route?: string;
+  /** The timetable's line for this panel: how often it runs now, the last one tonight. */
+  service?: string | null;
 }
 
 // ── Trains ──
@@ -94,7 +102,8 @@ export function trainHeadwayGroups(
     color: group.arrivals[0]?.lineColor || 'var(--cta-grey)',
     textColor: textColorFor(group.arrivals[0]?.rt ?? ''),
     arrivals: group.arrivals.map(arrival => trainArrival(group, arrival, stationId)),
-    canceled: []
+    canceled: [],
+    route: group.arrivals[0]?.rt ?? ''
   }));
 }
 
@@ -105,6 +114,7 @@ function trainArrival(group: ArrivalGroup, arrival: TrainArrivalDisplay, station
     : null;
   return {
     id: `${arrival.rn}:${arrival.stpId}`,
+    trip: arrival.rn,
     countdown: arrival.countdown,
     arrivalEpochMs: arrival.arrivalEpochMs,
     destNm: arrival.destNm,
@@ -163,7 +173,8 @@ export function busHeadwayGroups(
         color: paint,
         textColor: paintText,
         arrivals: [],
-        canceled: []
+        canceled: [],
+        route: bus.rt
       };
       panels.set(key, panel);
     }
@@ -185,6 +196,7 @@ function busArrival(bus: BusHeadwayInput, stopId: number | string): HeadwayArriv
   const label = bus.rtdir ? `Route ${bus.rt} ${bus.rtdir}` : `Route ${bus.rt}`;
   return {
     id: `${bus.vid}:${bus.tatripid}`,
+    trip: bus.tatripid,
     countdown: bus.prdctdn,
     arrivalEpochMs: bus.arrivalEpochMs,
     destNm: bus.des,
@@ -200,6 +212,28 @@ function busArrival(bus: BusHeadwayInput, stopId: number | string): HeadwayArriv
     // A canceled bus reaches nothing, whatever CTA still predicts for it.
     ...(bus.destination && status !== 'canceled' && { destination: bus.destination })
   };
+}
+
+// ── The timetable ──
+
+/**
+ * Adds what CTA's timetable says to the panels: a line per panel (how often, the last one tonight)
+ * and, per arrival, how far it runs from schedule. Returns the same panels when there is nothing.
+ */
+export function withTimetable(
+  groups: readonly HeadwayPanelGroup[],
+  serviceFor: (group: HeadwayPanelGroup) => string | null,
+  scheduleFor: (arrival: HeadwayArrival) => string | null
+): HeadwayPanelGroup[] {
+  const arrival = (a: HeadwayArrival): HeadwayArrival => {
+    const schedule = a.status === 'canceled' || a.status === 'scheduled' ? null : scheduleFor(a);
+    return schedule ? { ...a, schedule } : a;
+  };
+  return groups.map(group => ({
+    ...group,
+    service: serviceFor(group),
+    arrivals: group.arrivals.map(arrival)
+  }));
 }
 
 // ── Wording ──

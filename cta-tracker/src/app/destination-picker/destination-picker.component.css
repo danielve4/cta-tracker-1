@@ -111,3 +111,7 @@
   .destination-chip { transition: none; }
   .picker[open] { animation: none; }
 }
+
+/* The ride's minutes from this stop, by CTA's timetable, beside each name. */
+.picker-name { flex: 1 1 auto; }
+.picker-detail { flex: none; font-size: 0.85rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }

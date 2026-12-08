@@ -18,9 +18,14 @@ import { RailHeightDirective } from './rail-height.directive';
 import { RidePip, busStopsBetween, markerOnPips, pipsThatFit, ridePips, trainHeadsPast, trainStopsBetween } from '../services/trip/trip-stops';
 import { PatternsResponse } from '../services/bus-follow-fallback';
 import {
-  VehicleApproach, approachWords, busAlightFromArrivals, busApproach, busLegOptions, busRideProgress, trainAlightFromArrivals,
-  trainApproach, trainLegOptions, trainRideProgress
+  VehicleApproach, approachWords, busAlightFromArrivals, busApproach, busLegOptions, busRideProgress, estimateAlights,
+  trainAlightFromArrivals, trainApproach, trainLegOptions, trainRideProgress
 } from '../services/trip/trip-options';
+import { TimetableResponse, TimetableRide, ridesOf, timetableRideUrl } from '../services/timetable';
+import { environment } from '../../environments/environment';
+
+/** Boarding times asked of the timetable are rounded to this. */
+const RIDE_ROUND_MS = 10 * 60_000;
 import { BustimeResponse } from '../busResponse';
 import { CTAComprehensiveData, TRAIN_LINE_CSS_MAP, TRAIN_ROUTE_ID_TO_LINE_NAME, TrainApiResponse } from '../trainResponse';
 
@@ -67,6 +72,8 @@ interface LegLine {
   failed: boolean;
   /** The planned vehicle is listed where it is boarded but not yet where the rider gets off. */
   alightUnknown: boolean;
+  /** Its time off comes from CTA's timetable, as CTA has not timed it there yet. */
+  alightEstimated: boolean;
   /** A later leg that cannot be planned yet: its next few times at the stop, as words. */
   listed: string;
   /** The rider picked this leg's vehicle and is waiting for it at the stop. */
@@ -159,16 +166,34 @@ export class TripComponent {
       : this.trainService.arrivalsUrl(leg.boardId, leg.alightId);
   }
 
-  // One resource per leg; phase one has at most two.
+  // One resource per leg, up to MAX_TRIP_LEGS.
   // Each resource asks by a computed URL string: a resource starts a fresh request, and drops what it
   // has, whenever its request function runs again, even for the same address, so it must only run
   // when the address itself changes.
-  private readonly stopsUrl0 = computed(() => this.stopsUrl(0));
-  private readonly stopsUrl1 = computed(() => this.stopsUrl(1));
-  private readonly stops0 = httpResource<unknown>(() => this.stopsUrl0());
-  private readonly stops1 = httpResource<unknown>(() => this.stopsUrl1());
-  private readonly stopsResources = [this.stops0, this.stops1];
-  private readonly stopsReceived = [signal(0), signal(0)];
+  private readonly stopsUrls = Array.from({ length: MAX_TRIP_LEGS }, (_, i) => computed(() => this.stopsUrl(i)));
+  private readonly stopsResources = this.stopsUrls.map(url => httpResource<unknown>(() => url()));
+  private readonly stopsReceived = this.stopsUrls.map(() => signal(0));
+
+  // ── CTA's timetable ──
+
+  // For each leg, the scheduled rides nearest the boarding times of vehicles CTA has not timed at
+  // the alight stop yet (a bus past where predictions reach, a train to a terminal CTA never times),
+  // so the trip can still be timed. Only a ride's length is used, which hardly moves within ten
+  // minutes, so the times asked are rounded to ten and the address changes only when one passes a
+  // mark. Asked by a computed URL like the rest, and held between answers so a refresh never blanks a time.
+  private readonly ridesUrls = Array.from({ length: MAX_TRIP_LEGS }, (_, i) => computed(() => {
+    const leg = this.legs()[i];
+    if (!leg || !this.needsStops(i)) {
+      return undefined;
+    }
+    const departs = this.liveOptions()[i]?.filter(option => !Number.isFinite(option.alightEpochMs))
+      .map(option => Math.round(option.boardEpochMs / RIDE_ROUND_MS) * RIDE_ROUND_MS) ?? [];
+    return departs.length
+      ? timetableRideUrl(environment.ctaBaseURL, leg.route, leg.boardId, leg.alightId, { departs: [...new Set(departs)] })
+      : undefined;
+  }));
+  private readonly ridesResources = this.ridesUrls.map(url => httpResource<TimetableResponse>(() => url()));
+  private readonly heldRides = this.ridesUrls.map(() => signal<TimetableRide[]>([]));
 
   private readonly ridingLeg = computed(() => {
     const ride = this.ride();
@@ -269,7 +294,8 @@ export class TripComponent {
   /** The last time the ridden vehicle was predicted at the alight stop; kept when the prediction drops off. */
   private readonly lastAlight = signal<number | null>(null);
 
-  readonly legOptions = computed<LegOption[][]>(() => this.legs().map((leg, i) => {
+  /** The vehicles each leg can be ridden on, as CTA's trackers give them. */
+  private readonly liveOptions = computed<LegOption[][]>(() => this.legs().map((leg, i) => {
     const resource = this.stopsResources[i];
     if (!resource?.hasValue()) {
       return [];
@@ -279,6 +305,10 @@ export class TripComponent {
       ? busLegOptions(resource.value() as BustimeResponse, leg, received, this.clock.now())
       : trainLegOptions(resource.value() as TrainApiResponse, leg, received, this.headsPast(i));
   }));
+
+  /** The same, with a time off from CTA's timetable for any CTA has not timed there yet. */
+  readonly legOptions = computed<LegOption[][]>(() => this.liveOptions().map((options, i) =>
+    estimateAlights(options, this.heldRides[i]())));
 
   /** For a train leg: whether a train with a given headsign passes the alight station, by the line's order. */
   private headsPast(i: number): ((headsign: string) => boolean) | undefined {
@@ -307,7 +337,7 @@ export class TripComponent {
     tripTimeline(this.legs().length, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now(), this.chosen()));
 
   /** Each leg's stops on the way, in the order the vehicle reaches them; null when not known. */
-  private readonly stopData = [0, 1].map(i => rxResource<unknown, { mode: string; route: string } | undefined>({
+  private readonly stopData = Array.from({ length: MAX_TRIP_LEGS }, (_, i) => i).map(i => rxResource<unknown, { mode: string; route: string } | undefined>({
     params: () => {
       const leg = this.legs()[i];
       return leg ? { mode: leg.mode, route: leg.route } : undefined;
@@ -480,6 +510,8 @@ export class TripComponent {
       const waiting = !!ride?.waiting && ride.alightedAt === undefined && ride.legIndex === index;
       const approach = this.approach();
       const pips = this.ridePips()[index];
+      const estimated = !!plan.vehicleId && !!options[index]?.some(option => option.estimated
+        && option.vehicleId === plan.vehicleId && Math.abs(option.boardEpochMs - plan.boardEpochMs) < 60_000);
       const youOnRide = you.at === 'ride' && you.leg === index && plan.progress !== null
         ? (pips ? markerOnPips(pips.positions, plan.stopsLeft, plan.progress) : plan.progress) : null;
       return {
@@ -489,7 +521,7 @@ export class TripComponent {
         first: index === 0,
         last: index === legs.length - 1,
         boardClock: plan.state === 'upcoming' ? clock(plan.boardEpochMs) : '',
-        alightClock: clock(plan.alightEpochMs),
+        alightClock: estimated && plan.state === 'upcoming' ? `about ${clock(plan.alightEpochMs)}` : clock(plan.alightEpochMs),
         rideMinutes: Number.isFinite(plan.boardEpochMs) && Number.isFinite(plan.alightEpochMs)
           ? `${Math.max(1, Math.round((plan.alightEpochMs - plan.boardEpochMs) / 60_000))} min` : '',
         boardIn: plan.boardable && plan.state === 'upcoming' && Number.isFinite(plan.boardEpochMs)
@@ -507,6 +539,7 @@ export class TripComponent {
         loading: plan.state === 'upcoming' && !!resource && resource.isLoading() && !resource.hasValue(),
         failed: plan.state === 'upcoming' && !!resource?.error() && !resource.hasValue(),
         alightUnknown: plan.state === 'upcoming' && !!plan.vehicleId && !Number.isFinite(plan.alightEpochMs),
+        alightEstimated: plan.state === 'upcoming' && estimated,
         listed,
         waiting,
         boardNow: boardsNow(plan, now),
@@ -533,7 +566,7 @@ export class TripComponent {
   }
 
   readonly refreshing = computed(() =>
-    this.follow.isLoading() || this.approachFollow.isLoading() || this.stops0.isLoading() || this.stops1.isLoading());
+    this.follow.isLoading() || this.approachFollow.isLoading() || this.stopsResources.some(resource => resource.isLoading()));
 
   constructor() {
     afterNextRender(() => this.load());
@@ -546,6 +579,12 @@ export class TripComponent {
     this.stopsResources.forEach((resource, i) => effect(() => {
       if (resource.status() === 'resolved') {
         this.stopsReceived[i].set(Date.now());
+      }
+    }));
+    // Keep the timetable's rides between answers, so a new boarding time never blanks a time off.
+    this.ridesResources.forEach((resource, i) => effect(() => {
+      if (resource.hasValue()) {
+        this.heldRides[i].set(ridesOf(resource.value()).filter((ride): ride is TimetableRide => !!ride));
       }
     }));
 

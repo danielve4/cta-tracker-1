@@ -176,6 +176,8 @@ export interface LegOption {
   headsign: string;
   /** Running from the timetable rather than tracked (a scheduled or faulted train). */
   scheduled: boolean;
+  /** Its time off is CTA's timetable ride time added to its live time here, as CTA has not timed it there yet. */
+  estimated?: boolean;
 }
 
 // ── Connections ──

@@ -54,6 +54,9 @@
                 @if (hero.note; as note) {
                   <span class="hw-dest hw-note">{{ note }}</span>
                 }
+                @if (hero.schedule; as schedule) {
+                  <span class="hw-dest hw-note">{{ schedule }}</span>
+                }
                 @switch (hero.status) {
                   @case ('due') { <span class="hw-box">[ ARRIVING ]</span> }
                   @case ('delayed') { <span class="hw-box">[ DELAYED ]</span> }
@@ -98,7 +101,7 @@
                     <span class="hw-row-eta" [class.hw-row-day]="arrival.day">{{ arrival.countdown }}</span>
                     <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}@if (arrival.flag) {<span class="hw-row-flag">{{ arrival.flag }}</span>}</span>
                     <span class="hw-row-gap" [class.wide]="gap !== null && gap >= wideGapMin">{{ gap === null ? '' : '+' + gap }}</span>
-                    @if (showsDestination(panel, arrival) || arrival.destination || arrival.note) {
+                    @if (showsDestination(panel, arrival) || arrival.destination || arrival.note || arrival.schedule) {
                       <span class="hw-row-notes">
                         @if (showsDestination(panel, arrival)) {
                           <span class="hw-row-alt" [class.off-route]="isOffRoute(panel, arrival)">To {{ arrival.destNm }}</span>
@@ -109,6 +112,9 @@
                         }
                         @if (arrival.note; as note) {
                           <span class="hw-row-alt">{{ note }}</span>
+                        }
+                        @if (arrival.schedule; as schedule) {
+                          <span class="hw-row-alt">{{ schedule }}</span>
                         }
                       </span>
                     }
@@ -131,10 +137,16 @@
               }
             </ol>
           }
+          @if (panel.group.service; as service) {
+            <p class="hw-service">{{ service }}</p>
+          }
         </div>
       </section>
     }
   </div>
   <p class="hw-foot">* Δ = minutes after the {{ vehicle() }} before</p>
+  @if (hasService()) {
+    <p class="hw-foot">* Frequency, last trips and schedule notes: CTA timetable</p>
+  }
   <p class="hw-foot hw-foot-src">SRC: {{ source() ?? (vehicle() === 'bus' ? 'CTA_BUS_TRACKER_API' : 'CTA_TRAIN_TRACKER_API') }}</p>
 }

@@ -119,6 +119,35 @@ describe('train calls go to Train Tracker 1.0', () => {
   });
 });
 
+describe('/timetable', () => {
+  it('passes the lookup to the Firebase function, dropping empty parameters, with no caching', async () => {
+    const upstream = upstreamAnswering('{"routes":[]}');
+    const response = await handleRequest(get('/timetable?kind=stop&route=77,X9&stop=1932&from='), ENV, upstream);
+    await handleRequest(get('/timetable?kind=ride&route=Blue&from=40890&to=40390&departs=1796700000000,1796700600000'), ENV, upstream);
+
+    expect(upstream.mock.calls[0][0]).toBe('https://us-central1-bus-train-tracker-cta.cloudfunctions.net/getTimetable?kind=stop&route=77%2CX9&stop=1932');
+    expect(upstream.mock.calls[0][1]).toEqual({ cache: 'no-store' });
+    expect(upstream.mock.calls[1][0]).toContain('departs=1796700000000%2C1796700600000');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(await response.text()).toBe('{"routes":[]}');
+  });
+
+  it('refuses a timetable request with a bad kind, route, stop or time', async () => {
+    const upstream = upstreamAnswering('{}');
+    for (const path of [
+      '/timetable?route=77&stop=1',
+      '/timetable?kind=all&route=77',
+      '/timetable?kind=stop&route=1,2,3,4,5,6,7,8,9&stop=1',
+      '/timetable?kind=stop&route=77&stop=abc',
+      '/timetable?kind=ride&route=Blue&from=1&to=2&after=noon',
+      '/timetable?kind=late&route=77&stop=1&trips=a;b'
+    ]) {
+      expect((await handleRequest(get(path), ENV, upstream)).status).toBe(400);
+    }
+    expect(upstream).not.toHaveBeenCalled();
+  });
+});
+
 describe('no caching anywhere', () => {
   it('asks CTA with cache: no-store and answers Cache-Control: no-store', async () => {
     const upstream = upstreamAnswering({ 'bustime-response': { prd: [] } });

@@ -141,6 +141,8 @@
               </p>
               @if (l.alightUnknown) {
                 <p class="ride-note">Its time at {{ l.leg.alightName }} is not listed yet.</p>
+              } @else if (l.alightEstimated) {
+                <p class="ride-note">Its time at {{ l.leg.alightName }} is from CTA's timetable, as it is not tracked that far yet.</p>
               }
               <span class="ride-actions">
                 <button class="text-button" (click)="onItNow()">I'm on it</button>
@@ -158,6 +160,8 @@
               </div>
               @if (l.alightUnknown) {
                 <p class="ride-note">Its time at {{ l.leg.alightName }} is not listed yet.</p>
+              } @else if (l.alightEstimated) {
+                <p class="ride-note">Its time at {{ l.leg.alightName }} is from CTA's timetable, as it is not tracked that far yet.</p>
               }
               <button class="board-button" (click)="board(l.index, l.plan.vehicleId!)">
                 {{ l.boardNow ? "I'm on the" : "I'll take the" }} {{ l.boardClock }}

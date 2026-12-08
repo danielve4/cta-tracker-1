@@ -9,6 +9,7 @@ import { busChange, isHiddenPrediction } from '../bus-change';
 import { busDestinationEta, matchBusDestination } from '../bus-destination';
 import { matchDestinationArrival } from '../../train-arrivals/destination-eta';
 import type { LegOption, OptionStatus, RideProgress, TripLeg } from './trip';
+import type { TimetableRide } from '../timetable';
 
 // ── Buses ──
 
@@ -261,4 +262,33 @@ export function approachWords(where: VehicleApproach, boardName: string): string
   }
   const away = where.stopsAway === 1 ? '1 stop' : `${where.stopsAway} stops`;
   return `Heading to ${where.nextStop}, ${away} before ${boardName}`;
+}
+
+/** How far a timetable ride's departure may sit from a vehicle's live time here and still be its trip. */
+export const RIDE_MATCH_MS = 30 * 60_000;
+
+/**
+ * Fills in a time off for each vehicle CTA has not timed at the alight stop yet (past where its
+ * predictions reach, or a terminal it never times), from CTA's timetable: the scheduled ride
+ * nearest its live time here, its length added to that time. Vehicles CTA has timed are left alone,
+ * and so is one with no scheduled ride near it.
+ */
+export function estimateAlights(options: readonly LegOption[], rides: readonly (TimetableRide | null)[]): LegOption[] {
+  const known = rides.filter((ride): ride is TimetableRide =>
+    !!ride && Number.isFinite(ride.board) && Number.isFinite(ride.alight) && ride.alight > ride.board);
+  return options.map(option => {
+    if (Number.isFinite(option.alightEpochMs) || !known.length) {
+      return option;
+    }
+    let best: TimetableRide | null = null;
+    for (const ride of known) {
+      const gap = Math.abs(ride.board - option.boardEpochMs);
+      if (gap <= RIDE_MATCH_MS && (!best || gap < Math.abs(best.board - option.boardEpochMs))) {
+        best = ride;
+      }
+    }
+    return best
+      ? { ...option, alightEpochMs: option.boardEpochMs + (best.alight - best.board), estimated: true }
+      : option;
+  });
 }
