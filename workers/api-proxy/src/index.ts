@@ -27,6 +27,7 @@ const TRAIN_DATA_URL = 'https://getcomprehensivectadata-nzqfu6lp7a-uc.a.run.app/
 // A stop's next scheduled buses, from CTA's GTFS schedule, which the same Firebase project saves
 // twice a month (the-cta-tracker's functions). Not a CTA API, and not live.
 const BUS_SCHEDULE_URL = 'https://us-central1-bus-train-tracker-cta.cloudfunctions.net/getBusSchedule';
+const TIMETABLE_URL = 'https://us-central1-bus-train-tracker-cta.cloudfunctions.net/getTimetable';
 // CTA's GTFS Realtime feeds, which CTA labels as beta testing. Protocol buffers, decoded here.
 const GTFS_RT_URL = 'https://transitdata.transitchicago.com/GtfsRealtime';
 const GTFS_RT_FEEDS: Record<FeedKind, string> = {
@@ -56,6 +57,14 @@ const FEED_PATTERN = /^(trips|vehicles|alerts)$/;
 // How many scheduled departures to ask for, 1 to 10; empty for the function's default.
 const OPTIONAL_LIMIT_PATTERN = /^([1-9]|10)?$/;
 // GTFS route ids: up to ten bus routes or train lines, or empty for all of them.
+// Timetable lookups (the Firebase getTimetable function): what to ask, up to eight routes (a Loop
+// station has six lines), stop numbers, epoch-ms times and trip or run numbers. Every one but kind
+// and route may be empty.
+const TIMETABLE_KIND_PATTERN = /^(stop|along|ride|late)$/;
+const TIMETABLE_ROUTES_PATTERN = /^[A-Za-z0-9]{1,6}(,[A-Za-z0-9]{1,6}){0,7}$/;
+const OPTIONAL_ID_PATTERN = /^(\d{1,8})?$/;
+const OPTIONAL_TIMES_PATTERN = /^(\d{12,14}(,\d{12,14}){0,19})?$/;
+const OPTIONAL_TRIPS_PATTERN = /^([A-Za-z0-9]{1,12}(,[A-Za-z0-9]{1,12}){0,19})?$/;
 const GTFS_ROUTES_PATTERN = /^([A-Za-z0-9]{1,6}(,[A-Za-z0-9]{1,6}){0,9})?$/;
 
 const CORS_HEADERS = {
@@ -154,6 +163,30 @@ const ROUTES: Record<string, ApiRoute> = {
       url.searchParams.set('stopId', q.stopId);
       if (q.limit) {
         url.searchParams.set('limit', q.limit);
+      }
+      return passThrough(url.toString(), upstream);
+    }
+  },
+  // CTA's timetable: last trips, how often, ride times, scheduled rides and lateness. No caching.
+  '/timetable': {
+    params: {
+      kind: TIMETABLE_KIND_PATTERN,
+      route: TIMETABLE_ROUTES_PATTERN,
+      stop: OPTIONAL_ID_PATTERN,
+      from: OPTIONAL_ID_PATTERN,
+      to: OPTIONAL_ID_PATTERN,
+      departs: OPTIONAL_TIMES_PATTERN,
+      after: OPTIONAL_TIMES_PATTERN,
+      limit: OPTIONAL_LIMIT_PATTERN,
+      trips: OPTIONAL_TRIPS_PATTERN,
+      ats: OPTIONAL_TIMES_PATTERN
+    },
+    call: (q, _, upstream) => {
+      const url = new URL(TIMETABLE_URL);
+      for (const [name, value] of Object.entries(q)) {
+        if (value) {
+          url.searchParams.set(name, value);
+        }
       }
       return passThrough(url.toString(), upstream);
     }

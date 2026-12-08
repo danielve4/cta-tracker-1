@@ -81,12 +81,16 @@ cta-tracker-1/
 │   │   │   ├── stacked-headway/  # The Stacked layout: Headway panels one above the other, buses and trains
 │   │   │   ├── destination-picker/ # The Destination chip and its searchable list, shared by bus and train arrivals
 │   │   │   ├── holiday-train/    # Live CTA Holiday Train (run #1225) and Holiday Bus (#4374), seasonal card
+│   │   │   ├── trip/             # A saved trip: the ride, the walk, the connection and the arrival
+│   │   │   ├── trip-builder/     # Making a trip from a favorite stop and a nearby connection
+│   │   │   ├── trip-ahead/       # Plan for later: a trip worked out from CTA's timetable for a time picked
 │   │   │   ├── routes/           # Route listing with search
 │   │   │   ├── stops/            # Stop listing for a route/direction
 │   │   │   ├── services/         # BusService, FavoritesService, AlertsService
 │   │   │   │   ├── alerts/       # CTA alerts parsing, filtering and ordering (Angular-free)
 │   │   │   │   ├── art/          # Art catalog reading, per-stop picking, wall and paint colours (Angular-free)
 │   │   │   │   ├── texture/      # Generated textures: brushstrokes, pencil hatching, plaster and linen (Angular-free)
+│   │   │   │   ├── trip/         # Trips: model, connections, CTA answers to leg options, nearby stops (Angular-free)
 │   │   │   │   └── prediction/   # On-device stop-view log and suggestion ranking
 │   │   │   ├── suggested-stop/   # "Heading here?" chip, rendered on Routes and Favorites
 │   │   │   ├── did-you-mean/     # "Did you mean…?" chip, rendered once in AppComponent
@@ -358,6 +362,37 @@ which saves each bus stop's departures to Firestore; its `getBusSchedule` functi
 absolute instants, so the app does no time zone maths. The Worker passes the call through with
 no caching. The logic is in `services/bus-schedule.ts` (Angular-free, unit-tested).
 
+### CTA's timetable (`/timetable`)
+
+The scheduled GTFS refresh in `danielve4/the-cta-tracker` also saves each route's timetable to
+Firestore (`timetables/{route}`, one document per route, trips stored as patterns and shared running
+times), and its `getTimetable` function answers four kinds of question. The Worker passes
+`/timetable` through with no caching, and the app reads every answer in `services/timetable.ts`
+(Angular-free, unit-tested):
+- `kind=stop` (up to eight routes at a stop): each way's next, last tonight and first after, and how
+  often it runs now. The arrivals panels print it as one line (`serviceLine`: "Every 8 min now. Last
+  train 12:58 AM."). A break of `SERVICE_GAP_MS` (75 min) or more counts as service over for the night.
+- `kind=late`: when each bus is scheduled at the stop, so a row can say "6 min behind schedule"
+  (`scheduleNote`, quiet within a minute). CTA's timetable numbers trips differently from Bus Tracker
+  (`7929020` against `tatripid` `164`), so a bus is asked for by its scheduled start, `s` and Bus
+  Tracker's `stst` (`busTripKey`). Trains get no lateness: Train Tracker's runs are not the
+  timetable's numbers either, and a train carries no scheduled start.
+- `kind=along`: minutes from a stop to each later one, shown on the Stops screen (from the route's
+  start) and in the destination list (from the open stop).
+- `kind=ride&from=&to=` with `departs=` (live boarding times) or `after=` (a moment): scheduled rides
+  between two stops. Trips use it four ways (`services/trip/trip-timetable.ts`): `estimateAlights`
+  gives a vehicle CTA has not timed at the alight stop an about time from the nearest scheduled ride
+  (within 30 min), `serviceEnd` and `lastRideSentence` say when the last ride that reaches the alight
+  stop leaves tonight, `withTimetable` adds the scheduled rides more than `AFTER_LIVE_MS` past the last
+  live vehicle as options marked `timetable`, so a leg nothing live can make is planned on one
+  (`fromTimetable` on the timeline: no countdown, no I'll take, never followed by id, labelled scheduled
+  until a live one can be made), and `planAhead` chains the legs for Plan for later (`trip-ahead/`, a dialog
+  with a Leave at time). Ride inputs are rounded (ten minutes, the quarter hour) so a clock tick does
+  not refetch.
+Times come back as absolute instants, so the app does no time zone maths. A failed or unknown answer
+shows nothing; the timetable never blocks live arrivals. Checked on real data in December 2026: frequency, all-night
+service, minutes along and rides; Loop lines not yet.
+
 ### Bus detours (Bus Tracker v3 `getdetours`)
 
 The bus arrivals screen also asks `/busdetours?route=&direction=` and turns the detours in force
@@ -448,6 +483,93 @@ Things to know before changing any of it:
   `holidayHitsForFavorites` matches train favorites by station `mapid` (ttfollow `staId`) and bus
   favorites by `stpid`. Favorites are read in `afterNextRender`; a bus hit links to `/follow/4374`,
   everything else to `/holiday-train`.
+
+### Trips (`/trip/:id`, `/trips/new`)
+
+A trip is a saved ride of one or two legs (bus or train) with a walk between them. The screen
+follows the vehicle the rider says they are on, picks the connection they will likely catch and
+times the arrival. All of the rules are Angular-free and unit-tested in `services/trip/`:
+`trip.ts` (model, walks, `pickConnection`, `planFrom`, `tripStory`, the saved ride),
+`trip-options.ts` (CTA answers to the vehicles a leg can be ridden on, and ride progress),
+`trip-candidates.ts` (connections within a walk), `trip-stops.ts` (a bus leg's stops in route order,
+from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and what a later pick costs). Things to know:
+- **The screens are drawn, not written** (owner's ask): both are a route line (`trip/trip-line.css`,
+  listed first in both components) of three columns, time, rail and what is there. A stop is a ring,
+  a ride a bar in its route's colour, a walk a column of dots, and on the trip screen the rider is a
+  marker on it (`trip-glyphs.ts`), placed by `tripTimeline`: at the boarding stop, along the ride by
+  time (`rideFraction`), on the walk, or at the end. The builder grows the same line one pick at a
+  time. Tapping a time pill sets `chosen`, and the line and the arrival time are drawn as if the
+  rider takes that vehicle; `choiceCost` compares that arrival with the soonest vehicle's, and the
+  screen says how much later (or that it is the same, when both make one connection). There used to
+  be a strip of the trip from now to the end above the line; the owner dropped it because it filled
+  the same width whichever train was picked, so a later train looked like the shortest trip.
+  On the trip screen the line takes the height the page has left (`:host` is a flex column at
+  `100dvh`): `lineRows` makes ride rows `auto` and the rest `min-content`, so the grid's
+  stretch grows only the rides and a short trip fills it (`fr` rows would all grow to the tallest
+  ride's content and push a long ride off the screen). The
+  next vehicle to board shows its minutes large (`.when-in`) over its clock time.
+- **A trip has up to `MAX_TRIP_LEGS` (3) rides.** The builder (`trip-builder/`) is a list of rides, each
+  started from a favorite or a connection from the ride before, and `/trip/:id/edit` opens it on a
+  saved trip (Change trip, beside Plan for later) to change any ride, keeping the id. Changing a ride
+  drops the rides after it; a saved walk time is kept only where both ends of that walk are the same.
+  New trip sits on the Trips heading's row in Favorites, above every stop.
+- **The destination's artwork** hangs beside the trip's name: `ArtPlateComponent` with the last ride's
+  alight stop picked as that stop's own screen would (`destinationArt`), and its `pinned` and
+  `closeLabel` inputs in place of the next arrival and Back to arrivals. Rides are never painted.
+- **Trips live in the `favorites` list** as entries with `type: 'trip'`, so they survive Clear
+  Cache and ride along with favorites sync with no server change. `FavoritesService.getFavorites()`
+  hands out stops only (`splitFavorites`), so nothing else that reads favorites ever meets a trip;
+  `getTrips`, `saveTrip` and `deleteTrip` handle the rest, and `storeFavorites` keeps the trips.
+- **Favorites lists trips apart from stops**, under plain Trips and Stops headings, each trip with
+  the route line drawn small (an SVG of its rings and rides in each leg's colour) and `tripRoutes`
+  under its name. Edit mode reorders (`reorderTrips`) and deletes trips like stops; the trip screen
+  has no delete. `deleteTrip` also clears `trip-active-ride` (`ACTIVE_RIDE_KEY`, in `trip.ts`) when
+  it belongs to that trip.
+- **Stops on the way** are marks on each ride's line (`busStopsBetween` from the patterns, `trainStopsBetween`
+  from the line's stop sequence, shortest span for a Loop line). `RailHeightDirective` measures the ride's
+  line, `pipsThatFit` turns that into a count, and `ridePips` shows them all or the first few and the last
+  few around an ellipsis. `markerOnPips` keeps the rider's marker between the stop last passed and the next.
+- **Resources ask by a computed URL string.** `httpResource` starts over, and drops its value, every time its
+  request function runs, even for the same address, so each one reads a `computed` that returns the URL;
+  otherwise every clock tick or stops refresh made the approaching vehicle blink out. The approach is also
+  held for two minutes (`APPROACH_HOLD_MS`) when a follow answer comes back empty.
+- **The vehicle on its way in**: for the next leg to board, the planned vehicle is followed by id
+  (`/busfollow`, `/trainfollow`) and drawn on a row just above the boarding stop with the stop it
+  heads to next and how many stops away it is (`busApproach`, `trainApproach`, `approachWords`; a
+  Loop train counts to its first listing of the stop). While riding, `RideProgress.nextStop` names
+  the stop it heads to next.
+- **A leg's vehicles come from one call for its two stops**: `/busstoparrivals?stopId=board,alight`
+  or `/trainstoparrivals?stopId=board,alight`, matched with `matchBusDestination` and
+  `matchDestinationArrival`, the Destination chip's own rules. A vehicle that never reaches the alight
+  stop is not an option; neither is a canceled or drop-off-only bus. A bus later than every bus timed
+  at the alight stop is kept with `alightEpochMs` NaN, since CTA predicts only so far ahead, and so is
+  a train headed for the same terminal (`destNm`) as one that gets there, not the same platform, which
+  CTA mixes up near a terminal, or whose headsign is a station at or past the alight stop along the
+  line's stop sequence (`trainHeadsPast`), since CTA never times a train into some terminals (Forest
+  Park) and times one still at its own terminal nowhere else; the connection after it stays
+  unplanned until it has a time there.
+- **Once the rider taps I'm on this**, the ride (`trip-active-ride` in localStorage, three hours at
+  most) is followed by id (`/busfollow`, `/trainfollow`) for the stops left and the time off. If that
+  comes back empty, the alight stop's arrivals are asked for the same vehicle. When CTA stops listing
+  the vehicle at the alight stop and its time has come, the rider is off; I got off does the same by hand.
+- **A vehicle not at the stop yet is waited for, not ridden.** Its button reads I'll take the, and
+  the ride is saved with `waiting` and `boardAt` (`boardsNow`: due, or a minute or less out, boards
+  at once). While waiting, the rider stays at the boarding stop with that vehicle planned on the leg,
+  later legs chain from its time off, and the boarding stop's arrivals are asked for it. Once that
+  stop stops listing it and its time has come (`waitIsOver`), the ride starts; I'm on it does the
+  same by hand, and Not taking it drops the pick. A listing more than `NEW_PASS_GAP_MS` (20 min)
+  after the last known time is the same run's next trip (`samePass`), which counts as gone by.
+- **Connections**: ready time is the time off plus the walk; the first vehicle leaving at least
+  `MIN_TRANSFER_MARGIN_MIN` (1) later is the pick, likely from `LIKELY_MARGIN_MIN` (3) and tight below,
+  and a scheduled or faulted train is never more than tight.
+- **Walks** come from the straight-line feet between the two stops, measured when the trip is saved
+  (`transferFeet`), padded by `STREET_FACTOR` at about 3 mph, plus a minute to reach a platform. The
+  rider can set their own (`walkMinutes`).
+- **Nearby connections** in the builder are every train station within half a mile and the stops of
+  every bus stop list saved on the phone (`busroutestops?` keys), nearest per route and direction.
+  Nothing is fetched for them and nothing is written for a particular corner.
+- Polling is every 30 s and asks only what the trip needs now: the next legs' stops, and the ridden
+  vehicle. Nothing is cached.
 
 ### Service Alerts
 
@@ -741,7 +863,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
@@ -786,6 +908,9 @@ Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); fav
 
 ### GTFS Realtime (beta)
 - `GET /gtfsrt?feed={trips|vehicles|alerts}&routes={ids}` — One of CTA's GTFS Realtime feeds, decoded from protobuf to JSON by `workers/api-proxy/src/gtfs-rt.ts` and narrowed to up to ten route ids (empty for all). Uses `CTA_GTFS_KEY`, else tries the Train then Bus Tracker key; answers 503 `{ needsKey: true }` when CTA refuses them all
+
+### Timetable
+- `GET /timetable?kind={stop|late|along|ride}&route={ids}&stop=&from=&to=&departs=&after=&limit=&trips=&ats=` — CTA's scheduled service, passed through from the Firebase `getTimetable` function with no caching (see "CTA's timetable")
 
 ### Alerts (Cloudflare Worker, `environment.alertsBaseURL`)
 - `GET /alerts?routeid={ids}` — Active alerts for train lines / bus routes (comma list)

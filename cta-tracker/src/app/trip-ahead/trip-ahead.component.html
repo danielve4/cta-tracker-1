@@ -1,0 +1,36 @@
+<div class="chips">
+  <button class="ahead-chip" type="button" aria-haspopup="dialog" (click)="openSheet()">Plan for later</button>
+  @if (editLink()) {
+    <a class="ahead-chip" [routerLink]="editLink()">Change trip</a>
+  }
+</div>
+
+<dialog #sheet class="sheet" [attr.aria-labelledby]="uid + '-title'"
+        (close)="open.set(false)" (click)="onDialogClick($event)">
+  <div class="sheet-body">
+    <div class="sheet-head">
+      <h3 class="sheet-title" [id]="uid + '-title'">Plan for later</h3>
+      <button class="sheet-close" type="button" (click)="close()">Close</button>
+    </div>
+    <label class="leave">
+      <span>Leave at</span>
+      <input #when type="time" step="300" [value]="time()" (change)="pickTime(when.value)" />
+    </label>
+    @if (open()) {
+      <div class="plan" aria-live="polite">
+        @if (failed()) {
+          <p class="plan-note">Could not reach CTA's timetable just now.</p>
+        } @else if (unknown()) {
+          <p class="plan-note">CTA's timetable for this trip is not in yet.</p>
+        } @else if (loading()) {
+          <p class="plan-note">Asking CTA's timetable</p>
+        } @else {
+          @for (line of lines(); track $index) {
+            <p class="plan-line">{{ line }}</p>
+          }
+          <p class="plan-note">These are CTA's scheduled times, not live tracking.</p>
+        }
+      </div>
+    }
+  </div>
+</dialog>

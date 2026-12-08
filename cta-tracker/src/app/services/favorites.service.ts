@@ -4,6 +4,7 @@ import { map, switchMap, tap } from 'rxjs/operators';
 import { Favorite } from './Favorite';
 import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { environment } from '../../environments/environment';
+import { ACTIVE_RIDE_KEY, Trip, splitFavorites } from './trip/trip';
 
 @Injectable({
   providedIn: 'root'
@@ -17,20 +18,82 @@ export class FavoritesService {
 
   constructor(private http: HttpClient) {}
 
+  /**
+   * The saved stops. Trips sit in the same saved list (so they survive Clear Cache and ride along
+   * with sync) but are never handed out here: everything that reads favorites reads them as stops.
+   */
   getFavorites(): Observable<Array<Favorite>> {
     if (this.favorites) {
       return this.favorites;
     }
-    const cachedFavorites = localStorage.getItem(this.localStorageKey);
-    if (cachedFavorites) {
-      try {
-        this.favorites = of(JSON.parse(cachedFavorites) as Array<Favorite>);
-        return this.favorites;
-      } catch {
-        console.log('Unable to cast favorites');
-      }
+    const saved = this.readSaved();
+    if (saved) {
+      this.favorites = of(splitFavorites(saved).stops);
+      return this.favorites;
     }
     return of([]);
+  }
+
+  /** The saved trips, newest last. */
+  getTrips(): Trip[] {
+    return splitFavorites(this.readSaved()).trips;
+  }
+
+  getTrip(id: string): Trip | undefined {
+    return this.getTrips().find(trip => trip.id === id);
+  }
+
+  /** Adds the trip, or replaces the saved one with the same id. */
+  saveTrip(trip: Trip): void {
+    const trips = this.getTrips();
+    const index = trips.findIndex(saved => saved.id === trip.id);
+    if (index < 0) {
+      trips.push(trip);
+    } else {
+      trips[index] = trip;
+    }
+    this.writeAll(this.currentStops(), trips);
+  }
+
+  /** Deletes the trip, and the ride under way on it if there is one. */
+  deleteTrip(id: string): void {
+    this.writeAll(this.currentStops(), this.getTrips().filter(trip => trip.id !== id));
+    try {
+      const ride = JSON.parse(localStorage.getItem(ACTIVE_RIDE_KEY) ?? 'null');
+      if (ride?.tripId === id) {
+        localStorage.removeItem(ACTIVE_RIDE_KEY);
+      }
+    } catch {
+      // A ride that cannot be read is left for the trip screen to ignore.
+    }
+  }
+
+  /** Saves the trips in this order; the stops are kept as they are. */
+  reorderTrips(trips: Trip[]): void {
+    this.writeAll(this.currentStops(), trips);
+  }
+
+  private currentStops(): Favorite[] {
+    return splitFavorites(this.readSaved()).stops;
+  }
+
+  private readSaved(): unknown[] | null {
+    const raw = localStorage.getItem(this.localStorageKey);
+    if (!raw) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      console.log('Unable to cast favorites');
+      return null;
+    }
+  }
+
+  private writeAll(stops: Favorite[], trips: Trip[]): void {
+    localStorage.setItem(this.localStorageKey, JSON.stringify([...stops, ...trips]));
+    this.favorites = of(stops);
   }
 
   addToFavorites(stop: Favorite): Observable<boolean> {
@@ -65,9 +128,9 @@ export class FavoritesService {
       }));
   }
 
+  /** Saves the stops; the saved trips are kept as they are. */
   storeFavorites(favorites: Array<Favorite>): void {
-    localStorage.setItem(this.localStorageKey, JSON.stringify(favorites));
-    this.favorites = of(favorites);
+    this.writeAll(splitFavorites(favorites).stops, this.getTrips());
   }
 
   search(stop: Favorite): Observable<number> {
@@ -111,9 +174,10 @@ export class FavoritesService {
   }
 
   saveFavorites(phone: string, favorites: object): Observable<HttpResponse<string>> {
+    // Trips ride along with the stops, so a phone that syncs gets them too.
     const payload = {
       id: phone,
-      favorites: favorites
+      favorites: Array.isArray(favorites) ? [...splitFavorites(favorites).stops, ...this.getTrips()] : favorites
     };
     return this.http.post(this.saveFavoritesURL, payload, {
       headers: new HttpHeaders({ 'Content-Type': 'application/json' }),
@@ -133,9 +197,11 @@ export class FavoritesService {
     }).pipe(tap((response: HttpResponse<string>) => {
       if (response.body) {
         try {
-          const favoritesObject = JSON.parse(response.body);
-          this.favorites = of(favoritesObject as Array<Favorite>);
-          this.storeFavorites(favoritesObject);
+          const parsed = JSON.parse(response.body);
+          if (Array.isArray(parsed)) {
+            const { stops, trips } = splitFavorites(parsed);
+            this.writeAll(stops, trips);
+          }
         } catch {
           console.log('Unable to cast favorites');
         }

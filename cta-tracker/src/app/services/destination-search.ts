@@ -4,6 +4,8 @@
 export interface DestinationOption {
   id: string;
   name: string;
+  /** A short note beside the name, such as the ride's minutes from this stop by the timetable. */
+  detail?: string;
 }
 
 /** `Clark & Division (Red Line)` → `clark and division red line`: lower case, no accents or punctuation. */

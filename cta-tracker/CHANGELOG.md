@@ -4,6 +4,33 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.18.0 (2026-12-07)
+- Trips: save a ride and the connection after it as one favorite, such as the 77 bus to Kimball and then the Blue Line to Monroe. Start one from Favorites with Plan a trip.
+- In Favorites, trips are listed under their own heading, each with a small route line in its colours and what it rides under the name. Edit reorders and deletes trips the same way it does stops.
+- Making a trip draws it as you go: pick a favorite stop and the line starts there, pick where you get off and it ends there, then Add a connection lists what is within a walk and the line carries on. A bus lists its stops in the order it reaches them.
+- A trip's screen shows the whole trip as one line: each stop as a ring with its time, each ride in its route's colour, the walk as dots, and you on it. Above it, the arrival time.
+- Tap a time to see the trip as if you take that bus or train, then I'm on the one you board. The trip follows that vehicle, so it shows how many stops are left and when you get off, without needing your location. Under the ride it says the stop the bus or train is heading to next.
+- Before the bus or train you are taking reaches your stop, it sits on the line just before the stop with the stop it is heading to next and how many stops away it is. It stays put when the trip refreshes instead of blinking out and back.
+- Each ride shows the stops it makes on the way as small marks on its line. When there are too many to fit, the first few and the last few are shown with an ellipsis between them, and you stay between the stop you last passed and the next one.
+- For a bus or train that has not reached your stop yet, the button says I'll take the 9:10 instead. The trip keeps you waiting at the stop with that one picked and moves you onto the ride once it has come by. I'm on it and Not taking it are there if you get on early or change your mind. End trip is a full button at the top while a trip is under way, and deleting a trip is now done from Favorites.
+- Pick a later bus or train and the trip says what it costs, such as the 10:03 PM getting you there 19 min later than the 9:44 PM, or at the same time when both make the same connection.
+- While you wait, the minutes until it comes are shown large beside the stop, with the clock time under them. A short trip's line now fills the screen instead of leaving it empty below.
+- The walk says how much time you will have to spare for the connection, or that it will be tight, and moves on to the next one when you would miss it. A train running from the timetable is never more than tight.
+- A bus or train too far off for CTA to time it where you get off is still listed, and the connection is picked once it has a time there.
+- A train that has not left its first station yet, or one going to the end of the line, is listed too when CTA times none where you get off, such as a Blue Line from O'Hare to Forest Park. The line's own order says it gets there; its time there shows once CTA gives one.
+- The walk between the two stops is worked out from how far apart they are, and you can set your own with the minus and plus buttons.
+- Each arrivals panel now says how often it runs and when the last bus or train leaves tonight, from CTA's timetable. Once service has stopped for the night it says when the first one comes instead.
+- A bus running late says so, such as 6 min behind schedule, by comparing its live time with when CTA's timetable has it at your stop.
+- The Stops screen shows how many minutes each stop is from the start of the route, and the Destination list shows how many minutes each stop is from yours.
+- On a trip, a bus or train too far off for CTA to time it where you get off gets an about time from the timetable, so the connection after it can be planned sooner.
+- Late at night a trip says when the last ride that still gets you where you get off leaves, and once it has gone, when the first one comes.
+- Plan for later on a trip's screen works the whole trip out from CTA's timetable for a time you pick, so you can see when to leave tonight or tomorrow morning.
+- A trip can have up to three rides, such as a bus, then a train, then another bus.
+- Change trip on a trip's screen opens it again to change where any ride starts or ends, swap a connection for another, or add and remove one. Your own walk times stay where both ends are the same.
+- New trip sits beside the Trips heading at the top of Favorites, so a long list of stops never hides it.
+- When no bus or train you can make is tracked yet, a trip plans that ride on CTA's timetable instead of saying nothing can be made. It is marked Scheduled with its time, says it is not live yet, and the arrival reads Scheduled arrival. Live times take its place once CTA tracks one you can make.
+- A trip's name has the artwork of the stop it ends at hung beside it, the same piece that stop's own screen shows today. Tap it to look at it large, with when you get there pinned at the top.
+
 ## 1.17.0 (2026-12-07)
 - Settings is sorted into five groups: Arrivals, Look, Extras, Your Data and About. Each starts closed and opens with a tap on its name, so the whole page fits on one screen. Alert style now sits with the other arrivals choices, and the version, Force Refresh and What's New are together at the end.
 - Settings descriptions are a line each now. The day and time preview for the background and the stop suggestion stats fold away until you tap them.

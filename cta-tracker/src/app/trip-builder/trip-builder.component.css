@@ -1,0 +1,79 @@
+/* The builder draws the trip as the line it will be (trip-line.css): each pick adds to it. */
+
+:host {
+  display: block;
+  padding: 16px;
+  padding-top: max(16px, env(safe-area-inset-top));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-bottom: calc(72px + 32px + var(--nav-inset, 16px));
+}
+
+.title { margin-bottom: 8px; }
+.hint { color: var(--text-secondary); font-size: 15px; line-height: 1.4; margin-bottom: 8px; }
+
+/* The builder has no times, so the time column closes up. */
+.line { grid-template-columns: 0 26px minmax(0, 1fr); column-gap: 10px; }
+
+.ride-route { font-size: 16px; font-weight: 900; }
+.ride-stops { display: block; color: var(--text-secondary); font-size: 14px; font-weight: 600; }
+/* The picker's chip sits at the start of its row here, not at the end of a stop header. */
+app-destination-picker { margin-left: 0; max-width: 100%; }
+.walk-note { color: var(--text-secondary); font-weight: 700; }
+.rail.walk.faint { opacity: 0.5; }
+button.inline { margin-left: 10px; font-size: 14px; }
+
+.choices { display: grid; margin-bottom: 8px; }
+button.choice {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  grid-template-areas: "dot route note" "dot name note";
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  height: auto;
+  padding: 12px 0;
+  text-align: left;
+  background: none;
+  border-top: 1px solid var(--card-border);
+  color: var(--text-primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.choices li:last-child button.choice { border-bottom: 1px solid var(--card-border); }
+.choice-dot { grid-area: dot; width: 14px; height: 14px; border-radius: 50%; }
+.choice-route { grid-area: route; font-size: 14px; font-weight: 800; }
+.choice-name { grid-area: name; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.choice-note { grid-area: note; color: var(--text-secondary); font-size: 14px; font-weight: 600; }
+
+button.add-button {
+  width: auto;
+  height: auto;
+  padding: 10px 16px;
+  border-radius: 18px;
+  border: 2px dashed color-mix(in srgb, var(--text-primary) 25%, transparent);
+  background: none;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.save { display: grid; gap: 12px; }
+.name-input {
+  height: 48px;
+  padding: 0 14px;
+  font-size: 17px;
+  font-weight: 600;
+  border: 1px solid var(--input-border);
+  border-radius: 12px;
+}
+button.save-button {
+  height: 52px;
+  border-radius: 16px;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  font-weight: 800;
+  cursor: pointer;
+}
+button.save-button:active { transform: scale(0.98); }

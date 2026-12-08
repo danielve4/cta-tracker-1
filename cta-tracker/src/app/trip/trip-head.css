@@ -1,0 +1,6 @@
+/*
+ * The trip's name with the artwork of the stop it ends at hung beside it, as on a stop's screen.
+ * With art off, or no work for that stop, the picture's host takes no room and the name is alone.
+ */
+.trip-head { display: flex; align-items: center; margin-bottom: 4px; }
+.trip-head .trip-name { flex: 1; min-width: 0; margin: 0; }

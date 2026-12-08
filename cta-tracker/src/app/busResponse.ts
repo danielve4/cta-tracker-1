@@ -17,6 +17,8 @@ export interface Prd {
   prdtm: string;
   tablockid: string;
   tatripid: string;
+  /** v3: when the trip leaves its first stop, seconds from the start of its service day. */
+  stst?: number;
   dly: boolean;
   prdctdn: string;
   zone: string;

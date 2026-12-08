@@ -6,6 +6,8 @@ import { BusService } from '../services/bus.service';
 import { BustimeResponse, Stop, Error } from '../busResponse';
 import { BusDetoursResponse, activeDetours } from '../services/bus-detours';
 import { StopNote, stopListNotes } from '../services/stop-list-notes';
+import { TimetableResponse, minutesFromStart, timetableAlongUrl } from '../services/timetable';
+import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'app-stops',
@@ -60,6 +62,22 @@ export class StopsComponent {
     this.inForce(),
     this.liveStopsResource.hasValue() ? this.liveStopsResource.value().stops : undefined
   ));
+
+  // CTA's timetable: minutes from the start of the route to each stop, this way. A side channel: a
+  // failed fetch only leaves the list without them.
+  private readonly alongResource = httpResource<TimetableResponse>(() =>
+    timetableAlongUrl(environment.ctaBaseURL, this.forRoute()));
+  private readonly along = computed(() => minutesFromStart(
+    this.alongResource.hasValue() ? this.alongResource.value() : undefined, this.forRoute(), this.forDirection()));
+  /** The stop the minutes count from, by name, for the line above the list. */
+  alongFrom = computed(() => {
+    const from = this.along()?.from;
+    return from ? this.allStops().find(stop => stop.stpid === from)?.stpnm ?? null : null;
+  });
+
+  minutesFor(stop: Stop): number | undefined {
+    return this.along()?.minutes.get(stop.stpid);
+  }
 
   noteFor(stop: Stop): StopNote | undefined {
     return this.notes().get(stop.stpid);

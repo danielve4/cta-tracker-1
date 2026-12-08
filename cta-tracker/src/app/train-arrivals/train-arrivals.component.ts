@@ -17,7 +17,12 @@ import { destinationStations, matchDestinationArrival, shortStationName } from '
 import { TrainArrivalColumnsComponent } from './columns/train-arrival-columns.component';
 import { ApproachComponent } from './approach/approach.component';
 import { StackedHeadwayComponent } from '../stacked-headway/stacked-headway.component';
-import { trainHeadwayGroups } from '../stacked-headway/stacked-headway';
+import { trainHeadwayGroups, usualDestination, withTimetable } from '../stacked-headway/stacked-headway';
+import {
+  TimetableResponse, minutesAlong, serviceLine, timetableAlongUrl,
+  timetableStopUrl, trainWayFor
+} from '../services/timetable';
+import { environment } from '../../environments/environment';
 import { isSideBySide } from '../services/arrivals-layout';
 import { AlertsService } from '../services/alerts.service';
 import {
@@ -140,8 +145,17 @@ export class TrainArrivalsComponent {
   private readonly station = computed(() =>
     this.comprehensiveData()?.stations?.[this.stationId()] ?? null);
 
-  destinationOptions = computed(() =>
-    destinationStations(this.comprehensiveData(), this.routeId(), this.stationId()));
+  // Minutes from this station to each later one, by CTA's timetable, shown beside the picker's stations.
+  private readonly alongResource = httpResource<TimetableResponse>(() =>
+    this.stationId() ? timetableAlongUrl(environment.ctaBaseURL, this.routeId(), this.stationId()) : undefined);
+
+  destinationOptions = computed(() => {
+    const options = destinationStations(this.comprehensiveData(), this.routeId(), this.stationId());
+    const minutes = minutesAlong(this.alongResource.hasValue() ? this.alongResource.value() : undefined, this.routeId());
+    return minutes.size
+      ? options.map(option => minutes.has(option.id) ? { ...option, detail: `${minutes.get(option.id)} min` } : option)
+      : options;
+  });
   destination = computed(() => {
     const id = this.destinationId();
     return id ? this.destinationOptions().find(option => option.id === id) ?? null : null;
@@ -218,8 +232,25 @@ export class TrainArrivalsComponent {
 
   arrivalGroups = computed(() => this.processed().groups);
   /** The Stacked layout's panels: the Headway look, one direction above the other. */
-  headwayGroups = computed(() => trainHeadwayGroups(this.arrivalGroups() ?? [], this.stationId(),
-    rt => TRAIN_LINE_TEXT_COLOR_MAP[rt] ?? '#FFFFFF'));
+  headwayGroups = computed(() => {
+    const groups = trainHeadwayGroups(this.arrivalGroups() ?? [], this.stationId(),
+      rt => TRAIN_LINE_TEXT_COLOR_MAP[rt] ?? '#FFFFFF');
+    const stop = this.timetableResource.hasValue() ? this.timetableResource.value() : undefined;
+    const now = this.clock.now();
+    // No lateness for trains: Train Tracker's runs are not the timetable's trip numbers, and a
+    // train carries no scheduled start to match on.
+    return withTimetable(groups,
+      group => serviceLine(trainWayFor(stop, this.routeId(),
+        usualDestination(group.label, group.arrivals), group.arrivals.map(arrival => arrival.destNm)), now, 'train'),
+      () => null);
+  });
+
+  // CTA's timetable for this station: how often each way runs and the last train tonight. A side
+  // channel like alerts: a failed fetch only leaves the panels without that line.
+  private readonly timetableResource = httpResource<TimetableResponse>(() =>
+    timetableStopUrl(environment.ctaBaseURL, [this.routeId()], this.stationId()));
+
+  private reloads = 0;
   /** The soonest train in either direction; the art plate is scaled to this wait. */
   nextArrival = computed(() => soonestArrival((this.arrivalGroups() ?? []).flatMap(group =>
     group.arrivals.map(arrival => ({ countdown: arrival.countdown, destination: arrival.destNm })))));
@@ -289,6 +320,10 @@ export class TrainArrivalsComponent {
   private reload(): void {
     this.arrivalsResource.reload();
     this.alertsResource.reload();
+    // The timetable's line moves with the hour, not the minute: every ten minutes.
+    if (++this.reloads % 20 === 0) {
+      this.timetableResource.reload();
+    }
   }
 
   swapColumns(): void {

@@ -192,3 +192,34 @@
   transform: scale(0.92);
   background: rgba(250,17,79,0.25);
 }
+
+/* The row that starts a new trip reads quieter than a saved stop. */
+/* New trip sits on the Trips heading's row, above every stop, so a long list never hides it. */
+.trips-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.trips-head .list-heading { margin: 0; }
+
+/* Trips and stops are listed apart, each under a plain heading, once there is a trip. */
+.list-heading {
+  margin: 14px 0 2px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* A trip reads as a journey, not a stop: the trip screen's route line drawn small, its rings and
+   rides in each leg's colour, with what it rides under the name. */
+.trip-touch {
+  grid-template-columns: 50px minmax(0, 1fr);
+  align-items: center;
+}
+.trip-glyph { width: 24px; height: 56px; overflow: visible; }
+.trip-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.trip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-routes {
+  color: var(--text-secondary);
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

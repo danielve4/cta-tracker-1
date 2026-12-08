@@ -32,6 +32,15 @@ import { DestinationPickerComponent } from '../destination-picker/destination-pi
 import { busDestinationEta, busDestinationStops, matchBusDestination } from '../services/bus-destination';
 import { shortStationName } from '../train-arrivals/destination-eta';
 import { BusScheduleResponse, scheduledHeadwayGroups, upcomingDepartures } from '../services/bus-schedule';
+import { HeadwayPanelGroup, withTimetable } from '../stacked-headway/stacked-headway';
+import {
+  TimetableResponse, busWayFor, minutesAlong, scheduleNote, scheduledTimes, serviceLine,
+  busTripKey, timetableAlongUrl, timetableLateUrl, timetableStopUrl
+} from '../services/timetable';
+import { environment } from '../../environments/environment';
+
+/** How many 30 s refreshes between timetable lookups: every ten minutes. */
+const TIMETABLE_EVERY_RELOADS = 20;
 
 interface BusArrivalDisplay extends BusHeadwayInput {
   apiArrivalTime: string;
@@ -133,8 +142,18 @@ export class ArrivalsComponent {
     stream: ({ params }) => this.busService.stops(params.route, params.direction)
   });
 
-  destinationOptions = computed(() => busDestinationStops(
-    this.stopsResource.hasValue() ? this.stopsResource.value().stops : null, this.forStopId()));
+  // Minutes from this stop to each later one, by CTA's timetable, shown beside the picker's stops.
+  private readonly alongResource = httpResource<TimetableResponse>(() =>
+    this.forStopId() ? timetableAlongUrl(environment.ctaBaseURL, this.forRoute(), this.forStopId()) : undefined);
+
+  destinationOptions = computed(() => {
+    const options = busDestinationStops(
+      this.stopsResource.hasValue() ? this.stopsResource.value().stops : null, this.forStopId());
+    const minutes = minutesAlong(this.alongResource.hasValue() ? this.alongResource.value() : undefined, this.forRoute());
+    return minutes.size
+      ? options.map(option => minutes.has(option.id) ? { ...option, detail: `${minutes.get(option.id)} min` } : option)
+      : options;
+  });
   destination = computed(() => {
     const id = this.destinationId();
     return id ? this.destinationOptions().find(option => option.id === id) ?? null : null;
@@ -250,7 +269,40 @@ export class ArrivalsComponent {
    * The Stacked layout's panels: the Headway look, one per route and direction. A bus has no line
    * colour, so the ticks and code chip take the artwork's paint, with the wall as their ink.
    */
-  headwayGroups = computed(() => busHeadwayGroups(this.vehicles() ?? [], this.forStopId(), this.paint(), this.room().wall));
+  headwayGroups = computed(() => this.withTimetable(
+    busHeadwayGroups(this.vehicles() ?? [], this.forStopId(), this.paint(), this.room().wall)));
+
+  /** The routes at this stop, in one stable list, so the timetable's address only changes with them. */
+  private readonly timetableRoutes = computed(() => [...new Set([
+    this.forRoute(),
+    ...(this.vehicles() ?? []).map(vehicle => vehicle.rt)
+  ].filter(Boolean))].sort().join(','));
+
+  // CTA's timetable for this stop: how often each way runs and the last one tonight. A side channel
+  // like alerts: a failed fetch only leaves the panels without that line.
+  private readonly timetableResource = httpResource<TimetableResponse>(() =>
+    timetableStopUrl(environment.ctaBaseURL, this.timetableRoutes().split(','), this.forStopId()));
+
+  // When each listed bus is scheduled here, for "6 min behind schedule". Held between answers so a
+  // new list of buses never blanks the notes while it loads.
+  private readonly lateUrl = computed(() => timetableLateUrl(environment.ctaBaseURL,
+    this.timetableRoutes().split(','), this.forStopId(),
+    (this.vehicles() ?? []).filter(vehicle => !isCanceled(vehicle))
+      .map(vehicle => ({ trip: busTripKey(vehicle), at: Math.round(vehicle.arrivalEpochMs / 60_000) * 60_000 }))));
+  private readonly lateResource = httpResource<TimetableResponse>(() => this.lateUrl());
+  private readonly scheduledAt = signal(new Map<string, number>());
+
+  private withTimetable(groups: HeadwayPanelGroup[]): HeadwayPanelGroup[] {
+    const stop = this.timetableResource.hasValue() ? this.timetableResource.value() : undefined;
+    const scheduled = this.scheduledAt();
+    const now = this.clock.now();
+    return withTimetable(groups,
+      group => {
+        const [route, ...dir] = group.key.split('_');
+        return serviceLine(busWayFor(stop, route, dir.join('_')), now, 'bus');
+      },
+      arrival => scheduleNote(arrival.arrivalEpochMs, arrival.trip ? scheduled.get(arrival.trip) : undefined));
+  }
 
   /**
    * Bus Tracker answered and nothing is live at this stop: no bus is being tracked toward it yet.
@@ -281,7 +333,7 @@ export class ArrivalsComponent {
   scheduledGroups = computed(() => {
     const departures = this.scheduled();
     return departures.length
-      ? scheduledHeadwayGroups(departures, this.clock.now(), this.paint(), this.room().wall)
+      ? this.withTimetable(scheduledHeadwayGroups(departures, this.clock.now(), this.paint(), this.room().wall))
       : null;
   });
 
@@ -344,6 +396,12 @@ export class ArrivalsComponent {
         });
     });
 
+    effect(() => {
+      if (this.lateResource.hasValue()) {
+        this.scheduledAt.set(scheduledTimes(this.lateResource.value()));
+      }
+    });
+
     const intervalId = setInterval(() => this.reload(), this.refreshInterval);
     this.destroyRef.onDestroy(() => clearInterval(intervalId));
   }
@@ -363,7 +421,13 @@ export class ArrivalsComponent {
     if (this.nothingLive()) {
       this.scheduleResource.reload();
     }
+    // The timetable's line moves with the hour, not the minute.
+    if (++this.reloads % TIMETABLE_EVERY_RELOADS === 0) {
+      this.timetableResource.reload();
+    }
   }
+
+  private reloads = 0;
 
   setDestination(id: string | null): void {
     const destinationId = id || null;

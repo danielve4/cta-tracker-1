@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ArrivalGroup, TrainArrivalDisplay } from '../train-arrivals/train-arrival-groups';
 import {
   BusHeadwayInput, busHeadwayGroups, busStatus, countdownDigits, gapBeforeLater, heroDistance, labelParts,
-  stackedTrainOrder, trainHeadwayGroups, trainStatus, usualDestination
+  stackedTrainOrder, trainHeadwayGroups, trainStatus, usualDestination, withTimetable, type HeadwayArrival
 } from './stacked-headway';
 
 function train(overrides: Partial<TrainArrivalDisplay> = {}): TrainArrivalDisplay {
@@ -196,5 +196,20 @@ describe('wording', () => {
     it('is the only destination when all share one', () => {
       expect(usualDestination('Northbound', to('Howard', 'Howard'))).toBe('Howard');
     });
+  });
+});
+
+describe('withTimetable', () => {
+  const arrival = (id: string, status: HeadwayArrival['status']): HeadwayArrival => ({
+    id, countdown: '5', arrivalEpochMs: 0, destNm: 'Harlem', status, flag: '', note: null, distance: '',
+    link: null, ariaLabel: '', trip: id
+  });
+  it('adds the panel line and schedule notes, never on canceled or timetable rows', () => {
+    const [group] = withTimetable([{
+      key: '77_Westbound', label: 'Westbound', code: 'RT_77', color: '#000', textColor: '#fff', route: '77',
+      arrivals: [arrival('a', ''), arrival('b', 'scheduled'), arrival('c', 'canceled')], canceled: []
+    }], () => 'Every 8 min now.', a => `${a.id} late`);
+    expect(group.service).toBe('Every 8 min now.');
+    expect(group.arrivals.map(a => a.schedule)).toEqual(['a late', undefined, undefined]);
   });
 });

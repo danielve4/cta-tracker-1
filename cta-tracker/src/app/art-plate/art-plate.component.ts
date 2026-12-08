@@ -41,6 +41,10 @@ export class ArtPlateComponent {
   readonly vehicle = input.required<ArtVehicle>();
   /** "Red Line", for the caption's reason. Empty for a bus. */
   readonly lineName = input('');
+  /** Pinned over the gallery view in place of the next arrival, for a screen that is not a stop's. */
+  readonly pinned = input<string | null>(null);
+  /** The gallery's close button. */
+  readonly closeLabel = input('Back to arrivals');
 
   private readonly art = inject(ArtService);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('gallery');
@@ -72,7 +76,7 @@ export class ArtPlateComponent {
     return work ? artworkPageUrl(work) : '';
   });
   protected readonly source = computed(() => this.art.catalog()?.source ?? '');
-  protected readonly nextLine = computed(() => nextArrivalLine(this.vehicle(), this.next()));
+  protected readonly nextLine = computed(() => this.pinned() ?? nextArrivalLine(this.vehicle(), this.next()));
   protected readonly reason = computed(() => {
     const pick = this.pick();
     return pick ? reasonLine(pick.reason, this.lineName()) : '';

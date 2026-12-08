@@ -40,3 +40,18 @@ a {
 .skipped .stop-detour {
   color: var(--text-primary);
 }
+
+/* Minutes from the start of the route, by CTA's timetable, after the name. */
+.stop-minutes {
+  margin-left: 10px;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.along-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}

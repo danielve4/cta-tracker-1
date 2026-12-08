@@ -26,6 +26,18 @@ export const routes: Routes = [
     loadComponent: () => import('./favorites/favorites.component').then(m => m.FavoritesComponent)
   },
   {
+    path: 'trips/new',
+    loadComponent: () => import('./trip-builder/trip-builder.component').then(m => m.TripBuilderComponent)
+  },
+  {
+    path: 'trip/:id/edit',
+    loadComponent: () => import('./trip-builder/trip-builder.component').then(m => m.TripBuilderComponent)
+  },
+  {
+    path: 'trip/:id',
+    loadComponent: () => import('./trip/trip.component').then(m => m.TripComponent)
+  },
+  {
     path: 'train-stops/:routeId',
     loadComponent: () => import('./train-stops/train-stops.component').then(m => m.TrainStopsComponent)
   },

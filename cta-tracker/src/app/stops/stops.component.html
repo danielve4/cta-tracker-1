@@ -7,6 +7,9 @@
   <label class="search-label" for="search-stops">Search Stops</label>
 </section>
 
+@if (alongFrom(); as from) {
+  <p class="cols-4 along-note">Minutes from {{ from }}, by CTA's timetable</p>
+}
 <ul class="cols-4">
   @if (error(); as errors) {
     @for (anError of errors; track anError.msg) {
@@ -19,7 +22,7 @@
       <li class="bus-stop">
         <a routerLink="/arrivals/{{ forRoute() }}/{{ forDirection() }}/{{ stop.stpid }}/{{ replaceSlash(stop.stpnm) }}"
            [class.skipped]="note?.skipped">
-          <span class="stop-name">{{ stop.stpnm }}</span>
+          <span class="stop-name">{{ stop.stpnm }}@if (minutesFor(stop); as min) {<span class="stop-minutes">{{ min }} min</span>}</span>
           @if (note?.tellApart) {
             <span class="stop-which">{{ note!.tellApart }}</span>
           }

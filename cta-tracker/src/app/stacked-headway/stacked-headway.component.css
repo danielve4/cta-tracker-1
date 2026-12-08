@@ -119,3 +119,4 @@
 
 /* The Δ heading sits over its figures, which are right-aligned in their column. */
 .hw-table-head > :nth-child(3) { text-align: right; }
+.hw-service { margin: 10px 0 0; font-size: 0.85rem; line-height: 1.35; color: var(--text-secondary); }
