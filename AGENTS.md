@@ -505,6 +505,11 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and wh
   stretch grows only the rides and a short trip fills it (`fr` rows would all grow to the tallest
   ride's content and push a long ride off the screen). The
   next vehicle to board shows its minutes large (`.when-in`) over its clock time.
+- **A trip has up to `MAX_TRIP_LEGS` (3) rides.** The builder (`trip-builder/`) is a list of rides, each
+  started from a favorite or a connection from the ride before, and `/trip/:id/edit` opens it on a
+  saved trip (Change trip, beside Plan for later) to change any ride, keeping the id. Changing a ride
+  drops the rides after it; a saved walk time is kept only where both ends of that walk are the same.
+  New trip sits on the Trips heading's row in Favorites, above every stop.
 - **Trips live in the `favorites` list** as entries with `type: 'trip'`, so they survive Clear
   Cache and ride along with favorites sync with no server change. `FavoritesService.getFavorites()`
   hands out stops only (`splitFavorites`), so nothing else that reads favorites ever meets a trip;

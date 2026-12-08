@@ -58,6 +58,15 @@ describe('tripTimeline before boarding', () => {
     expect(line.arrivalEpochMs).toBeNaN();
   });
 
+  it('chains a third ride from the second one', () => {
+    const thirdLeg = [option('c1', 34, 45), option('c2', 38, 50)];
+    const line = tripTimeline(3, [firstLeg, secondLeg, thirdLeg], [2, 3], null, null, T0);
+    // r2 is off at 33, walk 3: ready at 36, so c1 at 34 is gone and c2 at 38 leaves 2 min.
+    expect(line.legs[2].vehicleId).toBe('c2');
+    expect(line.legs[2].connection).toEqual({ marginMinutes: 2, confidence: 'tight' });
+    expect(line.arrivalEpochMs).toBe(T0 + 50 * MIN);
+  });
+
   it('times a one-leg trip by the ride itself', () => {
     const line = tripTimeline(1, [firstLeg], [], null, null, T0);
     expect(line.arrivalEpochMs).toBe(T0 + 16 * MIN);

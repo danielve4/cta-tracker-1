@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, ChangeDetectionStrategy, ElementRef, computed, input, signal, viewChild } from '@angular/core';
 import { HttpResourceRef, httpResource } from '@angular/common/http';
 import { environment } from '../../environments/environment';
@@ -29,11 +30,14 @@ function hhmm(ms: number): string {
   selector: 'app-trip-ahead',
   templateUrl: './trip-ahead.component.html',
   styleUrls: ['./trip-ahead.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink]
 })
 export class TripAheadComponent {
   readonly legs = input.required<readonly TripLeg[]>();
   readonly walks = input.required<readonly number[]>();
+  /** Where Change trip goes; no chip without one. */
+  readonly editLink = input<string | null>(null);
 
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('sheet');
 

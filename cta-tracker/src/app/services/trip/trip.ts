@@ -42,7 +42,7 @@ export interface Trip {
 }
 
 /** Phase one: a ride and one connection. */
-export const MAX_TRIP_LEGS = 2;
+export const MAX_TRIP_LEGS = 3;
 
 /** The ride under way, kept on the phone so a reload (iOS discards a backgrounded app) keeps it. */
 export const ACTIVE_RIDE_KEY = 'trip-active-ride';

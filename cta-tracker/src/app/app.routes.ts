@@ -30,6 +30,10 @@ export const routes: Routes = [
     loadComponent: () => import('./trip-builder/trip-builder.component').then(m => m.TripBuilderComponent)
   },
   {
+    path: 'trip/:id/edit',
+    loadComponent: () => import('./trip-builder/trip-builder.component').then(m => m.TripBuilderComponent)
+  },
+  {
     path: 'trip/:id',
     loadComponent: () => import('./trip/trip.component').then(m => m.TripComponent)
   },

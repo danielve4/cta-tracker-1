@@ -194,7 +194,9 @@
 }
 
 /* The row that starts a new trip reads quieter than a saved stop. */
-.new-trip { color: var(--text-secondary); }
+/* New trip sits on the Trips heading's row, above every stop, so a long list never hides it. */
+.trips-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.trips-head .list-heading { margin: 0; }
 
 /* Trips and stops are listed apart, each under a plain heading, once there is a trip. */
 .list-heading {

@@ -3,7 +3,7 @@
   <p class="cols-4 note">It may have been deleted on this phone. <a routerLink="/favorites">Back to Favorites</a></p>
 } @else if (trip(); as trip) {
   <h1 class="trip-name">{{ trip.name }}</h1>
-  <app-trip-ahead class="trip-ahead" [legs]="trip.legs" [walks]="walks()" />
+  <app-trip-ahead class="trip-ahead" [legs]="trip.legs" [walks]="walks()" [editLink]="'/trip/' + trip.id + '/edit'" />
 
   <section class="hero" aria-live="polite">
     @if (story(); as story) {

@@ -40,8 +40,18 @@
     }
   </ul>
 } @else {
+  <div class="cols-4 trips-head">
+    @if (tripRows().length) {
+      <h2 class="list-heading">Trips</h2>
+    }
+    <a class="edit-button" routerLink="/trips/new">
+      <svg class="edit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14"/>
+      </svg>
+      <span>{{ trips().length ? 'New trip' : 'Plan a trip' }}</span>
+    </a>
+  </div>
   @if (tripRows().length) {
-    <h2 class="cols-4 list-heading">Trips</h2>
     <ul class="cols-4 favorite-list trip-list" aria-label="Trips">
       @for (row of tripRows(); track row.trip.id) {
         <li class="favorite-stop">
@@ -89,14 +99,5 @@
         </li>
       }
     }
-  </ul>
-  <ul class="cols-4 favorite-list">
-    <li class="favorite-stop">
-      <a routerLink="/trips/new" class="favorite-stop-touch new-trip">
-        <span class="favorite-stop-route" aria-hidden="true">+</span>
-        <span class="favorite-stop-name">{{ trips().length ? 'New trip' : 'Plan a trip' }}</span>
-        <span class="favorite-stop-direction"></span>
-      </a>
-    </li>
   </ul>
 }

@@ -1,4 +1,9 @@
-<button class="ahead-chip" type="button" aria-haspopup="dialog" (click)="openSheet()">Plan for later</button>
+<div class="chips">
+  <button class="ahead-chip" type="button" aria-haspopup="dialog" (click)="openSheet()">Plan for later</button>
+  @if (editLink()) {
+    <a class="ahead-chip" [routerLink]="editLink()">Change trip</a>
+  }
+</div>
 
 <dialog #sheet class="sheet" [attr.aria-labelledby]="uid + '-title'"
         (close)="open.set(false)" (click)="onDialogClick($event)">

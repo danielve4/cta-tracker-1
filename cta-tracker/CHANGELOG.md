@@ -25,6 +25,9 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 - On a trip, a bus or train too far off for CTA to time it where you get off gets an about time from the timetable, so the connection after it can be planned sooner.
 - Late at night a trip says when the last ride that still gets you where you get off leaves, and once it has gone, when the first one comes.
 - Plan for later on a trip's screen works the whole trip out from CTA's timetable for a time you pick, so you can see when to leave tonight or tomorrow morning.
+- A trip can have up to three rides, such as a bus, then a train, then another bus.
+- Change trip on a trip's screen opens it again to change where any ride starts or ends, swap a connection for another, or add and remove one. Your own walk times stay where both ends are the same.
+- New trip sits beside the Trips heading at the top of Favorites, so a long list of stops never hides it.
 
 ## 1.17.0 (2026-12-07)
 - Settings is sorted into five groups: Arrivals, Look, Extras, Your Data and About. Each starts closed and opens with a tap on its name, so the whole page fits on one screen. Alert style now sits with the other arrivals choices, and the version, Force Refresh and What's New are together at the end.

@@ -1,4 +1,5 @@
 :host { display: block; margin-bottom: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .ahead-chip {
   /* The global input/button rule makes every button a full-width 56px bar. */
@@ -13,6 +14,9 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 .ahead-chip:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
 

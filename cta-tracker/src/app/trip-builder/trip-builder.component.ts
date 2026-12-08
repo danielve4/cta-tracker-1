@@ -1,7 +1,6 @@
 import { Component, ChangeDetectionStrategy, signal, computed, inject, afterNextRender } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FavoritesService } from '../services/favorites.service';
 import { BusService } from '../services/bus.service';
 import { TrainService } from '../services/train.service';
@@ -14,7 +13,9 @@ import { DestinationPickerComponent } from '../destination-picker/destination-pi
 import { DestinationOption } from '../services/destination-search';
 import { BustimeResponse, Stop } from '../busResponse';
 import { TRAIN_LINE_CSS_MAP, TRAIN_ROUTE_ID_TO_LINE_NAME } from '../trainResponse';
-import { Trip, TripLeg, TripMode, defaultTripName, newTripId, routeLabel } from '../services/trip/trip';
+import {
+  MAX_TRIP_LEGS, Trip, TripLeg, TripMode, defaultTripName, newTripId, routeLabel, walkMinutesFor
+} from '../services/trip/trip';
 import {
   BUS_STOPS_KEY_PREFIX, Candidate, busCandidates, nearbyConnections, trainCandidates
 } from '../services/trip/trip-candidates';
@@ -26,6 +27,19 @@ interface LegStart {
   direction: string;
   stopId: string;
   stopName: string;
+}
+
+/** One ride in the builder. */
+interface BuilderRide {
+  start: LegStart;
+  /** Where the rider gets off, or null until picked. */
+  alight: string | null;
+  /** The name saved with a trip being changed, until the ride's stop list is in. */
+  alightName?: string;
+  /** Feet from the last ride's stop to this one; null for the first ride or when unknown. */
+  feet: number | null;
+  /** The walk to this ride, worked out from the feet. */
+  walkMinutes: number;
 }
 
 @Component({
@@ -40,61 +54,63 @@ export class TripBuilderComponent {
   private readonly busService = inject(BusService);
   private readonly trainService = inject(TrainService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly favorites = signal<Favorite[] | null>(null);
   /** The saved bus stop lists, read once from the phone: where nearby bus stops come from. */
   private readonly savedLists = signal<{ key: string; value: string | null }[]>([]);
   private readonly trainData = toSignal(this.trainService.getComprehensiveData(), { initialValue: null });
 
-  readonly first = signal<LegStart | null>(null);
-  readonly firstAlight = signal<string | null>(null);
-  readonly second = signal<Candidate | null>(null);
-  readonly secondAlight = signal<string | null>(null);
+  /** The rides picked so far, in order: where each starts and where the rider gets off. */
+  readonly rides = signal<BuilderRide[]>([]);
   /** The rider tapped Add a connection and is picking one. */
   readonly connecting = signal(false);
   private readonly typedName = signal<string | null>(null);
+  /** The saved trip being changed, or null for a new one. */
+  readonly editing = signal<Trip | null>(null);
+  readonly maxLegs = MAX_TRIP_LEGS;
 
   constructor() {
     afterNextRender(() => {
       this.favoritesService.getFavorites().subscribe(favorites => this.favorites.set(favorites));
       this.savedLists.set(this.readSavedLists());
+      const id = this.route.snapshot.paramMap.get('id');
+      const trip = id ? this.favoritesService.getTrip(id) : undefined;
+      if (trip) {
+        this.editing.set(trip);
+        this.typedName.set(trip.name);
+        this.rides.set(trip.legs.slice(0, MAX_TRIP_LEGS).map((leg, i) => ({
+          start: {
+            mode: leg.mode, route: leg.route, direction: leg.direction,
+            stopId: leg.boardId, stopName: leg.boardName
+          },
+          alight: leg.alightId,
+          alightName: leg.alightName,
+          feet: i > 0 ? trip.transferFeet?.[i - 1] ?? null : null,
+          walkMinutes: i > 0 ? walkMinutesFor(trip.transferFeet?.[i - 1] ?? NaN, leg.mode) : 0
+        })));
+      }
     });
   }
 
-  // ── A leg's stops, for the "get off at" list and the coordinates ──
+  // ── Each ride's stops, for the "get off at" list and the coordinates ──
 
-  private readonly firstBusStops = rxResource({
+  private readonly busStops = Array.from({ length: MAX_TRIP_LEGS }, (_, i) => rxResource({
     params: () => {
-      const leg = this.first();
-      return leg?.mode === 'bus' ? { route: leg.route, direction: leg.direction } : undefined;
+      const ride = this.rides()[i];
+      return ride?.start.mode === 'bus' ? { route: ride.start.route, direction: ride.start.direction } : undefined;
     },
     stream: ({ params }) => this.busService.stops(params.route, params.direction)
-  });
+  }));
 
-  private readonly secondBusStops = rxResource({
+  /** The route's patterns, so a bus ride's stops can be listed in the order the bus reaches them. */
+  private readonly patterns = Array.from({ length: MAX_TRIP_LEGS }, (_, i) => rxResource({
     params: () => {
-      const leg = this.second();
-      return leg?.mode === 'bus' ? { route: leg.route, direction: leg.direction } : undefined;
-    },
-    stream: ({ params }) => params ? this.busService.stops(params.route, params.direction) : of(null)
-  });
-
-  /** The route's patterns, so a bus leg's stops can be listed in the order the bus reaches them. */
-  private readonly firstPatterns = rxResource({
-    params: () => {
-      const leg = this.first();
-      return leg?.mode === 'bus' ? { route: leg.route } : undefined;
+      const ride = this.rides()[i];
+      return ride?.start.mode === 'bus' ? { route: ride.start.route } : undefined;
     },
     stream: ({ params }) => this.busService.patterns(params.route)
-  });
-
-  private readonly secondPatterns = rxResource({
-    params: () => {
-      const leg = this.second();
-      return leg?.mode === 'bus' ? { route: leg.route } : undefined;
-    },
-    stream: ({ params }) => params ? this.busService.patterns(params.route) : of(null)
-  });
+  }));
 
   private patternsOf(resource: { hasValue(): boolean; value(): PatternsResponse | null | undefined }): PatternsResponse | null {
     return resource.hasValue() ? resource.value() ?? null : null;
@@ -108,7 +124,7 @@ export class TripBuilderComponent {
    * Where the rider can get off: a bus's stops after this one, in the order the bus reaches them
    * (by name until the route's patterns are in), or a train line's stations in line order.
    */
-  private alightOptions(leg: LegStart | null, busStops: Stop[], patterns: PatternsResponse | null): DestinationOption[] {
+  private alightOptions(leg: LegStart | undefined, busStops: Stop[], patterns: PatternsResponse | null): DestinationOption[] {
     if (!leg) {
       return [];
     }
@@ -117,14 +133,23 @@ export class TripBuilderComponent {
       : destinationStations(this.trainData(), leg.route, leg.stopId);
   }
 
-  readonly firstOptions = computed(() =>
-    this.alightOptions(this.first(), this.stopsOf(this.firstBusStops), this.patternsOf(this.firstPatterns)));
-  readonly secondOptions = computed(() =>
-    this.alightOptions(this.second(), this.stopsOf(this.secondBusStops), this.patternsOf(this.secondPatterns)));
+  /** One row per ride: what the template draws. */
+  readonly rideRows = computed(() => this.rides().map((ride, i) => {
+    const options = this.alightOptions(ride.start, this.stopsOf(this.busStops[i]), this.patternsOf(this.patterns[i]));
+    return {
+      ride,
+      index: i,
+      options,
+      alightName: options.find(option => option.id === ride.alight)?.name ?? ride.alightName ?? '',
+      stops: this.stopCount(ride.start, ride.alight, this.patternsOf(this.patterns[i])),
+      color: this.candidateColor(ride.start),
+      last: i === this.rides().length - 1
+    };
+  }));
 
   /** How many stops a picked ride reaches, for the ride's line: "9 stops". Empty when unknown. */
-  private stopCount(leg: LegStart | null, alightId: string | null, patterns: PatternsResponse | null): string {
-    if (!leg || !alightId) {
+  private stopCount(leg: LegStart, alightId: string | null, patterns: PatternsResponse | null): string {
+    if (!alightId) {
       return '';
     }
     let count: number | null;
@@ -139,34 +164,31 @@ export class TripBuilderComponent {
     return count ? `${count} ${count === 1 ? 'stop' : 'stops'}` : '';
   }
 
-  readonly firstStops = computed(() => this.stopCount(this.first(), this.firstAlight(), this.patternsOf(this.firstPatterns)));
-  readonly secondStops = computed(() => this.stopCount(this.second(), this.secondAlight(), this.patternsOf(this.secondPatterns)));
-
-  private nameOf(options: DestinationOption[], id: string | null): string {
-    return options.find(option => option.id === id)?.name ?? '';
-  }
-
-  readonly firstAlightName = computed(() => this.nameOf(this.firstOptions(), this.firstAlight()));
-  readonly secondAlightName = computed(() => this.nameOf(this.secondOptions(), this.secondAlight()));
-
-  /** Where the first ride ends, on the map. */
-  private readonly firstAlightPoint = computed(() => {
-    const leg = this.first();
-    const id = this.firstAlight();
-    if (!leg || !id) {
+  /** Where the last ride ends, on the map: where a connection starts from. */
+  private readonly lastAlightPoint = computed(() => {
+    const rides = this.rides();
+    const i = rides.length - 1;
+    const ride = rides[i];
+    if (!ride?.alight) {
       return null;
     }
-    if (leg.mode === 'train') {
-      const station = this.trainData()?.stations?.[id];
+    if (ride.start.mode === 'train') {
+      const station = this.trainData()?.stations?.[ride.alight];
       return station ? { lat: station.latitude, lon: station.longitude } : null;
     }
-    const stop = this.stopsOf(this.firstBusStops).find(s => String(s.stpid) === id);
+    const stop = this.stopsOf(this.busStops[i]).find(s => String(s.stpid) === ride.alight);
     return stop ? { lat: Number(stop.lat), lon: Number(stop.lon) } : null;
   });
 
+  readonly lastAlightName = computed(() => {
+    const rows = this.rideRows();
+    return rows.length ? rows[rows.length - 1].alightName : '';
+  });
+
   readonly candidates = computed<Candidate[]>(() => {
-    const point = this.firstAlightPoint();
-    const leg = this.first();
+    const point = this.lastAlightPoint();
+    const rides = this.rides();
+    const leg = rides[rides.length - 1]?.start;
     if (!point || !leg) {
       return [];
     }
@@ -175,24 +197,26 @@ export class TripBuilderComponent {
   });
 
   readonly legs = computed<TripLeg[]>(() => {
-    const first = this.first();
-    const firstAlight = this.firstAlight();
-    if (!first || !firstAlight) {
-      return [];
-    }
-    const legs: TripLeg[] = [this.leg(first, firstAlight, this.firstAlightName())];
-    const second = this.second();
-    const secondAlight = this.secondAlight();
-    if (second && secondAlight) {
-      legs.push(this.leg(second, secondAlight, this.secondAlightName()));
+    const legs: TripLeg[] = [];
+    for (const row of this.rideRows()) {
+      if (!row.ride.alight) {
+        break;
+      }
+      legs.push(this.leg(row.ride.start, row.ride.alight, row.alightName));
     }
     return legs;
   });
 
-  /** Ready to save: one ride with no connection being added, or a ride and its connection. */
+  /** Every ride has where it ends and no connection is being picked. */
   readonly ready = computed(() => {
-    const legs = this.legs();
-    return legs.length === 2 || (legs.length === 1 && !this.second() && !this.connecting());
+    const rides = this.rides();
+    return rides.length > 0 && this.legs().length === rides.length && !this.connecting();
+  });
+
+  /** Another ride can be added after the last one. */
+  readonly canConnect = computed(() => {
+    const rides = this.rides();
+    return rides.length > 0 && rides.length < MAX_TRIP_LEGS && !!rides[rides.length - 1].alight;
   });
 
   readonly name = computed(() => this.typedName() ?? defaultTripName(this.legs()));
@@ -220,38 +244,50 @@ export class TripBuilderComponent {
   // ── Picking ──
 
   pickFirst(favorite: Favorite): void {
-    this.first.set({
-      mode: favorite.type === 'train' ? 'train' : 'bus',
-      route: favorite.route,
-      direction: favorite.type === 'train' ? '' : favorite.direction,
-      stopId: String(favorite.stopId),
-      stopName: favorite.stopName
-    });
     // A favorite that already has a destination is most of a trip already.
-    this.firstAlight.set(favorite.destStationId ?? null);
-    this.clearSecond();
-  }
-
-  changeFirst(): void {
-    this.first.set(null);
-    this.firstAlight.set(null);
-    this.clearSecond();
-  }
-
-  pickFirstAlight(id: string | null): void {
-    this.firstAlight.set(id);
-    this.clearSecond();
-  }
-
-  pickSecond(candidate: Candidate): void {
-    this.second.set(candidate);
-    this.secondAlight.set(null);
+    this.rides.set([{
+      start: {
+        mode: favorite.type === 'train' ? 'train' : 'bus',
+        route: favorite.route,
+        direction: favorite.type === 'train' ? '' : favorite.direction,
+        stopId: String(favorite.stopId),
+        stopName: favorite.stopName
+      },
+      alight: favorite.destStationId ?? null,
+      feet: null,
+      walkMinutes: 0
+    }]);
     this.connecting.set(false);
   }
 
-  clearSecond(): void {
-    this.second.set(null);
-    this.secondAlight.set(null);
+  changeFirst(): void {
+    this.rides.set([]);
+    this.connecting.set(false);
+  }
+
+  /** A new place to get off changes where the next ride can start, so the rides after it go. */
+  pickAlight(index: number, id: string | null): void {
+    this.rides.update(rides => rides.slice(0, index + 1).map((ride, i) =>
+      i === index ? { ...ride, alight: id, alightName: undefined } : ride));
+    this.connecting.set(false);
+  }
+
+  pickConnection(candidate: Candidate): void {
+    this.rides.update(rides => [...rides, {
+      start: candidate, alight: null, feet: candidate.feet, walkMinutes: candidate.walkMinutes
+    }].slice(0, MAX_TRIP_LEGS));
+    this.connecting.set(false);
+  }
+
+  /** Drops this connection and everything after it, and lists what else is within a walk. */
+  changeConnection(index: number): void {
+    this.rides.update(rides => rides.slice(0, index));
+    this.connecting.set(true);
+  }
+
+  /** Drops this connection and everything after it. */
+  removeConnection(index: number): void {
+    this.rides.update(rides => rides.slice(0, index));
     this.connecting.set(false);
   }
 
@@ -264,16 +300,26 @@ export class TripBuilderComponent {
     if (!this.ready()) {
       return;
     }
-    const second = this.second();
+    const before = this.editing();
+    const rides = this.rides();
+    const feet = rides.slice(1).map(ride => ride.feet === null ? null : Math.round(ride.feet));
+    // A walk the rider set stays wherever both ends of it are unchanged.
+    const walks = legs.slice(1).map((leg, i) => {
+      const old = before?.legs;
+      const same = old && old[i + 1] && old[i].alightId === legs[i].alightId && old[i].route === legs[i].route
+        && old[i + 1].boardId === leg.boardId && old[i + 1].route === leg.route;
+      return same ? before?.walkMinutes?.[i] ?? null : null;
+    });
     const trip: Trip = {
       type: 'trip',
-      id: newTripId(Date.now(), Math.random()),
+      id: before?.id ?? newTripId(Date.now(), Math.random()),
       name: this.name().trim() || defaultTripName(legs),
       legs,
-      ...(legs.length > 1 && second && { transferFeet: [Math.round(second.feet)] })
+      ...(legs.length > 1 && { transferFeet: feet }),
+      ...(walks.some(walk => walk !== null) && { walkMinutes: walks })
     };
     this.favoritesService.saveTrip(trip);
-    this.router.navigate(['/trip', trip.id]);
+    this.router.navigate(['/trip', trip.id], { replaceUrl: !!before });
   }
 
   private leg(start: LegStart, alightId: string, alightName: string): TripLeg {

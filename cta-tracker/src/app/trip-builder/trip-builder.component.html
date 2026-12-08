@@ -1,114 +1,88 @@
-<h1 class="title">New trip</h1>
+<h1 class="title">{{ editing() ? 'Change trip' : 'New trip' }}</h1>
 
-@if (first(); as first) {
+@if (rides().length) {
   <div class="line">
-    <!-- Where the first ride starts -->
-    <div class="when"></div>
-    <div class="rail stop" [style.--below]="candidateColor(first)" [style.--dot]="candidateColor(first)"></div>
-    <div class="what">
-      <span class="stop-name">{{ first.stopName }}</span>
-      <button class="text-button inline" (click)="changeFirst()">Change</button>
-    </div>
-
-    <div class="when"></div>
-    <div class="rail ride" [style.--leg]="candidateColor(first)"></div>
-    <div class="what">
-      <span class="ride-route" [style.color]="candidateColor(first)">{{ candidateLabel(first) }}</span>
-      @if (firstStops()) {
-        <span class="ride-stops">{{ firstStops() }}</span>
-      }
-    </div>
-
-    <div class="when"></div>
-    <div class="rail stop" [class.open]="!firstAlight()" [class.end]="firstAlight() && !second() && !connecting()"
-      [style.--above]="candidateColor(first)" [style.--dot]="candidateColor(first)"></div>
-    <div class="what">
-      @if (firstAlight()) {
-        <span class="stop-name">{{ firstAlightName() }}</span>
-        <button class="text-button inline" (click)="firstPicker.openPicker()">Change</button>
-      }
-      <app-destination-picker #firstPicker
-        [options]="firstOptions()"
-        [selectedId]="firstAlight()"
-        [showChip]="!firstAlight()"
-        chipText="Where do you get off?"
-        [noun]="first.mode === 'bus' ? 'stop' : 'station'"
-        (picked)="pickFirstAlight($event)" />
-    </div>
-
-    @if (firstAlight()) {
-      @if (second(); as second) {
-        <!-- The walk to the connection, then its ride -->
+    @for (row of rideRows(); track $index) {
+      @if (row.index > 0) {
+        <!-- The walk to this connection -->
         <div class="when"></div>
         <div class="rail walk"></div>
         <div class="what">
-          <span class="walk-note">Walk about {{ second.walkMinutes }} min</span>
-        </div>
-
-        <div class="when"></div>
-        <div class="rail stop" [style.--below]="candidateColor(second)" [style.--dot]="candidateColor(second)"></div>
-        <div class="what">
-          <span class="stop-name">{{ second.stopName }}</span>
-          <button class="text-button inline" (click)="clearSecond()">Change</button>
-        </div>
-
-        <div class="when"></div>
-        <div class="rail ride" [style.--leg]="candidateColor(second)"></div>
-        <div class="what">
-          <span class="ride-route" [style.color]="candidateColor(second)">{{ candidateLabel(second) }}</span>
-          @if (secondStops()) {
-            <span class="ride-stops">{{ secondStops() }}</span>
-          }
-        </div>
-
-        <div class="when"></div>
-        <div class="rail stop" [class.open]="!secondAlight()" [class.end]="!!secondAlight()"
-          [style.--above]="candidateColor(second)" [style.--dot]="candidateColor(second)"></div>
-        <div class="what">
-          @if (secondAlight()) {
-            <span class="stop-name">{{ secondAlightName() }}</span>
-            <button class="text-button inline" (click)="secondPicker.openPicker()">Change</button>
-          }
-          <app-destination-picker #secondPicker
-            [options]="secondOptions()"
-            [selectedId]="secondAlight()"
-            [showChip]="!secondAlight()"
-            chipText="Where do you get off?"
-            [noun]="second.mode === 'bus' ? 'stop' : 'station'"
-            (picked)="secondAlight.set($event)" />
-        </div>
-      } @else if (connecting()) {
-        <!-- Picking the connection: what is within a walk of where the first ride ends -->
-        <div class="when"></div>
-        <div class="rail walk"></div>
-        <div class="what">
-          @if (candidates().length) {
-            <p class="hint">Within a 10 minute walk, nearest first</p>
-            <ul class="choices">
-              @for (candidate of candidates(); track candidate.mode + candidate.route + candidate.direction) {
-                <li>
-                  <button class="choice" (click)="pickSecond(candidate)">
-                    <span class="choice-dot" [style.background]="candidateColor(candidate)"></span>
-                    <span class="choice-route" [style.color]="candidateColor(candidate)">{{ candidateLabel(candidate) }}</span>
-                    <span class="choice-name">{{ candidate.stopName }}</span>
-                    <span class="choice-note">{{ candidate.walkMinutes }} min</span>
-                  </button>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="hint">No train station or saved bus stop is within a 10 minute walk of {{ firstAlightName() }}.</p>
-          }
-          <p class="hint">A bus route shows up here once you have opened its list of stops.</p>
-          <button class="text-button" (click)="connecting.set(false)">Never mind</button>
-        </div>
-      } @else {
-        <div class="when"></div>
-        <div class="rail walk faint"></div>
-        <div class="what">
-          <button class="add-button" (click)="connecting.set(true)">+ Add a connection</button>
+          <span class="walk-note">Walk about {{ row.ride.walkMinutes }} min</span>
         </div>
       }
+
+      <!-- Where this ride starts -->
+      <div class="when"></div>
+      <div class="rail stop" [style.--below]="row.color" [style.--dot]="row.color"></div>
+      <div class="what">
+        <span class="stop-name">{{ row.ride.start.stopName }}</span>
+        @if (row.index === 0) {
+          <button class="text-button inline" (click)="changeFirst()">Change</button>
+        } @else {
+          <button class="text-button inline" (click)="changeConnection(row.index)">Change</button>
+          <button class="text-button inline" (click)="removeConnection(row.index)">Remove</button>
+        }
+      </div>
+
+      <div class="when"></div>
+      <div class="rail ride" [style.--leg]="row.color"></div>
+      <div class="what">
+        <span class="ride-route" [style.color]="row.color">{{ candidateLabel(row.ride.start) }}</span>
+        @if (row.stops) {
+          <span class="ride-stops">{{ row.stops }}</span>
+        }
+      </div>
+
+      <div class="when"></div>
+      <div class="rail stop" [class.open]="!row.ride.alight" [class.end]="row.ride.alight && row.last && !connecting()"
+        [style.--above]="row.color" [style.--dot]="row.color"></div>
+      <div class="what">
+        @if (row.ride.alight) {
+          <span class="stop-name">{{ row.alightName }}</span>
+          <button class="text-button inline" (click)="picker.openPicker()">Change</button>
+        }
+        <app-destination-picker #picker
+          [options]="row.options"
+          [selectedId]="row.ride.alight"
+          [showChip]="!row.ride.alight"
+          chipText="Where do you get off?"
+          [noun]="row.ride.start.mode === 'bus' ? 'stop' : 'station'"
+          (picked)="pickAlight(row.index, $event)" />
+      </div>
+    }
+
+    @if (connecting()) {
+      <!-- Picking the connection: what is within a walk of where the last ride ends -->
+      <div class="when"></div>
+      <div class="rail walk"></div>
+      <div class="what">
+        @if (candidates().length) {
+          <p class="hint">Within a 10 minute walk, nearest first</p>
+          <ul class="choices">
+            @for (candidate of candidates(); track candidate.mode + candidate.route + candidate.direction) {
+              <li>
+                <button class="choice" (click)="pickConnection(candidate)">
+                  <span class="choice-dot" [style.background]="candidateColor(candidate)"></span>
+                  <span class="choice-route" [style.color]="candidateColor(candidate)">{{ candidateLabel(candidate) }}</span>
+                  <span class="choice-name">{{ candidate.stopName }}</span>
+                  <span class="choice-note">{{ candidate.walkMinutes }} min</span>
+                </button>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="hint">No train station or saved bus stop is within a 10 minute walk of {{ lastAlightName() }}.</p>
+        }
+        <p class="hint">A bus route shows up here once you have opened its list of stops.</p>
+        <button class="text-button" (click)="connecting.set(false)">Never mind</button>
+      </div>
+    } @else if (canConnect()) {
+      <div class="when"></div>
+      <div class="rail walk faint"></div>
+      <div class="what">
+        <button class="add-button" (click)="connecting.set(true)">+ Add a connection</button>
+      </div>
     }
   </div>
 
@@ -116,10 +90,13 @@
     <section class="save">
       <input class="name-input" type="text" maxlength="60" [value]="name()"
         (input)="setName($any($event.target).value)" aria-label="Trip name">
-      <button class="save-button" (click)="save()">Save trip</button>
+      <button class="save-button" (click)="save()">{{ editing() ? 'Save changes' : 'Save trip' }}</button>
     </section>
   }
 } @else if (favorites(); as favorites) {
+  @if (editing()) {
+    <p class="hint">Pick where the trip starts now.</p>
+  }
   @if (favorites.length) {
     <p class="hint">Where does it start? Pick one of your favorite stops.</p>
     <ul class="choices">
