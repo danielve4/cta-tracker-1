@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LegOption, Trip, TripLeg, clampWalk, connectionSentence, defaultTripName, isTrip, newTripId,
-  noConnectionSentence, pickConnection, planFrom, plansForFirstLeg, readActiveRide, routeLabel,
+  noConnectionSentence, pickConnection, planFrom, plansForFirstLeg, readActiveRide, routeLabel, tripRoutes,
   splitFavorites, transferWalk, walkMinutesFor, withWalk, RIDE_EXPIRY_MS, boardsNow, samePass, waitIsOver, waitingOption
 } from './trip';
 
@@ -54,6 +54,11 @@ describe('storage', () => {
   it('labels a bus by its number and a train by its line', () => {
     expect(routeLabel(bus)).toBe('#22 bus');
     expect(routeLabel(train)).toBe('Brown Line');
+  });
+
+  it('lists what a trip rides, in order', () => {
+    expect(tripRoutes(trip)).toBe('#22 bus, then Brown Line');
+    expect(tripRoutes({ legs: [train] })).toBe('Brown Line');
   });
 });
 

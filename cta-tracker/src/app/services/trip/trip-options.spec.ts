@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Prd } from '../../busResponse';
 import type { TrainApiResponse, TrainEta } from '../../trainResponse';
 import {
-  busAlightFromArrivals, busLegOptions, busRideProgress, trainAlightFromArrivals, trainLegOptions, trainRideProgress
+  approachWords, busAlightFromArrivals, busApproach, busLegOptions, busRideProgress, trainAlightFromArrivals,
+  trainApproach, trainLegOptions, trainRideProgress
 } from './trip-options';
 import type { TripLeg } from './trip';
 
@@ -88,7 +89,7 @@ describe('bus legs', () => {
 
   it('counts the stops to go from following the bus', () => {
     const progress = busRideProgress([prd('1852', '1', 2), prd('1855', '1', 5), prd('1860', '1', 9)], busLeg, RECEIVED, RECEIVED);
-    expect(progress).toEqual({ stopsLeft: 3, alightEpochMs: RECEIVED + 9 * MIN });
+    expect(progress).toEqual({ stopsLeft: 3, alightEpochMs: RECEIVED + 9 * MIN, nextStop: '1852' });
     expect(busRideProgress([prd('1870', '1', 2)], busLeg, RECEIVED, RECEIVED)).toBeNull();
   });
 
@@ -156,12 +157,35 @@ describe('train legs', () => {
 
   it('counts the stations to go from following the run', () => {
     const progress = trainRideProgress(trainResponse([eta('41000', '401', 3), eta('40380', '401', 8)]), trainLeg, RECEIVED);
-    expect(progress).toEqual({ stopsLeft: 2, alightEpochMs: RECEIVED + 8 * MIN });
+    expect(progress).toEqual({ stopsLeft: 2, alightEpochMs: RECEIVED + 8 * MIN, nextStop: '41000' });
   });
 
   it('falls back to the alight station arrivals for the run being ridden', () => {
     const response = trainResponse([eta('40380', '401', 6), eta('40380', '402', 9)]);
     expect(trainAlightFromArrivals(response, trainLeg, '402', RECEIVED))
       .toEqual({ stopsLeft: null, alightEpochMs: RECEIVED + 9 * MIN });
+  });
+});
+
+describe('a vehicle on its way to the boarding stop', () => {
+  it('names the stop a bus heads to next and counts the stops before the boarding stop', () => {
+    const prds = [prd('1846', '7', 1), prd('1848', '7', 3), prd('1850', '7', 5), prd('1860', '7', 12)];
+    expect(busApproach(prds, busLeg)).toEqual({ nextStop: '1846', stopsAway: 2 });
+    expect(busApproach([prd('1850', '7', 1)], busLeg)).toEqual({ nextStop: '1850', stopsAway: 0 });
+    expect(busApproach([prd('1700', '7', 1)], busLeg)).toEqual({ nextStop: '1700', stopsAway: null });
+    expect(busApproach([], busLeg)).toBeNull();
+  });
+
+  it('takes a Loop train\'s first listing of the boarding station', () => {
+    const response = trainResponse([eta('40460', '401', 2), eta('41320', '401', 6), eta('41320', '401', 40)]);
+    expect(trainApproach(response, trainLeg)).toEqual({ nextStop: '40460', stopsAway: 1 });
+    expect(trainApproach(undefined, trainLeg)).toBeNull();
+  });
+
+  it('says it in words', () => {
+    expect(approachWords({ nextStop: 'Clark/Lake', stopsAway: 2 }, 'Monroe')).toBe('Heading to Clark/Lake, 2 stops before Monroe');
+    expect(approachWords({ nextStop: 'Washington', stopsAway: 1 }, 'Monroe')).toBe('Heading to Washington, 1 stop before Monroe');
+    expect(approachWords({ nextStop: 'Monroe', stopsAway: 0 }, 'Monroe')).toBe('Next stop is Monroe');
+    expect(approachWords({ nextStop: 'Rosemont', stopsAway: null }, 'Monroe')).toBe('Heading to Rosemont');
   });
 });

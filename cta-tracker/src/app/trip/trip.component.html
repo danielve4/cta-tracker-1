@@ -52,6 +52,19 @@
         </div>
       }
 
+      @if (l.approach) {
+        <div class="when"></div>
+        <div class="rail approach" [style.--leg]="l.color">
+          <span class="vehicle" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path [attr.d]="l.leg.mode === 'bus' ? glyphs.bus : glyphs.train"/></svg>
+          </span>
+        </div>
+        <div class="what approach-what">
+          <span class="stop-note">{{ l.leg.mode === 'bus' ? 'Bus' : 'Run' }} #{{ l.plan.vehicleId }}</span>
+          <span class="approach-words">{{ l.approach }}</span>
+        </div>
+      }
+
       <div class="when" [class.past]="l.plan.state !== 'upcoming'">
         @if (l.boardIn !== null) {
           <span class="when-in">
@@ -65,7 +78,7 @@
         {{ l.boardClock }}
       </div>
       <div class="rail stop" [class.past]="l.plan.state !== 'upcoming'"
-        [style.--below]="l.color" [style.--dot]="l.color">
+        [style.--above]="l.approach ? l.color : null" [style.--below]="l.color" [style.--dot]="l.color">
         @if (l.youAtBoard) {
           <span class="you" style="top: 50%" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="currentColor"><path [attr.d]="glyphs.person"/></svg>
@@ -103,6 +116,9 @@
             <p class="ride-note">
               {{ l.leg.mode === 'bus' ? 'Bus' : 'Run' }} #{{ l.plan.vehicleId }}{{ l.plan.stopsLeft !== null ? ', ' + stopsLeftWord(l.plan.stopsLeft) : '' }}
             </p>
+            @if (l.nextStop) {
+              <p class="ride-next">Heading to {{ l.nextStop }}</p>
+            }
             <span class="ride-actions">
               <button class="text-button" (click)="gotOff()">I got off</button>
               <button class="text-button" (click)="notOnIt()">Not on it</button>
@@ -163,10 +179,6 @@
       </div>
     }
   </div>
-
-  <p class="trip-foot">
-    <button class="text-button" (click)="deleteTrip()">Delete trip</button>
-  </p>
 
   <button class="fab button-refresh" (click)="refresh()" aria-label="Refresh the trip">
     <svg class="fab-icon" [class.refreshing]="refreshing()" viewBox="0 0 24 24" fill="currentColor">

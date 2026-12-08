@@ -6,9 +6,11 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
 ## 1.18.0 (2026-12-07)
 - Trips: save a ride and the connection after it as one favorite, such as the 77 bus to Kimball and then the Blue Line to Monroe. Start one from Favorites with Plan a trip.
+- In Favorites, trips are listed under their own heading, each with a small route line in its colours and what it rides under the name. Edit reorders and deletes trips the same way it does stops.
 - Making a trip draws it as you go: pick a favorite stop and the line starts there, pick where you get off and it ends there, then Add a connection lists what is within a walk and the line carries on. A bus lists its stops in the order it reaches them.
 - A trip's screen shows the whole trip as one line: each stop as a ring with its time, each ride in its route's colour, the walk as dots, and you on it. Above it, the arrival time.
-- Tap a time to see the trip as if you take that bus or train, then I'm on the one you board. The trip follows that vehicle, so it shows how many stops are left and when you get off, without needing your location.
+- Tap a time to see the trip as if you take that bus or train, then I'm on the one you board. The trip follows that vehicle, so it shows how many stops are left and when you get off, without needing your location. Under the ride it says the stop the bus or train is heading to next.
+- Before the bus or train you are taking reaches your stop, it sits on the line just before the stop with the stop it is heading to next and how many stops away it is.
 - For a bus or train that has not reached your stop yet, the button says I'll take the 9:10 instead. The trip keeps you waiting at the stop with that one picked and moves you onto the ride once it has come by. I'm on it and Not taking it are there if you get on early or change your mind.
 - Pick a later bus or train and the trip says what it costs, such as the 10:03 PM getting you there 19 min later than the 9:44 PM, or at the same time when both make the same connection.
 - While you wait, the minutes until it comes are shown large beside the stop, with the clock time under them. A short trip's line now fills the screen instead of leaving it empty below.

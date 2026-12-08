@@ -84,7 +84,8 @@ export function busRideProgress(
   const alightEpochMs = busArrivalTimes(list[index], receivedAt, now).arrivalEpochMs;
   return {
     stopsLeft: index + 1,
-    alightEpochMs: Number.isFinite(alightEpochMs) ? alightEpochMs : receivedAt
+    alightEpochMs: Number.isFinite(alightEpochMs) ? alightEpochMs : receivedAt,
+    nextStop: list[0].stpnm || undefined
   };
 }
 
@@ -175,7 +176,9 @@ export function trainRideProgress(
     return null;
   }
   const alightEpochMs = trainEpoch(etas[index], response, receivedAt);
-  return Number.isFinite(alightEpochMs) ? { stopsLeft: index + 1, alightEpochMs } : null;
+  return Number.isFinite(alightEpochMs)
+    ? { stopsLeft: index + 1, alightEpochMs, nextStop: etas[0].staNm || undefined }
+    : null;
 }
 
 /**
@@ -212,4 +215,45 @@ export function trainAlightFromArrivals(
   }
   const alightEpochMs = trainEpoch(eta, response, receivedAt);
   return Number.isFinite(alightEpochMs) ? { stopsLeft: null, alightEpochMs } : null;
+}
+
+// ── A vehicle on its way to the boarding stop ──
+
+/** Where a vehicle still coming to the rider is: the stop it is heading to next, and how far off. */
+export interface VehicleApproach {
+  nextStop: string;
+  /** Stops it makes before the boarding stop (0: the next stop is the boarding stop); null when not listed. */
+  stopsAway: number | null;
+}
+
+function approach(names: readonly string[], boardIndex: number): VehicleApproach | null {
+  const nextStop = names[0];
+  return nextStop ? { nextStop, stopsAway: boardIndex < 0 ? null : boardIndex } : null;
+}
+
+/** From following a bus by id: its upcoming stops in order, the first being the one it heads to next. */
+export function busApproach(prds: readonly Prd[] | null | undefined, leg: TripLeg): VehicleApproach | null {
+  const list = (prds ?? []).filter(prd => !isHiddenPrediction(prd));
+  return approach(list.map(prd => prd.stpnm), list.findIndex(prd => String(prd.stpid) === leg.boardId));
+}
+
+/**
+ * From following a train by run: its upcoming stations in order. A Loop train lists some stations
+ * twice, so the boarding station's first listing is the one it is coming to.
+ */
+export function trainApproach(response: TrainApiResponse | null | undefined, leg: TripLeg): VehicleApproach | null {
+  const etas = response?.ctatt?.eta ?? [];
+  return approach(etas.map(eta => eta.staNm), etas.findIndex(eta => eta.staId === leg.boardId));
+}
+
+/** "Heading to Clark/Lake, 2 stops before Monroe", or "Next stop is Monroe" when it is coming in. */
+export function approachWords(where: VehicleApproach, boardName: string): string {
+  if (where.stopsAway === 0) {
+    return `Next stop is ${boardName}`;
+  }
+  if (where.stopsAway === null) {
+    return `Heading to ${where.nextStop}`;
+  }
+  const away = where.stopsAway === 1 ? '1 stop' : `${where.stopsAway} stops`;
+  return `Heading to ${where.nextStop}, ${away} before ${boardName}`;
 }

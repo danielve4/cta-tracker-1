@@ -480,6 +480,16 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and wh
   Cache and ride along with favorites sync with no server change. `FavoritesService.getFavorites()`
   hands out stops only (`splitFavorites`), so nothing else that reads favorites ever meets a trip;
   `getTrips`, `saveTrip` and `deleteTrip` handle the rest, and `storeFavorites` keeps the trips.
+- **Favorites lists trips apart from stops**, under plain Trips and Stops headings, each trip with
+  the route line drawn small (an SVG of its rings and rides in each leg's colour) and `tripRoutes`
+  under its name. Edit mode reorders (`reorderTrips`) and deletes trips like stops; the trip screen
+  has no delete. `deleteTrip` also clears `trip-active-ride` (`ACTIVE_RIDE_KEY`, in `trip.ts`) when
+  it belongs to that trip.
+- **The vehicle on its way in**: for the next leg to board, the planned vehicle is followed by id
+  (`/busfollow`, `/trainfollow`) and drawn on a row just above the boarding stop with the stop it
+  heads to next and how many stops away it is (`busApproach`, `trainApproach`, `approachWords`; a
+  Loop train counts to its first listing of the stop). While riding, `RideProgress.nextStop` names
+  the stop it heads to next.
 - **A leg's vehicles come from one call for its two stops**: `/busstoparrivals?stopId=board,alight`
   or `/trainstoparrivals?stopId=board,alight`, matched with `matchBusDestination` and
   `matchDestinationArrival`, the Destination chip's own rules. A vehicle that never reaches the alight

@@ -44,6 +44,9 @@ export interface Trip {
 /** Phase one: a ride and one connection. */
 export const MAX_TRIP_LEGS = 2;
 
+/** The ride under way, kept on the phone so a reload (iOS discards a backgrounded app) keeps it. */
+export const ACTIVE_RIDE_KEY = 'trip-active-ride';
+
 // ── Storage ──
 
 function isLeg(value: unknown): value is TripLeg {
@@ -95,6 +98,11 @@ export function defaultTripName(legs: readonly TripLeg[]): string {
 /** `#22 bus`, `Blue Line`. */
 export function routeLabel(leg: Pick<TripLeg, 'mode' | 'route'>): string {
   return leg.mode === 'bus' ? `#${leg.route} bus` : TRAIN_ROUTE_ID_TO_LINE_NAME[leg.route] ?? `${leg.route} Line`;
+}
+
+/** What a trip rides, for its row in Favorites: "#22 bus, then Brown Line". */
+export function tripRoutes(trip: Pick<Trip, 'legs'>): string {
+  return trip.legs.map(routeLabel).join(', then ');
 }
 
 // ── Walking ──
@@ -353,6 +361,8 @@ export interface RideProgress {
   /** Stops still to come, counting the one where the rider gets off; null when only the time is known. */
   stopsLeft: number | null;
   alightEpochMs: number;
+  /** The stop the vehicle is heading to next, when following it says. */
+  nextStop?: string;
 }
 
 // ── Wording ──

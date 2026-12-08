@@ -15,6 +15,20 @@
 <app-suggested-stop />
 <app-holiday-train-card />
 @if (editing()) {
+  @if (editableTrips().length) {
+    <h2 class="cols-4 list-heading">Trips</h2>
+    <ul class="cols-4 favorite-list favorite-list-edit" aria-label="Trips">
+      @for (trip of editableTrips(); track trip.id) {
+        <li class="favorite-stop edit-row">
+          <button class="move-btn" [disabled]="$first" (click)="moveTrip($index, -1)" aria-label="Move up">&#9650;</button>
+          <button class="move-btn" [disabled]="$last" (click)="moveTrip($index, 1)" aria-label="Move down">&#9660;</button>
+          <span class="edit-stop-name">{{ trip.name }}</span>
+          <button class="delete-btn" (click)="deleteTrip($index)" [attr.aria-label]="'Delete ' + trip.name">&times;</button>
+        </li>
+      }
+    </ul>
+    <h2 class="cols-4 list-heading">Stops</h2>
+  }
   <ul class="cols-4 favorite-list favorite-list-edit">
     @for (favorite of editableFavorites(); track $index) {
       <li class="favorite-stop edit-row">
@@ -26,24 +40,30 @@
     }
   </ul>
 } @else {
-  @if (trips().length) {
-    <ul class="cols-4 favorite-list" aria-label="Trips">
-      @for (trip of trips(); track trip.id) {
+  @if (tripRows().length) {
+    <h2 class="cols-4 list-heading">Trips</h2>
+    <ul class="cols-4 favorite-list trip-list" aria-label="Trips">
+      @for (row of tripRows(); track row.trip.id) {
         <li class="favorite-stop">
-          <a routerLink="/trip/{{ trip.id }}" class="favorite-stop-touch">
-            <span class="favorite-stop-route">
-              @if (trip.legs[0].mode === 'train') {
-                <span class="train-line-dot" [style.backgroundColor]="getTrainLineColor(trip.legs[0].route)"></span>
-              } @else {
-                {{ trip.legs[0].route }}
+          <a routerLink="/trip/{{ row.trip.id }}" class="favorite-stop-touch trip-touch">
+            <svg class="trip-glyph" viewBox="0 0 24 56" aria-hidden="true">
+              @for (ride of row.rides; track $index) {
+                <line x1="12" x2="12" [attr.y1]="ride.y1" [attr.y2]="ride.y2" stroke-width="4" [style.stroke]="ride.color"/>
               }
+              @for (stop of row.stops; track $index) {
+                <circle cx="12" [attr.cy]="stop.y" [attr.r]="stop.end ? 4.5 : 4" fill="none"
+                  [attr.stroke-width]="stop.end ? 4 : 2.5" [style.stroke]="stop.color"/>
+              }
+            </svg>
+            <span class="trip-text">
+              <span class="trip-name">{{ row.trip.name }}</span>
+              <span class="trip-routes">{{ row.routes }}</span>
             </span>
-            <span class="favorite-stop-name">{{ trip.name }}</span>
-            <span class="favorite-stop-direction"></span>
           </a>
         </li>
       }
     </ul>
+    <h2 class="cols-4 list-heading">Stops</h2>
   }
   <ul class="cols-4 favorite-list">
     @if (favorites(); as favorites) {

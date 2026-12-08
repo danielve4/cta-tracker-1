@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef, afterNextRender } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BusService } from '../services/bus.service';
 import { TrainService } from '../services/train.service';
 import { ClockService } from '../services/clock.service';
@@ -9,19 +9,17 @@ import { FavoritesService } from '../services/favorites.service';
 import { formatClockTime } from '../services/arrival-time';
 import { browserStorage } from '../services/prediction/safe-storage';
 import {
-  ActiveRide, LIKELY_MARGIN_MIN, LegOption, MIN_TRANSFER_MARGIN_MIN, boardsNow, samePass, waitIsOver, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
+  ACTIVE_RIDE_KEY, ActiveRide, LIKELY_MARGIN_MIN, LegOption, MIN_TRANSFER_MARGIN_MIN, boardsNow, samePass, waitIsOver, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
   ownWalk, readActiveRide, routeLabel, stopsWord, tripStory, tripWalks, withWalk
 } from '../services/trip/trip';
 import { TimelineLeg, choiceCost, tripTimeline } from '../services/trip/trip-timeline';
 import { TRIP_GLYPHS } from './trip-glyphs';
 import {
-  busAlightFromArrivals, busLegOptions, busRideProgress, trainAlightFromArrivals, trainLegOptions, trainRideProgress
+  VehicleApproach, approachWords, busAlightFromArrivals, busApproach, busLegOptions, busRideProgress, trainAlightFromArrivals,
+  trainApproach, trainLegOptions, trainRideProgress
 } from '../services/trip/trip-options';
 import { BustimeResponse } from '../busResponse';
 import { TRAIN_LINE_CSS_MAP, TrainApiResponse } from '../trainResponse';
-
-/** The ride under way, kept on the phone so a reload (iOS discards a backgrounded app) keeps it. */
-export const ACTIVE_RIDE_KEY = 'trip-active-ride';
 
 /** One vehicle the rider can say they are on, as a tappable time. */
 interface TimeChoice {
@@ -72,6 +70,10 @@ interface LegLine {
   waiting: boolean;
   /** The planned vehicle is at the stop: the button says the rider is on it, not that they will take it. */
   boardNow: boolean;
+  /** Where the planned vehicle is on its way to the boarding stop, in words; empty when not known. */
+  approach: string;
+  /** The stop the ridden vehicle heads to next, when following it says. */
+  nextStop: string;
 }
 
 /** "7:31, 7:39 and 7:46". */
@@ -88,7 +90,6 @@ function listWords(items: string[]): string {
 })
 export class TripComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly busService = inject(BusService);
   private readonly trainService = inject(TrainService);
   private readonly favoritesService = inject(FavoritesService);
@@ -257,6 +258,37 @@ export class TripComponent {
   readonly timeline = computed(() =>
     tripTimeline(this.legs().length, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now(), this.chosen()));
 
+  /** The next leg to board, and the vehicle planned on it, while that vehicle is still on its way. */
+  private readonly approachTarget = computed(() => {
+    const index = this.timeline().legs.findIndex(leg => leg.boardable && leg.state === 'upcoming' && !!leg.vehicleId);
+    const leg = this.legs()[index];
+    return leg ? { index, leg, vehicleId: this.timeline().legs[index].vehicleId! } : null;
+  });
+
+  /** Following that vehicle by id, for the stops it still has before the boarding stop. */
+  private readonly approachFollow = httpResource<unknown>(() => {
+    const target = this.approachTarget();
+    if (!target) {
+      return undefined;
+    }
+    return target.leg.mode === 'bus'
+      ? this.busService.followUrl(+target.vehicleId)
+      : this.trainService.followUrl(target.vehicleId);
+  });
+
+  /** Where the vehicle planned on the next leg to board is heading next. */
+  private readonly approach = computed<{ index: number; where: VehicleApproach } | null>(() => {
+    const target = this.approachTarget();
+    if (!target || !this.approachFollow.hasValue()) {
+      return null;
+    }
+    const value = this.approachFollow.value();
+    const where = target.leg.mode === 'bus'
+      ? busApproach((value as BustimeResponse)?.prd, target.leg)
+      : trainApproach(value as TrainApiResponse, target.leg);
+    return where ? { index: target.index, where } : null;
+  });
+
   /**
    * What the picked vehicle does to the arrival, in words, against the soonest one on the same leg:
    * "The 10:03 PM gets you there 19 min later than the 9:44 PM." Empty when nothing later is picked.
@@ -288,7 +320,7 @@ export class TripComponent {
    * tallest ride's content, so a ride with the time pills in it pushes a long ride off the screen.
    */
   readonly lineRows = computed(() => this.lines()
-    .map(l => `${l.first ? '' : 'min-content '}min-content auto min-content`).join(' '));
+    .map(l => `${l.first ? '' : 'min-content '}${l.approach ? 'min-content ' : ''}min-content auto min-content`).join(' '));
 
   readonly lines = computed<LegLine[]>(() => {
     const now = this.clock.now();
@@ -347,6 +379,7 @@ export class TripComponent {
       const listed = soon.length ? `Leaving ${leg.boardName} at ${listWords(soon)}` : '';
       const ride = this.ride();
       const waiting = !!ride?.waiting && ride.alightedAt === undefined && ride.legIndex === index;
+      const approach = this.approach();
       return {
         index, leg, plan,
         label: routeLabel(leg),
@@ -374,7 +407,9 @@ export class TripComponent {
         alightUnknown: plan.state === 'upcoming' && !!plan.vehicleId && !Number.isFinite(plan.alightEpochMs),
         listed,
         waiting,
-        boardNow: boardsNow(plan, now)
+        boardNow: boardsNow(plan, now),
+        approach: approach?.index === index && !boardsNow(plan, now) ? approachWords(approach.where, leg.boardName) : '',
+        nextStop: plan.state === 'riding' ? this.progress()?.nextStop ?? '' : ''
       };
     });
   });
@@ -393,7 +428,8 @@ export class TripComponent {
     this.chosen.set(vehicleId);
   }
 
-  readonly refreshing = computed(() => this.follow.isLoading() || this.stops0.isLoading() || this.stops1.isLoading());
+  readonly refreshing = computed(() =>
+    this.follow.isLoading() || this.approachFollow.isLoading() || this.stops0.isLoading() || this.stops1.isLoading());
 
   constructor() {
     afterNextRender(() => this.load());
@@ -461,6 +497,9 @@ export class TripComponent {
   refresh(): void {
     if (this.ridingLeg()) {
       this.follow.reload();
+    }
+    if (this.approachTarget()) {
+      this.approachFollow.reload();
     }
     this.stopsResources.forEach((resource, i) => {
       if (this.needsStops(i)) {
@@ -556,16 +595,6 @@ export class TripComponent {
   isOwnWalk(index: number): boolean {
     const trip = this.trip();
     return !!trip && ownWalk(trip, index);
-  }
-
-  deleteTrip(): void {
-    const trip = this.trip();
-    if (!trip || !confirm(`Delete the trip "${trip.name}"?`)) {
-      return;
-    }
-    this.endTrip();
-    this.favoritesService.deleteTrip(trip.id);
-    this.router.navigate(['/favorites']);
   }
 
   private saveRide(ride: ActiveRide): void {

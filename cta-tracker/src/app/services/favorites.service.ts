@@ -4,7 +4,7 @@ import { map, switchMap, tap } from 'rxjs/operators';
 import { Favorite } from './Favorite';
 import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
 import { environment } from '../../environments/environment';
-import { Trip, splitFavorites } from './trip/trip';
+import { ACTIVE_RIDE_KEY, Trip, splitFavorites } from './trip/trip';
 
 @Injectable({
   providedIn: 'root'
@@ -55,8 +55,22 @@ export class FavoritesService {
     this.writeAll(this.currentStops(), trips);
   }
 
+  /** Deletes the trip, and the ride under way on it if there is one. */
   deleteTrip(id: string): void {
     this.writeAll(this.currentStops(), this.getTrips().filter(trip => trip.id !== id));
+    try {
+      const ride = JSON.parse(localStorage.getItem(ACTIVE_RIDE_KEY) ?? 'null');
+      if (ride?.tripId === id) {
+        localStorage.removeItem(ACTIVE_RIDE_KEY);
+      }
+    } catch {
+      // A ride that cannot be read is left for the trip screen to ignore.
+    }
+  }
+
+  /** Saves the trips in this order; the stops are kept as they are. */
+  reorderTrips(trips: Trip[]): void {
+    this.writeAll(this.currentStops(), trips);
   }
 
   private currentStops(): Favorite[] {
