@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  TimetableResponse, TimetableWay, busWayFor, clockWithDay, minutesAlong, minutesFromStart, scheduleNote, scheduledTimes,
+  TimetableResponse, TimetableWay, busTripKey, busWayFor, clockWithDay, minutesAlong, minutesFromStart, scheduleNote, scheduledTimes,
   serviceLine, timetableAlongUrl, timetableLateUrl, timetableRideUrl, timetableStopUrl, trainWayFor
 } from './timetable';
 
@@ -93,5 +93,14 @@ describe('lookups', () => {
   it('words a time with its day', () => {
     expect(clockWithDay(NOW + 30 * MIN, NOW)).toBe('11:30 PM');
     expect(clockWithDay(NOW + 2 * 60 * MIN, NOW)).toBe('1:00 AM tomorrow');
+  });
+});
+
+describe('busTripKey', () => {
+  it('asks for a bus by its scheduled start, since trip numbers differ', () => {
+    expect(busTripKey({ stst: 88200 })).toBe('s88200');
+    expect(busTripKey({ stst: '0' })).toBe('s0');
+    expect(busTripKey({})).toBe('');
+    expect(busTripKey({ stst: -5 })).toBe('');
   });
 });

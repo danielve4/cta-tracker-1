@@ -20,7 +20,7 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 - A train that has not left its first station yet, or one going to the end of the line, is listed too when CTA times none where you get off, such as a Blue Line from O'Hare to Forest Park. The line's own order says it gets there; its time there shows once CTA gives one.
 - The walk between the two stops is worked out from how far apart they are, and you can set your own with the minus and plus buttons.
 - Each arrivals panel now says how often it runs and when the last bus or train leaves tonight, from CTA's timetable. Once service has stopped for the night it says when the first one comes instead.
-- A bus or train running late says so, such as 6 min behind schedule, by comparing its live time with when CTA's timetable has it at your stop.
+- A bus running late says so, such as 6 min behind schedule, by comparing its live time with when CTA's timetable has it at your stop.
 - The Stops screen shows how many minutes each stop is from the start of the route, and the Destination list shows how many minutes each stop is from yours.
 - On a trip, a bus or train too far off for CTA to time it where you get off gets an about time from the timetable, so the connection after it can be planned sooner.
 - Late at night a trip says when the last ride that still gets you where you get off leaves, and once it has gone, when the first one comes.

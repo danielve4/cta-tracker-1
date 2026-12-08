@@ -35,7 +35,7 @@ import { BusScheduleResponse, scheduledHeadwayGroups, upcomingDepartures } from 
 import { HeadwayPanelGroup, withTimetable } from '../stacked-headway/stacked-headway';
 import {
   TimetableResponse, busWayFor, minutesAlong, scheduleNote, scheduledTimes, serviceLine,
-  timetableAlongUrl, timetableLateUrl, timetableStopUrl
+  busTripKey, timetableAlongUrl, timetableLateUrl, timetableStopUrl
 } from '../services/timetable';
 import { environment } from '../../environments/environment';
 
@@ -288,7 +288,7 @@ export class ArrivalsComponent {
   private readonly lateUrl = computed(() => timetableLateUrl(environment.ctaBaseURL,
     this.timetableRoutes().split(','), this.forStopId(),
     (this.vehicles() ?? []).filter(vehicle => !isCanceled(vehicle))
-      .map(vehicle => ({ trip: vehicle.tatripid, at: Math.round(vehicle.arrivalEpochMs / 60_000) * 60_000 }))));
+      .map(vehicle => ({ trip: busTripKey(vehicle), at: Math.round(vehicle.arrivalEpochMs / 60_000) * 60_000 }))));
   private readonly lateResource = httpResource<TimetableResponse>(() => this.lateUrl());
   private readonly scheduledAt = signal(new Map<string, number>());
 

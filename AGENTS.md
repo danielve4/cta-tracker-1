@@ -372,8 +372,11 @@ times), and its `getTimetable` function answers four kinds of question. The Work
 - `kind=stop` (up to eight routes at a stop): each way's next, last tonight and first after, and how
   often it runs now. The arrivals panels print it as one line (`serviceLine`: "Every 8 min now. Last
   train 12:58 AM."). A break of `SERVICE_GAP_MS` (75 min) or more counts as service over for the night.
-- `kind=late` (trip numbers: a bus's `tatripid`, a train's `R` and run): when each is scheduled at the
-  stop, so a row can say "6 min behind schedule" (`scheduleNote`, quiet within a minute).
+- `kind=late`: when each bus is scheduled at the stop, so a row can say "6 min behind schedule"
+  (`scheduleNote`, quiet within a minute). CTA's timetable numbers trips differently from Bus Tracker
+  (`7929020` against `tatripid` `164`), so a bus is asked for by its scheduled start, `s` and Bus
+  Tracker's `stst` (`busTripKey`). Trains get no lateness: Train Tracker's runs are not the
+  timetable's numbers either, and a train carries no scheduled start.
 - `kind=along`: minutes from a stop to each later one, shown on the Stops screen (from the route's
   start) and in the destination list (from the open stop).
 - `kind=ride&from=&to=` with `departs=` (live boarding times) or `after=` (a moment): scheduled rides
@@ -384,8 +387,8 @@ times), and its `getTimetable` function answers four kinds of question. The Work
   with a Leave at time). Ride inputs are rounded (ten minutes, the quarter hour) so a clock tick does
   not refetch.
 Times come back as absolute instants, so the app does no time zone maths. A failed or unknown answer
-shows nothing; the timetable never blocks live arrivals. Not yet checked against real data: that
-`schd_trip_id` matches `tatripid` and `R`+`rn`, and how rail headsigns and Loop lines read.
+shows nothing; the timetable never blocks live arrivals. Checked on real data in December 2026: frequency, all-night
+service, minutes along and rides; Loop lines not yet.
 
 ### Bus detours (Bus Tracker v3 `getdetours`)
 

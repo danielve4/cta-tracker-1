@@ -19,8 +19,8 @@ import { ApproachComponent } from './approach/approach.component';
 import { StackedHeadwayComponent } from '../stacked-headway/stacked-headway.component';
 import { trainHeadwayGroups, usualDestination, withTimetable } from '../stacked-headway/stacked-headway';
 import {
-  TimetableResponse, minutesAlong, scheduleNote, scheduledTimes, serviceLine, timetableAlongUrl,
-  timetableLateUrl, timetableStopUrl, trainWayFor
+  TimetableResponse, minutesAlong, serviceLine, timetableAlongUrl,
+  timetableStopUrl, trainWayFor
 } from '../services/timetable';
 import { environment } from '../../environments/environment';
 import { isSideBySide } from '../services/arrivals-layout';
@@ -236,12 +236,13 @@ export class TrainArrivalsComponent {
     const groups = trainHeadwayGroups(this.arrivalGroups() ?? [], this.stationId(),
       rt => TRAIN_LINE_TEXT_COLOR_MAP[rt] ?? '#FFFFFF');
     const stop = this.timetableResource.hasValue() ? this.timetableResource.value() : undefined;
-    const scheduled = this.scheduledAt();
     const now = this.clock.now();
+    // No lateness for trains: Train Tracker's runs are not the timetable's trip numbers, and a
+    // train carries no scheduled start to match on.
     return withTimetable(groups,
       group => serviceLine(trainWayFor(stop, this.routeId(),
         usualDestination(group.label, group.arrivals), group.arrivals.map(arrival => arrival.destNm)), now, 'train'),
-      arrival => scheduleNote(arrival.arrivalEpochMs, arrival.trip ? scheduled.get(arrival.trip) : undefined));
+      () => null);
   });
 
   // CTA's timetable for this station: how often each way runs and the last train tonight. A side
@@ -249,14 +250,6 @@ export class TrainArrivalsComponent {
   private readonly timetableResource = httpResource<TimetableResponse>(() =>
     timetableStopUrl(environment.ctaBaseURL, [this.routeId()], this.stationId()));
 
-  // When each listed run is scheduled here, for "6 min behind schedule". Held between answers so a
-  // new list of trains never blanks the notes while it loads.
-  private readonly lateUrl = computed(() => timetableLateUrl(environment.ctaBaseURL, [this.routeId()],
-    this.stationId(), (this.arrivalGroups() ?? []).flatMap(group => group.arrivals)
-      .filter(arrival => arrival.isSch !== '1')
-      .map(arrival => ({ trip: arrival.rn, at: Math.round(arrival.arrivalEpochMs / 60_000) * 60_000 }))));
-  private readonly lateResource = httpResource<TimetableResponse>(() => this.lateUrl());
-  private readonly scheduledAt = signal(new Map<string, number>());
   private reloads = 0;
   /** The soonest train in either direction; the art plate is scaled to this wait. */
   nextArrival = computed(() => soonestArrival((this.arrivalGroups() ?? []).flatMap(group =>
@@ -311,12 +304,6 @@ export class TrainArrivalsComponent {
           this.isFavorite.set(!!favorite);
           this.destinationId.set(favorite?.destStationId ?? null);
         });
-    });
-
-    effect(() => {
-      if (this.lateResource.hasValue()) {
-        this.scheduledAt.set(scheduledTimes(this.lateResource.value()));
-      }
     });
 
     const intervalId = setInterval(() => this.reload(), this.refreshInterval);

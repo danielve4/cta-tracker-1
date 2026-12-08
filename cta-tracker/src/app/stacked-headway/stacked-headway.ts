@@ -7,6 +7,7 @@ import type { BusChange } from '../services/bus-change';
 import { formatClockTime } from '../services/arrival-time';
 import { ArrivalGroup, TrainArrivalDisplay, directionSortKey } from '../train-arrivals/train-arrival-groups';
 import { headwayBefore, minutesAway, snakeLabel } from '../train-arrivals/arrival-visuals';
+import { busTripKey } from '../services/timetable';
 
 /** Bound as `data-status`. `canceled` is a bus CTA has called off: listed, never counted. */
 export type HeadwayStatus = 'due' | 'delayed' | 'scheduled' | 'canceled' | '';
@@ -196,7 +197,7 @@ function busArrival(bus: BusHeadwayInput, stopId: number | string): HeadwayArriv
   const label = bus.rtdir ? `Route ${bus.rt} ${bus.rtdir}` : `Route ${bus.rt}`;
   return {
     id: `${bus.vid}:${bus.tatripid}`,
-    trip: bus.tatripid,
+    trip: busTripKey(bus),
     countdown: bus.prdctdn,
     arrivalEpochMs: bus.arrivalEpochMs,
     destNm: bus.des,

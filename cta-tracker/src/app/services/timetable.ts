@@ -131,6 +131,15 @@ export function timetableLateUrl(
   })}`;
 }
 
+/**
+ * How a bus's trip is asked for in `kind=late`: its scheduled start (Bus Tracker's `stst`), since
+ * CTA's timetable numbers its trips differently from Bus Tracker. Empty when the start is unknown.
+ */
+export function busTripKey(bus: { stst?: number | string }): string {
+  const start = Number(bus.stst);
+  return Number.isInteger(start) && start >= 0 && start < 1_000_000 ? `s${start}` : '';
+}
+
 /** `Forest Park` and `forest park` are one place; so are `O'Hare` and `OHare`. */
 export function foldPlace(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
