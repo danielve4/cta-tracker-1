@@ -24,7 +24,7 @@ import {
 } from '../services/trip/trip-options';
 import { TimetableResponse, TimetableRide, ridesOf, timetableRideUrl } from '../services/timetable';
 import { environment } from '../../environments/environment';
-import { knownRoute, lastRideSentence, serviceEnd } from '../services/trip/trip-timetable';
+import { knownRoute, lastRideSentence, serviceEnd, timetableFrom, withTimetable } from '../services/trip/trip-timetable';
 
 /** Boarding times asked of the timetable are rounded to this. */
 const RIDE_ROUND_MS = 10 * 60_000;
@@ -58,6 +58,8 @@ interface LegLine {
   rideMinutes: string;
   /** Minutes until it leaves, for the next leg to board: 0 when due, null when not shown. */
   boardIn: number | null;
+  /** For a leg planned on a ride from CTA's timetable: that it is scheduled, not tracked yet. */
+  scheduledNote: string;
   /** "to Loop", from the planned vehicle. */
   toward: string;
   /** The [ ARRIVING ] style tag for the planned vehicle, kept from the arrivals screens. */
@@ -213,6 +215,21 @@ export class TripComponent {
     resource.hasValue() ? serviceEnd(knownRoute(resource.value()), this.endFrom()) : null));
   private readonly heldRides = this.ridesUrls.map(() => signal<TimetableRide[]>([]));
 
+  // For each leg, CTA's timetable past the last vehicle CTA lists, so a connection that nothing live
+  // can make yet is still planned on a scheduled ride, marked as such until a live one replaces it.
+  // Asked from the last live time rounded down to ten minutes, so the address changes only when
+  // that passes a mark; held between answers like the rides above.
+  private readonly timetableUrls = Array.from({ length: MAX_TRIP_LEGS }, (_, i) => computed(() => {
+    const leg = this.legs()[i];
+    if (!leg || !this.needsStops(i)) {
+      return undefined;
+    }
+    const from = timetableFrom(this.liveOptions()[i] ?? [], this.clock.now(), RIDE_ROUND_MS);
+    return timetableRideUrl(environment.ctaBaseURL, leg.route, leg.boardId, leg.alightId, { after: from, limit: 10 });
+  }));
+  private readonly timetableResources = this.timetableUrls.map(url => httpResource<TimetableResponse>(() => url()));
+  private readonly heldTimetable = this.timetableUrls.map(() => signal<TimetableRide[]>([]));
+
   private readonly ridingLeg = computed(() => {
     const ride = this.ride();
     return ride && ride.alightedAt === undefined && !ride.waiting ? this.legs()[ride.legIndex] : undefined;
@@ -328,6 +345,13 @@ export class TripComponent {
   readonly legOptions = computed<LegOption[][]>(() => this.liveOptions().map((options, i) =>
     estimateAlights(options, this.heldRides[i]())));
 
+  /**
+   * What the trip is planned on: the live vehicles, then CTA's timetable past them. Only once CTA
+   * has answered for the leg, so a scheduled ride never stands in while live times are on their way.
+   */
+  private readonly planOptions = computed<LegOption[][]>(() => this.legOptions().map((options, i) =>
+    this.stopsResources[i]?.hasValue() ? withTimetable(options, this.heldTimetable[i](), this.clock.now()) : options));
+
   /** For a train leg: whether a train with a given headsign passes the alight station, by the line's order. */
   private headsPast(i: number): ((headsign: string) => boolean) | undefined {
     const leg = this.legs()[i];
@@ -345,14 +369,14 @@ export class TripComponent {
     if (!trip) {
       return null;
     }
-    return tripStory({ ...trip, legs: this.legs() }, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now());
+    return tripStory({ ...trip, legs: this.legs() }, this.planOptions(), this.walks(), this.ride(), this.progress(), this.clock.now());
   });
 
   /** The vehicle the rider tapped on the next leg to board; the line is drawn as if they take it. */
   readonly chosen = signal<string | null>(null);
 
   readonly timeline = computed(() =>
-    tripTimeline(this.legs().length, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now(), this.chosen()));
+    tripTimeline(this.legs().length, this.planOptions(), this.walks(), this.ride(), this.progress(), this.clock.now(), this.chosen()));
 
   /** Each leg's stops on the way, in the order the vehicle reaches them; null when not known. */
   private readonly stopData = Array.from({ length: MAX_TRIP_LEGS }, (_, i) => i).map(i => rxResource<unknown, { mode: string; route: string } | undefined>({
@@ -394,7 +418,8 @@ export class TripComponent {
 
   /** The next leg to board, and the vehicle planned on it, while that vehicle is still on its way. */
   private readonly approachTarget = computed(() => {
-    const index = this.timeline().legs.findIndex(leg => leg.boardable && leg.state === 'upcoming' && !!leg.vehicleId);
+    const index = this.timeline().legs.findIndex(leg => leg.boardable && leg.state === 'upcoming' && !!leg.vehicleId
+      && !leg.fromTimetable);
     const leg = this.legs()[index];
     return leg ? { index, leg, vehicleId: this.timeline().legs[index].vehicleId! } : null;
   });
@@ -441,7 +466,7 @@ export class TripComponent {
    * "The 10:03 PM gets you there 19 min later than the 9:44 PM." Empty when nothing later is picked.
    */
   readonly choiceNote = computed(() => {
-    const soonest = tripTimeline(this.legs().length, this.legOptions(), this.walks(), this.ride(), this.progress(), this.clock.now());
+    const soonest = tripTimeline(this.legs().length, this.planOptions(), this.walks(), this.ride(), this.progress(), this.clock.now());
     const cost = choiceCost(soonest, this.timeline());
     if (!cost) {
       return '';
@@ -453,6 +478,10 @@ export class TripComponent {
       ? `The ${picked} gets you there at the same time as the ${first}.`
       : `The ${picked} gets you there ${by} min ${cost.laterByMin > 0 ? 'later' : 'sooner'} than the ${first}.`;
   });
+
+  /** The arrival rests on a ride from CTA's timetable somewhere along the way. */
+  readonly arrivalScheduled = computed(() =>
+    this.timeline().legs.some(leg => leg.state === 'upcoming' && leg.fromTimetable));
 
   readonly arrivalClock = computed(() => {
     const at = this.timeline().arrivalEpochMs;
@@ -494,7 +523,11 @@ export class TripComponent {
       let verdict = '';
       let verdictTone: LegLine['verdictTone'] = '';
       if (index > 0 && plan.state === 'upcoming') {
-        if (plan.connection) {
+        if (plan.connection && plan.fromTimetable) {
+          const spare = plan.connection.marginMinutes === 1 ? '1 min' : `${plan.connection.marginMinutes} min`;
+          verdict = `${spare} to spare on CTA's timetable`;
+          verdictTone = 'tight';
+        } else if (plan.connection) {
           const spare = plan.connection.marginMinutes === 1 ? '1 min' : `${plan.connection.marginMinutes} min`;
           // A timetable train is held at tight however long the wait, so say why rather than "Tight".
           verdict = plan.connection.confidence === 'likely' ? `${spare} to spare`
@@ -542,9 +575,11 @@ export class TripComponent {
         alightClock: estimated && plan.state === 'upcoming' ? `about ${clock(plan.alightEpochMs)}` : clock(plan.alightEpochMs),
         rideMinutes: Number.isFinite(plan.boardEpochMs) && Number.isFinite(plan.alightEpochMs)
           ? `${Math.max(1, Math.round((plan.alightEpochMs - plan.boardEpochMs) / 60_000))} min` : '',
-        boardIn: plan.boardable && plan.state === 'upcoming' && Number.isFinite(plan.boardEpochMs)
+        boardIn: plan.boardable && plan.state === 'upcoming' && !plan.fromTimetable && Number.isFinite(plan.boardEpochMs)
           ? (untilMin <= 1 ? 0 : untilMin) : null,
         toward: plan.headsign ? `to ${plan.headsign}` : '',
+        scheduledNote: plan.fromTimetable
+          ? `Scheduled at ${clock(plan.boardEpochMs)}, not live yet. Live times show here once CTA tracks it.` : '',
         tag: plan.status === 'due' ? '[ ARRIVING ]' : plan.status === 'delayed' ? '[ DELAYED ]'
           : plan.status === 'scheduled' ? '[ SCHEDULED ]' : '',
         times,
@@ -604,6 +639,11 @@ export class TripComponent {
     this.ridesResources.forEach((resource, i) => effect(() => {
       if (resource.hasValue()) {
         this.heldRides[i].set(ridesOf(resource.value()).filter((ride): ride is TimetableRide => !!ride));
+      }
+    }));
+    this.timetableResources.forEach((resource, i) => effect(() => {
+      if (resource.hasValue()) {
+        this.heldTimetable[i].set(ridesOf(resource.value()).filter((ride): ride is TimetableRide => !!ride));
       }
     }));
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TripLeg } from './trip';
-import { aheadSentences, lastRideSentence, pickedMoment, planAhead, serviceEnd } from './trip-timetable';
+import { aheadSentences, lastRideSentence, pickedMoment, planAhead, serviceEnd, timetableFrom, withTimetable } from './trip-timetable';
 import { estimateAlights } from './trip-options';
 import { LegOption } from './trip';
 
@@ -84,5 +84,35 @@ describe('estimateAlights', () => {
   });
   it('leaves a vehicle with no ride near it alone', () => {
     expect(estimateAlights([option(NOW)], [{ board: NOW + 2 * 60 * MIN, alight: NOW + 3 * 60 * MIN, head: '', id: '1' }])[0].estimated).toBeUndefined();
+  });
+});
+
+describe('withTimetable', () => {
+  const live = (id: string, board: number): LegOption => ({
+    vehicleId: id, boardEpochMs: NOW + board * MIN, alightEpochMs: NOW + (board + 20) * MIN,
+    status: '', headsign: 'Forest Park', scheduled: false
+  });
+  const ride = (id: string, board: number) => ({ board: NOW + board * MIN, alight: NOW + (board + 21) * MIN, head: 'Forest Park', id });
+
+  it('adds only scheduled rides past the last live vehicle, marked as from the timetable', () => {
+    const options = withTimetable([live('101', 4), live('102', 12)], [ride('a', 10), ride('b', 14), ride('c', 20), ride('d', 28)], NOW);
+    // 14 is within three minutes of the live 12, so it is most likely that same train.
+    expect(options.map(o => o.vehicleId)).toEqual(['101', '102', 'timetable-c-' + (NOW + 20 * MIN), 'timetable-d-' + (NOW + 28 * MIN)]);
+    const scheduled = options[2];
+    expect(scheduled.timetable).toBe(true);
+    expect(scheduled.scheduled).toBe(true);
+    expect(scheduled.status).toBe('scheduled');
+    expect(scheduled.alightEpochMs).toBe(NOW + 41 * MIN);
+    expect(scheduled.headsign).toBe('Forest Park');
+  });
+
+  it('starts from now when nothing live is listed', () => {
+    const options = withTimetable([], [ride('a', -2), ride('b', 6)], NOW);
+    expect(options.map(o => o.boardEpochMs)).toEqual([NOW + 6 * MIN]);
+  });
+
+  it('asks from the last live time, rounded down', () => {
+    expect(timetableFrom([live('101', 4), live('102', 23)], NOW, 10 * MIN)).toBe(NOW + 20 * MIN);
+    expect(timetableFrom([], NOW + 7 * MIN, 10 * MIN)).toBe(NOW);
   });
 });

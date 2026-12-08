@@ -4,7 +4,7 @@
  */
 import { formatClockTime } from '../arrival-time';
 import { SERVICE_GAP_MS, TimetableResponse, TimetableRide, TimetableRouteAnswer, clockWithDay } from '../timetable';
-import { MIN_TRANSFER_MARGIN_MIN, TripLeg, routeLabel } from './trip';
+import { LegOption, MIN_TRANSFER_MARGIN_MIN, TripLeg, routeLabel } from './trip';
 
 /** A leg's last ride is worth a line once it leaves within this long. */
 export const LAST_RIDE_SOON_MS = 2 * 60 * 60_000;
@@ -144,4 +144,45 @@ export function pickedMoment(hhmm: string, nowMs: number): number {
     ms = at.getTime();
   }
   return ms;
+}
+
+// ── Rides from the timetable when nothing live can be made ──
+
+/**
+ * A scheduled ride this soon after the last vehicle CTA lists is most likely that same vehicle,
+ * running a little off its time, so only rides past it count as ones CTA has not listed yet.
+ */
+export const AFTER_LIVE_MS = 3 * 60_000;
+
+/**
+ * A leg's vehicles with CTA's timetable added past what CTA tracks: each scheduled ride that leaves
+ * after now and after the last live vehicle, marked as from the timetable. The live ones come first
+ * whenever the rider can make one, since a connection takes the first vehicle that can be made.
+ */
+export function withTimetable(
+  live: readonly LegOption[], rides: readonly TimetableRide[], nowMs: number
+): LegOption[] {
+  const lastLive = live.reduce((latest, option) =>
+    Number.isFinite(option.boardEpochMs) ? Math.max(latest, option.boardEpochMs) : latest, -Infinity);
+  const from = Math.max(nowMs, lastLive + AFTER_LIVE_MS);
+  const scheduled = rides
+    .filter(ride => Number.isFinite(ride.board) && Number.isFinite(ride.alight) && ride.alight > ride.board && ride.board > from)
+    .sort((a, b) => a.board - b.board)
+    .map((ride): LegOption => ({
+      vehicleId: `timetable-${ride.id}-${ride.board}`,
+      boardEpochMs: ride.board,
+      alightEpochMs: ride.alight,
+      status: 'scheduled',
+      headsign: ride.head,
+      scheduled: true,
+      timetable: true
+    }));
+  return [...live, ...scheduled];
+}
+
+/** Where the timetable is asked from for a leg: past the last live vehicle, rounded down to `stepMs`. */
+export function timetableFrom(live: readonly LegOption[], nowMs: number, stepMs: number): number {
+  const lastLive = live.reduce((latest, option) =>
+    Number.isFinite(option.boardEpochMs) ? Math.max(latest, option.boardEpochMs) : latest, nowMs);
+  return Math.floor(lastLive / stepMs) * stepMs;
 }

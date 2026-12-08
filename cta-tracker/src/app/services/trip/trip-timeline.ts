@@ -28,6 +28,8 @@ export interface TimelineLeg {
   stopsLeft: number | null;
   /** The rider can say they are on one of this leg's vehicles now. */
   boardable: boolean;
+  /** Planned on a ride from CTA's timetable, as nothing live that can be made is listed yet. */
+  fromTimetable: boolean;
 }
 
 /** Where the rider is on the line. */
@@ -63,7 +65,7 @@ export function rideFraction(startedAt: number, alightEpochMs: number, now: numb
 function emptyLeg(state: LegState): TimelineLeg {
   return {
     state, vehicleId: null, boardEpochMs: NaN, alightEpochMs: NaN, status: '', scheduled: false,
-    headsign: '', connection: null, progress: null, stopsLeft: null, boardable: false
+    headsign: '', connection: null, progress: null, stopsLeft: null, boardable: false, fromTimetable: false
   };
 }
 
@@ -75,7 +77,8 @@ function fromOption(leg: TimelineLeg, option: LegOption): TimelineLeg {
     alightEpochMs: option.alightEpochMs,
     status: option.status,
     scheduled: option.scheduled,
-    headsign: option.headsign
+    headsign: option.headsign,
+    fromTimetable: !!option.timetable
   };
 }
 

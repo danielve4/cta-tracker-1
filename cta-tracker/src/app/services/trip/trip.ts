@@ -178,6 +178,8 @@ export interface LegOption {
   scheduled: boolean;
   /** Its time off is CTA's timetable ride time added to its live time here, as CTA has not timed it there yet. */
   estimated?: boolean;
+  /** Not tracked at all: a ride from CTA's timetable, shown until CTA lists a live one that can be made. */
+  timetable?: boolean;
 }
 
 // ── Connections ──
@@ -462,7 +464,9 @@ export function tripStory(
     }
     const { option } = plans[0];
     const minutes = Math.round((option.boardEpochMs - now) / 60_000);
-    const lead = minutes <= 1
+    const lead = option.timetable
+      ? `No ${routeLabel(first)} at ${first.boardName} is tracked yet. CTA's timetable has the next one at ${formatClockTime(option.boardEpochMs)}.`
+      : minutes <= 1
       ? `The ${routeLabel(first)} at ${first.boardName} is arriving now, ${formatClockTime(option.boardEpochMs)}.`
       : `Next ${routeLabel(first)} at ${first.boardName} in ${minutes} min, ${formatClockTime(option.boardEpochMs)}.`;
     const lines: string[] = Number.isFinite(option.alightEpochMs)

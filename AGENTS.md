@@ -380,10 +380,13 @@ times), and its `getTimetable` function answers four kinds of question. The Work
 - `kind=along`: minutes from a stop to each later one, shown on the Stops screen (from the route's
   start) and in the destination list (from the open stop).
 - `kind=ride&from=&to=` with `departs=` (live boarding times) or `after=` (a moment): scheduled rides
-  between two stops. Trips use it three ways (`services/trip/trip-timetable.ts`): `estimateAlights`
+  between two stops. Trips use it four ways (`services/trip/trip-timetable.ts`): `estimateAlights`
   gives a vehicle CTA has not timed at the alight stop an about time from the nearest scheduled ride
   (within 30 min), `serviceEnd` and `lastRideSentence` say when the last ride that reaches the alight
-  stop leaves tonight, and `planAhead` chains the legs for Plan for later (`trip-ahead/`, a dialog
+  stop leaves tonight, `withTimetable` adds the scheduled rides more than `AFTER_LIVE_MS` past the last
+  live vehicle as options marked `timetable`, so a leg nothing live can make is planned on one
+  (`fromTimetable` on the timeline: no countdown, no I'll take, never followed by id, labelled scheduled
+  until a live one can be made), and `planAhead` chains the legs for Plan for later (`trip-ahead/`, a dialog
   with a Leave at time). Ride inputs are rounded (ten minutes, the quarter hour) so a clock tick does
   not refetch.
 Times come back as absolute instants, so the app does no time zone maths. A failed or unknown answer

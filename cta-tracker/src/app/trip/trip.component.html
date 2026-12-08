@@ -9,7 +9,7 @@
     @if (story(); as story) {
       @if (arrivalClock()) {
         <p class="hero-arrive">
-          <span class="hero-label">{{ story.done ? 'Arrived' : 'Arrive' }}</span>
+          <span class="hero-label">{{ story.done ? 'Arrived' : arrivalScheduled() ? 'Scheduled arrival' : 'Arrive' }}</span>
           <span class="hero-time">{{ arrivalClock() }}</span>
         </p>
       }
@@ -164,13 +164,19 @@
               } @else if (l.alightEstimated) {
                 <p class="ride-note">Its time at {{ l.leg.alightName }} is from CTA's timetable, as it is not tracked that far yet.</p>
               }
-              <button class="board-button" (click)="board(l.index, l.plan.vehicleId!)">
-                {{ l.boardNow ? "I'm on the" : "I'll take the" }} {{ l.boardClock }}
-              </button>
+              @if (l.plan.fromTimetable) {
+                <p class="ride-note">{{ l.scheduledNote }}</p>
+              } @else {
+                <button class="board-button" (click)="board(l.index, l.plan.vehicleId!)">
+                  {{ l.boardNow ? "I'm on the" : "I'll take the" }} {{ l.boardClock }}
+                </button>
+              }
             } @else if (l.loading) {
               <p class="ride-note">Asking CTA</p>
             } @else if (l.failed) {
               <p class="ride-note">Could not reach CTA. Trying again every 30 seconds.</p>
+            } @else if (l.plan.fromTimetable) {
+              <p class="ride-note">{{ l.scheduledNote }}</p>
             } @else if (l.plan.boardable || l.first) {
               <p class="ride-note">Nothing listed right now.</p>
             } @else if (l.listed) {

@@ -42,6 +42,7 @@ describe('tripTimeline before boarding', () => {
     const line = tripTimeline(2, [firstLeg, secondLeg], walks, null, null, T0, 'b2');
     expect(line.legs[0].vehicleId).toBe('b2');
     // Off at 21, ready at 23: r3 at 26 is likely.
+    // Off at 22, walk 2: ready at 24, so r3 at 26 is the connection.
     expect(line.legs[1].vehicleId).toBe('r3');
     expect(line.legs[1].connection?.confidence).toBe('likely');
     expect(line.arrivalEpochMs).toBe(T0 + 39 * MIN);
@@ -65,6 +66,28 @@ describe('tripTimeline before boarding', () => {
     expect(line.legs[2].vehicleId).toBe('c2');
     expect(line.legs[2].connection).toEqual({ marginMinutes: 2, confidence: 'tight' });
     expect(line.arrivalEpochMs).toBe(T0 + 50 * MIN);
+  });
+
+  it('plans a connection on the timetable when nothing live can be made, and live wins once it can', () => {
+    const scheduled = option('timetable-x', 40, 55, { status: 'scheduled', scheduled: true, timetable: true });
+    const thirdLive = [option('c1', 34, 45)];
+    const line = tripTimeline(3, [firstLeg, secondLeg, [...thirdLive, scheduled]], [2, 3], null, null, T0);
+    // Ready at 36: c1 at 34 is gone, so the scheduled ride at 40 is the plan, never more than tight.
+    expect(line.legs[2].vehicleId).toBe('timetable-x');
+    expect(line.legs[2].fromTimetable).toBe(true);
+    expect(line.legs[2].connection).toEqual({ marginMinutes: 4, confidence: 'tight' });
+    expect(line.arrivalEpochMs).toBe(T0 + 55 * MIN);
+    const live = tripTimeline(3, [firstLeg, secondLeg, [option('c2', 38, 50), scheduled]], [2, 3], null, null, T0);
+    expect(live.legs[2].vehicleId).toBe('c2');
+    expect(live.legs[2].fromTimetable).toBe(false);
+  });
+
+  it('plans the first ride on the timetable when nothing is live there', () => {
+    const scheduled = option('timetable-y', 10, 22, { status: 'scheduled', scheduled: true, timetable: true });
+    const line = tripTimeline(2, [[scheduled], secondLeg], walks, null, null, T0);
+    expect(line.legs[0].fromTimetable).toBe(true);
+    // Off at 22, walk 2: ready at 24, so r3 at 26 is the connection.
+    expect(line.legs[1].vehicleId).toBe('r3');
   });
 
   it('times a one-leg trip by the ride itself', () => {
@@ -98,6 +121,7 @@ describe('tripTimeline on the way', () => {
   it('follows the connection the rider tapped once they are off', () => {
     const ride = { tripId: 't', legIndex: 0, vehicleId: 'b1', startedAt: T0, alightedAt: T0 + 14 * MIN };
     const line = tripTimeline(2, [firstLeg, secondLeg], walks, ride, null, T0 + 14 * MIN, 'r3');
+    // Off at 22, walk 2: ready at 24, so r3 at 26 is the connection.
     expect(line.legs[1].vehicleId).toBe('r3');
     expect(line.legs[1].connection).toEqual({ marginMinutes: 10, confidence: 'likely' });
     expect(line.arrivalEpochMs).toBe(T0 + 39 * MIN);
@@ -129,6 +153,7 @@ describe('tripTimeline while waiting at the stop', () => {
     expect(line.legs[0].vehicleId).toBe('b2');
     expect(line.legs[0].boardable).toBe(true);
     // Off at 21, ready at 23: r3 at 26 is the first with a minute spare.
+    // Off at 22, walk 2: ready at 24, so r3 at 26 is the connection.
     expect(line.legs[1].vehicleId).toBe('r3');
     expect(line.arrivalEpochMs).toBe(T0 + 39 * MIN);
   });
