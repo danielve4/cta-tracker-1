@@ -78,7 +78,8 @@ export class TripBuilderComponent {
       const trip = id ? this.favoritesService.getTrip(id) : undefined;
       if (trip) {
         this.editing.set(trip);
-        this.typedName.set(trip.name);
+        // A name the rider never changed keeps following the stops, so a changed trip is renamed with them.
+        this.typedName.set(trip.name === defaultTripName(trip.legs) ? null : trip.name);
         this.rides.set(trip.legs.slice(0, MAX_TRIP_LEGS).map((leg, i) => ({
           start: {
             mode: leg.mode, route: leg.route, direction: leg.direction,
