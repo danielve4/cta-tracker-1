@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BusService } from '../services/bus.service';
 import { ClockService } from '../services/clock.service';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
@@ -14,10 +14,14 @@ import {
 } from '../services/bus-follow-fallback';
 import { BustimeResponse, Prd } from '../busResponse';
 import { TimeuntilPipe } from '../timeuntil.pipe';
+import { FollowDestination, FollowDestinationComponent } from '../follow-destination/follow-destination.component';
+import { DestinationOption } from '../services/destination-search';
+import { StopAhead, destinationState, notFoundWords, stopsAhead } from '../services/follow-number';
 
 interface BusPredictionDisplay extends Prd {
   apiArrivalTime: string;
   distance: string;
+  arrivalEpochMs: number;
   /** What CTA changed at this stop (canceled, drop-off only, short trip...), or null. */
   change: BusChange | null;
 }
@@ -27,10 +31,11 @@ interface BusPredictionDisplay extends Prd {
   templateUrl: './follow-vehicle.component.html',
   styleUrls: ['./follow-vehicle.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TimeuntilPipe, RouterLink]
+  imports: [TimeuntilPipe, RouterLink, FollowDestinationComponent]
 })
 export class FollowVehicleComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly busService = inject(BusService);
   private readonly clock = inject(ClockService);
   protected readonly prefs = inject(DisplayPreferencesService);
@@ -45,6 +50,8 @@ export class FollowVehicleComponent {
     { initialValue: this.activatedRoute.snapshot.queryParamMap });
   vehicleId = computed(() => +(this.routeParams().get('vehicleId') ?? 0));
   fromStopId = computed(() => this.queryParams().get('from') ?? '');
+  /** The stop picked as the destination, kept in the address so a reload keeps it. */
+  destinationId = computed(() => this.queryParams().get('to') ?? '');
 
   // What the link from the arrivals screen says about the bus, for the header and the fallback.
   private readonly linkRoute = computed(() => this.queryParams().get('rt') ?? '');
@@ -79,11 +86,12 @@ export class FollowVehicleComponent {
   /** The stop the window is built around: the rider's stop, else where the bus was last seen. */
   private readonly anchorStop = computed(() => this.fromStopId() || (this.lastKnown()?.stpid ?? ''));
 
-  // Saved on the phone and refreshed once a day, like the stop lists; asked for only when needed.
+  // Saved on the phone and refreshed once a day, like the stop lists. Asked for once the route is
+  // known: the fallback needs it, and so does the destination list, for stops past what CTA times.
   private readonly patternsResource = rxResource({
     params: () => {
       const route = this.route();
-      return this.followMissing() && route && this.routeDirection() && this.anchorStop() ? { route } : undefined;
+      return route && this.routeDirection() ? { route } : undefined;
     },
     stream: ({ params }) => this.busService.patterns(params.route)
   });
@@ -132,9 +140,78 @@ export class FollowVehicleComponent {
     }));
   });
 
+  // ── Destination: a stop on the way, from the bus's next stop to the end of its route ──
+
+  /** The route's stops in order (the whole pattern that serves the bus's next stop). */
+  private readonly routeOrder = computed<StopAhead[]>(() => {
+    const next = this.predictions()?.[0]?.stpid ?? this.busNextStop();
+    if (!next) {
+      return [];
+    }
+    const stops = patternStops(this.patternsResource.hasValue() ? this.patternsResource.value() : null,
+      this.direction(), String(next));
+    return stops.map(stop => ({ id: stop.stpid, name: stop.stpnm }));
+  });
+
+  private readonly listedStops = computed<StopAhead[]>(() =>
+    (this.predictions() ?? []).map(p => ({ id: String(p.stpid), name: p.stpnm })));
+
+  destinationOptions = computed<DestinationOption[]>(() => {
+    const predictions = this.predictions() ?? [];
+    return stopsAhead(this.listedStops(), this.routeOrder()).map(stop => {
+      const row = predictions.find(p => String(p.stpid) === stop.id);
+      return { ...stop, detail: this.clockAt(row) };
+    });
+  });
+
+  /** The last name seen for the destination, so it can still be named once the bus is past it. */
+  private readonly destinationName = signal('');
+
+  destination = computed<FollowDestination | null>(() => {
+    const id = this.destinationId();
+    if (!id) {
+      return null;
+    }
+    const predictions = this.predictions() ?? [];
+    // The fallback lists only up to ten stops, so its list is no guide to what the bus has passed
+    // either; the route's order decides both ways.
+    const state = destinationState(id, this.listedStops().map(stop => stop.id),
+      this.routeOrder().map(stop => stop.id), false);
+    const row = state.kind === 'timed' ? predictions[state.index] : undefined;
+    const name = row?.stpnm || this.routeOrder().find(stop => stop.id === id)?.name || this.destinationName() || 'your stop';
+    return {
+      name, state,
+      countdown: row?.prdctdn,
+      clock: this.clockAt(row)
+    };
+  });
+
+  /** A row's arrival as a clock time. CTA's "DUE" has no minute count, so it is the latest answer's time. */
+  private clockAt(row: BusPredictionDisplay | undefined): string | undefined {
+    if (!row) {
+      return undefined;
+    }
+    if (!isNaN(row.arrivalEpochMs)) {
+      return formatClockTime(row.arrivalEpochMs);
+    }
+    return row.prdctdn === 'DUE' ? formatClockTime(this.lastRefreshed()?.getTime() ?? Date.now()) : undefined;
+  }
+
+  /** Keeps the pick in the address (replacing this entry, so Back still leaves the screen). */
+  pickDestination(id: string | null): void {
+    this.destinationName.set(this.destinationOptions().find(option => option.id === id)?.name ?? '');
+    this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams: { to: id || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  }
+
   routeNumber = computed(() => this.predictions()?.[0]?.rt || this.route());
   direction = computed(() => this.predictions()?.[0]?.rtdir || this.routeDirection());
-  destination = computed(() => this.predictions()?.[0]?.des || this.linkDestination() || this.lastKnown()?.des || '');
+  /** Where the bus is running to, its headsign. */
+  routeDestination = computed(() => this.predictions()?.[0]?.des || this.linkDestination() || this.lastKnown()?.des || '');
 
   /** Still working out the fallback: waiting on the route's stops or on their arrivals. */
   lookingElsewhere = computed(() => this.followMissing() && !this.usingFallback()
@@ -149,6 +226,10 @@ export class FollowVehicleComponent {
       return null;
     }
     const bus = `bus #${this.vehicleId()}`;
+    if (!this.route()) {
+      // Typed in, never seen: most likely the number is not one in service.
+      return notFoundWords('bus', String(this.vehicleId()));
+    }
     return this.window().length
       ? `CTA is not sharing where ${bus} is right now, and it is not listed at the ${this.window().length} stops checked along its route.`
       : `CTA is not sharing where ${bus} is right now.`;

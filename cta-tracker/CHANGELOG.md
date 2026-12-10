@@ -4,6 +4,12 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.19.0 (2026-12-10)
+- Follow a bus or train by its number, from the new Follow by Number box on Routes. For a bus, type the four-digit number painted on it. For a train, type its run number, the three digits in a small window at the front of the first car.
+- CTA only shares a train's run number, not the four-digit car numbers on the side of each car. If a number like that is typed, the app says so and where to find the run number instead.
+- On a bus or train you are following, Destination picks a stop or station ahead. The screen then shows when it gets there, the clock time and how many stops come before it, and marks that row in the list.
+- A bus is timed by CTA only about half an hour ahead, so a stop further along shows how many stops away it is until its time comes in. Once the bus or train has gone past the stop, the screen says so.
+
 ## 1.18.0 (2026-12-07)
 - Trips: save a ride and the connection after it as one favorite, such as the 77 bus to Kimball and then the Blue Line to Monroe. Start one from Favorites with Plan a trip.
 - In Favorites, trips are listed under their own heading, each with a small route line in its colours and what it rides under the name. Edit reorders and deletes trips the same way it does stops.

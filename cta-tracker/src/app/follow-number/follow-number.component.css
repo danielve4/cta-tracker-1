@@ -1,0 +1,66 @@
+/* Lives in the Routes grid between the train lines and the bus routes, so it spans all four columns. */
+:host { display: block; grid-column: 1 / -1; margin-bottom: 20px; }
+
+.follow-form {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Bus or Train: two halves of one pill, the picked one filled. */
+.kinds {
+  display: flex;
+  flex-shrink: 0;
+  height: 52px;
+  padding: 3px;
+  border-radius: 16px;
+  background: var(--glass-input-bg);
+  border: 1px solid var(--glass-input-border);
+}
+.kind {
+  /* The global input/button rule makes every button a full-width 56px bar. */
+  width: auto;
+  height: 100%;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--duration-short) var(--ease-standard),
+              color var(--duration-short) var(--ease-standard);
+}
+.kind[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  color: var(--text-primary);
+}
+.kind:focus-visible, .go:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+
+.number-field { flex: 1; min-width: 0; margin-bottom: 0; }
+.number-input { font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+
+.go {
+  flex-shrink: 0;
+  width: auto;
+  height: 52px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform var(--duration-short) var(--ease-standard), opacity var(--duration-short) var(--ease-standard);
+}
+.go:active { transform: scale(0.96); }
+.go:disabled { opacity: 0.4; cursor: default; transform: none; }
+
+.hint {
+  margin: 8px 4px 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.hint.warn { color: var(--text-primary); font-weight: 600; }

@@ -1,0 +1,33 @@
+<div class="destination-row">
+  @if (options().length || selectedId()) {
+    <app-destination-picker [options]="options()" [selectedId]="selectedId()" [chipText]="chipText()"
+                            [noun]="noun()" (picked)="picked.emit($event)" />
+  }
+</div>
+@if (destination(); as destination) {
+  <section class="destination" role="status" [attr.aria-label]="'Arriving at ' + destination.name">
+    <p class="where">{{ destination.name }}</p>
+    @switch (destination.state.kind) {
+      @case ('timed') {
+        <p class="when">
+          @if (minutes()) {
+            <span class="count">{{ minutes() }}</span><span class="unit">min</span>
+          } @else {
+            <span class="count">Due</span>
+          }
+          <span class="clock">{{ destination.clock }}</span>
+        </p>
+        <p class="note">{{ stopsWords() }}</p>
+      }
+      @case ('untimed') {
+        <p class="note">{{ stopsWords() }}. CTA times a bus about half an hour ahead, so the time here shows once it gets closer.</p>
+      }
+      @case ('passed') {
+        <p class="note">This {{ vehicle() }} has gone past {{ destination.name }}.</p>
+      }
+      @default {
+        <p class="note">Looking for {{ destination.name }} along the way.</p>
+      }
+    }
+  </section>
+}
