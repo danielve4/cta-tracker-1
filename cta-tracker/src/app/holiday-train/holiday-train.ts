@@ -11,6 +11,7 @@ import { BustimeResponse, Prd } from '../busResponse';
 import { Favorite } from '../services/Favorite';
 import { trainRouteCode } from '../services/follow-stop-link';
 import { parseBusTime, parseTrainTime } from '../services/arrival-time';
+import { lineSequence } from '../services/line-sequence';
 import { shortStationName } from '../train-arrivals/destination-eta';
 
 export const HOLIDAY_TRAIN_RUN = '1225';
@@ -121,11 +122,14 @@ export function previousStation(
   routeCode: string,
   upcoming: string[]
 ): StationRef | null {
-  const sequence = data?.stopSequences?.[TRAIN_ROUTE_ID_TO_LINE_NAME[routeCode]]?.stops;
-  if (!data || !sequence || upcoming.length < 2) {
+  if (!data || upcoming.length < 2) {
     return null;
   }
   const [next, after] = upcoming;
+  const sequence = lineSequence(data, routeCode, next, after);
+  if (!sequence) {
+    return null;
+  }
   for (let i = 0; i < sequence.length; i++) {
     if (sequence[i] !== next) {
       continue;

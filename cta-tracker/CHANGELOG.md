@@ -4,6 +4,11 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.20.0 (2026-12-10)
+- Stops and Stations lists can be put in route order or A to Z, and Reverse flips either one. Your choice is remembered and used on every route and line.
+- Bus stops in route order follow the order the bus reaches them, not CTA's alphabetical list.
+- Trips and the Holiday Train count stops along the right branch of the Green Line, once the line's stations list every branch and express stop.
+
 ## 1.19.0 (2026-12-10)
 - Follow a bus or train by its number, from the new Follow by Number box on Routes. For a bus, type the four-digit number painted on it. For a train, type its run number, the three digits in a small window at the front of the first car.
 - CTA only shares a train's run number, not the four-digit car numbers on the side of each car. If a number like that is typed, the app says so and where to find the run number instead.

@@ -6,6 +6,7 @@ import {
   parseArrivalsLayout, parseColumnStyle, parseSwappedLines
 } from './arrivals-layout';
 import { ARRIVALS_ALERT_STYLE_KEY, AlertStyle, DEFAULT_ALERT_STYLE, parseAlertStyle } from './alerts/alert-styles';
+import { DEFAULT_STOP_ORDER, STOP_LIST_ORDER_KEY, StopOrder, parseStopOrder } from './stop-order';
 
 export const SHOW_API_TIMESTAMP_KEY = 'show-api-timestamp';
 export const SHOW_DISTANCE_KEY = 'show-distance';
@@ -13,8 +14,8 @@ export const SHOW_DISTANCE_KEY = 'show-distance';
 export const SHOW_ART_KEY = 'arrivals-art';
 /** Whether the Line Status page (GTFS Realtime, beta) is offered. Off unless the rider turned it on. */
 export const SHOW_LINE_STATUS_KEY = 'line-status-page';
-export { TRAIN_ARRIVALS_LAYOUT_KEY, TRAIN_ARRIVALS_COLUMN_STYLE_KEY, TRAIN_ARRIVALS_SWAPPED_LINES_KEY, ARRIVALS_ALERT_STYLE_KEY };
-export type { ArrivalsLayout, ColumnStyle, AlertStyle };
+export { TRAIN_ARRIVALS_LAYOUT_KEY, TRAIN_ARRIVALS_COLUMN_STYLE_KEY, TRAIN_ARRIVALS_SWAPPED_LINES_KEY, ARRIVALS_ALERT_STYLE_KEY, STOP_LIST_ORDER_KEY };
+export type { ArrivalsLayout, ColumnStyle, AlertStyle, StopOrder };
 
 @Injectable({ providedIn: 'root' })
 export class DisplayPreferencesService {
@@ -31,6 +32,8 @@ export class DisplayPreferencesService {
   readonly swappedLines = signal<ReadonlySet<string>>(this.loadSwappedLines());
   /** How both arrivals screens draw service alerts. */
   readonly alertStyle = signal<AlertStyle>(this.loadAlertStyle());
+  /** How the Stops and Stations lists are ordered; one choice for both. */
+  readonly stopOrder = signal<StopOrder>(this.loadStopOrder());
 
   setShowApiTimestamp(show: boolean): void {
     this.showApiTimestamp.set(show);
@@ -73,6 +76,11 @@ export class DisplayPreferencesService {
   setAlertStyle(style: AlertStyle): void {
     this.alertStyle.set(style);
     this.storeString(ARRIVALS_ALERT_STYLE_KEY, style);
+  }
+
+  setStopOrder(order: StopOrder): void {
+    this.stopOrder.set(order);
+    this.storeString(STOP_LIST_ORDER_KEY, JSON.stringify(order));
   }
 
   isLineSwapped(route: string): boolean {
@@ -134,6 +142,13 @@ export class DisplayPreferencesService {
       return DEFAULT_ALERT_STYLE;
     }
     return parseAlertStyle(localStorage.getItem(ARRIVALS_ALERT_STYLE_KEY));
+  }
+
+  private loadStopOrder(): StopOrder {
+    if (!this.isBrowser) {
+      return DEFAULT_STOP_ORDER;
+    }
+    return parseStopOrder(localStorage.getItem(STOP_LIST_ORDER_KEY));
   }
 
   private loadSwappedLines(): ReadonlySet<string> {
