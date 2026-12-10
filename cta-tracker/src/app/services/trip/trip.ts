@@ -340,6 +340,22 @@ export function waitingOption(ride: ActiveRide, options: readonly LegOption[]): 
   };
 }
 
+/**
+ * A ride the rider has marked as begun, though the vehicle is further off than this from the boarding
+ * stop, is not under way: following it shows the stop still ahead. Wider than BOARD_NOW_MS so a
+ * prediction a refresh behind never undoes a ride that has just begun.
+ */
+export const NOT_AT_STOP_MS = 2 * 60_000;
+
+/**
+ * When following the ridden vehicle shows it still to reach the boarding stop, the time it is due
+ * there, so the ride goes back to waiting for it; null when it is there or past it.
+ */
+export function stillToBoard(progress: RideProgress | null, now: number): number | null {
+  const at = progress?.boardEpochMs;
+  return at !== undefined && Number.isFinite(at) && at - now > NOT_AT_STOP_MS ? at : null;
+}
+
 /** A ride older than this is over, whatever it says. */
 export const RIDE_EXPIRY_MS = 3 * 60 * 60 * 1000;
 
@@ -367,6 +383,11 @@ export interface RideProgress {
   alightEpochMs: number;
   /** The stop the vehicle is heading to next, when following it says. */
   nextStop?: string;
+  /**
+   * Set when following the vehicle shows it has yet to reach the boarding stop: when it is due there.
+   * stopsLeft then counts from the boarding stop.
+   */
+  boardEpochMs?: number;
 }
 
 // ── Wording ──
@@ -530,13 +551,15 @@ export function tripStory(
       lines: [], arrivalEpochMs: NaN, done: false, nextLeg
     };
   }
+  // On the last ride the time off is the arrival, which the trip already shows twice, and the ride
+  // shows its stops left: nothing to add.
+  if (last) {
+    return { lead: '', lines: [], arrivalEpochMs: progress.alightEpochMs, done: false, nextLeg };
+  }
   const at = formatClockTime(progress.alightEpochMs);
   const lead = progress.stopsLeft === null
     ? `Off at ${leg.alightName} at ${at}.`
     : `Off at ${leg.alightName} in ${stopsWord(progress.stopsLeft)}, ${at}.`;
-  if (last) {
-    return { lead, lines: [], arrivalEpochMs: progress.alightEpochMs, done: false, nextLeg };
-  }
   const ready = progress.alightEpochMs + (walks[r] ?? 0) * 60_000;
   const rest = chainSentences(trip, r + 1, ready, legOptions, walks);
   return {

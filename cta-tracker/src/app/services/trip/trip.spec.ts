@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LegOption, Trip, TripLeg, clampWalk, connectionSentence, defaultTripName, isTrip, newTripId,
   noConnectionSentence, pickConnection, planFrom, plansForFirstLeg, readActiveRide, routeLabel, tripRoutes,
-  splitFavorites, transferWalk, walkMinutesFor, withWalk, RIDE_EXPIRY_MS, boardsNow, samePass, waitIsOver, waitingOption
+  splitFavorites, transferWalk, walkMinutesFor, withWalk, RIDE_EXPIRY_MS, boardsNow, samePass, waitIsOver, waitingOption, stillToBoard, NOT_AT_STOP_MS
 } from './trip';
 
 const MIN = 60_000;
@@ -220,6 +220,14 @@ describe('the story at the top', () => {
     expect(done.lead).toBe('You made it to Clark/Lake, 9:30 PM.');
   });
 
+  it('on the last ride: no lead, since the arrival and the stops left already show', async () => {
+    const { tripStory } = await import('./trip');
+    const riding = { tripId: 't1', legIndex: 1, vehicleId: '401', startedAt: T0 };
+    const story = tripStory(trip, options, [3], riding, { stopsLeft: 11, alightEpochMs: T0 + 30 * MIN }, T0);
+    expect(story.lead).toBe('');
+    expect(story.arrivalEpochMs).toBe(T0 + 30 * MIN);
+  });
+
   it('says when nothing listed reaches the alight stop', async () => {
     const { tripStory } = await import('./trip');
     expect(tripStory(trip, [[], []], [3], null, null, T0).lead)
@@ -245,6 +253,15 @@ describe('the story at the top', () => {
 });
 
 describe('waiting for a vehicle', () => {
+  it('goes back to waiting when following the vehicle shows the boarding stop still ahead', () => {
+    // Dani on Dec 9: run 227 marked as ridden at California while it was still at Irving Park.
+    expect(stillToBoard({ stopsLeft: 8, alightEpochMs: T0 + 30 * MIN, boardEpochMs: T0 + 9 * MIN }, T0)).toBe(T0 + 9 * MIN);
+    // At the stop or about to be: a ride that has just begun stays begun.
+    expect(stillToBoard({ stopsLeft: 8, alightEpochMs: T0 + 30 * MIN, boardEpochMs: T0 + NOT_AT_STOP_MS }, T0)).toBeNull();
+    expect(stillToBoard({ stopsLeft: 8, alightEpochMs: T0 + 30 * MIN }, T0)).toBeNull();
+    expect(stillToBoard(null, T0)).toBeNull();
+  });
+
   it('boards now only when the vehicle is due or about a minute out', () => {
     expect(boardsNow(option('a', 9, 20), T0)).toBe(false);
     expect(boardsNow(option('a', 1, 20), T0)).toBe(true);

@@ -83,11 +83,18 @@ export function busRideProgress(
     return null;
   }
   const alightEpochMs = busArrivalTimes(list[index], receivedAt, now).arrivalEpochMs;
-  return {
+  const progress: RideProgress = {
     stopsLeft: index + 1,
     alightEpochMs: Number.isFinite(alightEpochMs) ? alightEpochMs : receivedAt,
     nextStop: list[0].stpnm || undefined
   };
+  // Still to reach the boarding stop: the rider cannot be on it yet.
+  const boardIndex = list.findIndex(prd => String(prd.stpid) === leg.boardId);
+  if (boardIndex >= 0 && boardIndex < index) {
+    progress.stopsLeft = index - boardIndex;
+    progress.boardEpochMs = busArrivalTimes(list[boardIndex], receivedAt, now).arrivalEpochMs;
+  }
+  return progress;
 }
 
 // ── Trains ──
@@ -182,9 +189,18 @@ export function trainRideProgress(
     return null;
   }
   const alightEpochMs = trainEpoch(etas[index], response, receivedAt);
-  return Number.isFinite(alightEpochMs)
-    ? { stopsLeft: index + 1, alightEpochMs, nextStop: etas[0].staNm || undefined }
-    : null;
+  if (!Number.isFinite(alightEpochMs)) {
+    return null;
+  }
+  const progress: RideProgress = { stopsLeft: index + 1, alightEpochMs, nextStop: etas[0].staNm || undefined };
+  // Still to reach the boarding station: the rider cannot be on it yet. A Loop run may list a station
+  // twice, so only a listing before the alight station counts.
+  const boardIndex = etas.findIndex(eta => eta.staId === leg.boardId);
+  if (boardIndex >= 0 && boardIndex < index) {
+    progress.stopsLeft = index - boardIndex;
+    progress.boardEpochMs = trainEpoch(etas[boardIndex], response, receivedAt);
+  }
+  return progress;
 }
 
 /**
