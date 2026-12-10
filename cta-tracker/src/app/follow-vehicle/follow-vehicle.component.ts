@@ -160,7 +160,7 @@ export class FollowVehicleComponent {
     const predictions = this.predictions() ?? [];
     return stopsAhead(this.listedStops(), this.routeOrder()).map(stop => {
       const row = predictions.find(p => String(p.stpid) === stop.id);
-      return { ...stop, detail: row && !isNaN(row.arrivalEpochMs) ? formatClockTime(row.arrivalEpochMs) : undefined };
+      return { ...stop, detail: this.clockAt(row) };
     });
   });
 
@@ -182,9 +182,20 @@ export class FollowVehicleComponent {
     return {
       name, state,
       countdown: row?.prdctdn,
-      clock: row && !isNaN(row.arrivalEpochMs) ? formatClockTime(row.arrivalEpochMs) : undefined
+      clock: this.clockAt(row)
     };
   });
+
+  /** A row's arrival as a clock time. CTA's "DUE" has no minute count, so it is the latest answer's time. */
+  private clockAt(row: BusPredictionDisplay | undefined): string | undefined {
+    if (!row) {
+      return undefined;
+    }
+    if (!isNaN(row.arrivalEpochMs)) {
+      return formatClockTime(row.arrivalEpochMs);
+    }
+    return row.prdctdn === 'DUE' ? formatClockTime(this.lastRefreshed()?.getTime() ?? Date.now()) : undefined;
+  }
 
   /** Keeps the pick in the address (replacing this entry, so Back still leaves the screen). */
   pickDestination(id: string | null): void {
