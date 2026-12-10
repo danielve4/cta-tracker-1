@@ -4,9 +4,12 @@
   }
   Bus #{{ vehicleId() }} {{ direction() }}
 </h2>
-@if (destination()) {
-  <p class="cols-4 subheader">To {{ destination() }}</p>
+@if (routeDestination()) {
+  <p class="cols-4 subheader">Toward {{ routeDestination() }}</p>
 }
+<app-follow-destination class="cols-4" noun="stop" vehicle="bus"
+                        [options]="destinationOptions()" [selectedId]="destinationId() || null"
+                        [destination]="destination()" (picked)="pickDestination($event)" />
 @if (usingFallback()) {
   <p class="cols-4 fallback-note" role="status">
     CTA stopped answering for this bus by its number, so these times come from the arrivals at up to
@@ -28,7 +31,8 @@
     }
     @if (predictions(); as predictions) {
       @for (prediction of predictions; track prediction.stpid) {
-        <li class="a-prediction" [class.loading]="refreshing()" [class.from-stop]="prediction.stpid === fromStopId()">
+        <li class="a-prediction" [class.loading]="refreshing()" [class.from-stop]="prediction.stpid === fromStopId()"
+            [class.to-stop]="'' + prediction.stpid === destinationId()">
           <a class="prediction-row" [routerLink]="stopCommands(prediction)">
             <div class="prediction-left">
               <span class="stop-name">{{ prediction.stpnm }}</span>

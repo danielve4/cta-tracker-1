@@ -2,7 +2,12 @@
   <span class="route-badge" [style.backgroundColor]="lineColor()">{{ routeName() }}</span>
   Run #{{ runNumber() }}
 </h2>
-<p class="cols-4 subheader">To {{ destination() }}</p>
+@if (routeDestination()) {
+  <p class="cols-4 subheader">Toward {{ routeDestination() }}</p>
+}
+<app-follow-destination class="cols-4" noun="station" vehicle="train"
+                        [options]="destinationOptions()" [selectedId]="destinationId() || null"
+                        [destination]="destination()" (picked)="pickDestination($event)" />
 <ul class="cols-4 predictions-list">
   @defer (on idle) {
     @if (errorMsg(); as errorMsg) {
@@ -10,7 +15,8 @@
     }
     @if (predictions(); as predictions) {
       @for (prediction of predictions; track prediction.stpId) {
-        <li class="a-prediction" [class.loading]="refreshing()" [class.from-stop]="prediction.staId === fromStationId()">
+        <li class="a-prediction" [class.loading]="refreshing()" [class.from-stop]="prediction.staId === fromStationId()"
+            [class.to-stop]="prediction.staId === destinationId()">
           <a class="prediction-row" [routerLink]="stopCommands(prediction)">
             <div class="prediction-left">
               <span class="stop-name">{{ prediction.staNm }}</span>
