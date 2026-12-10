@@ -78,6 +78,8 @@ cta-tracker-1/
 │   │   │   ├── art-plate/        # The stop's artwork: a framed picture hung beside the stop's name, and its gallery view
 │   │   │   ├── arrivals-gallery.css # The gallery look both arrivals screens share: painted wall, stop lettering, linen sheets
 │   │   │   ├── follow-vehicle/   # Individual vehicle tracking
+│   │   │   ├── follow-number/    # Follow by Number on Routes: a bus or train by the number on it
+│   │   │   ├── follow-destination/ # The Destination chip and arrival line on the two follow screens
 │   │   │   ├── stacked-headway/  # The Stacked layout: Headway panels one above the other, buses and trains
 │   │   │   ├── destination-picker/ # The Destination chip and its searchable list, shared by bus and train arrivals
 │   │   │   ├── stop-order/       # Route order, A to Z and Reverse chips on the Stops and Stations lists
@@ -360,6 +362,29 @@ keeps only this bus (`services/bus-follow-fallback.ts`, Angular-free, unit-teste
   not find, and while the fallback is in use a note says the stops are limited and when CTA last
   heard from the bus (the newest `tmstmp`).
 - Following by id is still asked first on every refresh, so the screen goes back to it on its own.
+
+### Follow by number, and a destination on the follow screens
+
+Routes has a Follow by Number box (`follow-number/`): Bus or Train, a number, Follow. What each
+number is was checked against CTA's feeds in December 2026, and the rules are Angular-free and
+unit-tested in `services/follow-number.ts`:
+- A bus's fleet number, painted on the bus, is Bus Tracker's `vid`, so it opens `/follow/:vid` as typed
+  (leading zeros dropped).
+- A train is followed by its run number, the three digits in the small window at the front of the
+  first car. Train Tracker wants all three (Green Line run `015` is "not found" as `15`), so
+  `readVehicleNumber` pads it. The four-digit car numbers on each car's side are in no CTA feed: GTFS
+  Realtime labels trains by run too ("Red Line #828"). A four-digit train number other than the
+  Holiday Train's 1225 gets a hint on the form, and errCd 501 on the follow screen says where the run
+  number is (`notFoundWords`). A bus number CTA has never answered for gets the same kind of line.
+
+Both follow screens carry a Destination chip (`follow-destination/`, wrapping `destination-picker`).
+The pick lives in the address as `?to=` (a `stpid` or a station `mapid`), replaced in place so Back
+still leaves the screen. `destinationState` says where it stands: timed (its row, the countdown, the
+clock time and the stops before it), untimed (a bus stop past the half hour or so Bus Tracker times
+ahead, counted along the route's pattern), passed, or unknown. Train Tracker lists a train's stations
+to its terminal, so a station it no longer lists is behind it; a bus needs `BusService.patterns`
+(the saved copy, now read whenever the route is known, not only for the fallback) to tell a stop
+further on from one it has passed. The destination's row is marked by its left edge (`.to-stop`).
 
 ### Scheduled buses (when nothing is live)
 
@@ -876,7 +901,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/follow-number.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and

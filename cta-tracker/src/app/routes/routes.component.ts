@@ -6,13 +6,14 @@ import { BustimeResponse, Route, Error } from '../busResponse';
 import { CTALine } from '../trainResponse';
 import { SuggestedStopComponent } from '../suggested-stop/suggested-stop.component';
 import { HolidayTrainCardComponent } from '../holiday-train/holiday-train-card.component';
+import { FollowNumberComponent } from '../follow-number/follow-number.component';
 
 @Component({
   selector: 'app-routes',
   templateUrl: './routes.component.html',
   styleUrls: ['./routes.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, SuggestedStopComponent, HolidayTrainCardComponent]
+  imports: [RouterLink, SuggestedStopComponent, HolidayTrainCardComponent, FollowNumberComponent]
 })
 export class RoutesComponent {
   private readonly busService = inject(BusService);

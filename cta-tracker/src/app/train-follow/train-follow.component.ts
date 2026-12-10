@@ -1,7 +1,7 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TrainService } from '../services/train.service';
 import { ClockService } from '../services/clock.service';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
@@ -10,11 +10,15 @@ import { trainDistanceLabel } from '../services/distance';
 import { trainStationCommands } from '../services/follow-stop-link';
 import { TrainApiResponse, TrainEta, TRAIN_LINE_CSS_MAP } from '../trainResponse';
 import { TimeuntilPipe } from '../timeuntil.pipe';
+import { FollowDestination, FollowDestinationComponent } from '../follow-destination/follow-destination.component';
+import { DestinationOption } from '../services/destination-search';
+import { destinationState, notFoundWords, stopsAhead } from '../services/follow-number';
 
 interface TrainStopDisplay extends TrainEta {
   countdown: string;
   apiArrivalTime: string;
   distance: string;
+  arrivalEpochMs: number;
 }
 
 @Component({
@@ -22,10 +26,11 @@ interface TrainStopDisplay extends TrainEta {
   templateUrl: './train-follow.component.html',
   styleUrls: ['./train-follow.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TimeuntilPipe, RouterLink]
+  imports: [TimeuntilPipe, RouterLink, FollowDestinationComponent]
 })
 export class TrainFollowComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly trainService = inject(TrainService);
   private readonly clock = inject(ClockService);
   protected readonly prefs = inject(DisplayPreferencesService);
@@ -41,6 +46,8 @@ export class TrainFollowComponent {
   runNumber = computed(() => this.routeParams().get('runNumber') ?? '');
   fromStationId = computed(() => this.queryParams().get('from') ?? '');
   private readonly routeCode = computed(() => this.queryParams().get('rt') ?? '');
+  /** The station picked as the destination, kept in the address so a reload keeps it. */
+  destinationId = computed(() => this.queryParams().get('to') ?? '');
 
   private readonly followResource = httpResource<TrainApiResponse>(() => {
     const run = this.runNumber();
@@ -82,13 +89,51 @@ export class TrainFollowComponent {
         ...eta,
         countdown: eta.isApp === '1' ? 'DUE' : countdownLabel(arrivalEpochMs - now),
         apiArrivalTime: formatClockTime(arrivalTime),
-        distance: trainDistanceLabel(stations[eta.staId], position?.lat, position?.lon)
+        distance: trainDistanceLabel(stations[eta.staId], position?.lat, position?.lon),
+        arrivalEpochMs
       };
     });
   });
 
+  // ── Destination: one of the stations the train still has to reach ──
+
+  /** Train Tracker times a train all the way to its terminal, so its list is every station ahead. */
+  private readonly stationsAhead = computed(() =>
+    stopsAhead((this.predictions() ?? []).map(eta => ({ id: eta.staId, name: eta.staNm })), []));
+
+  destinationOptions = computed<DestinationOption[]>(() => {
+    const predictions = this.predictions() ?? [];
+    return this.stationsAhead().map(station => {
+      const row = predictions.find(eta => eta.staId === station.id);
+      return { ...station, detail: row ? formatClockTime(row.arrivalEpochMs) : undefined };
+    });
+  });
+
+  destination = computed<FollowDestination | null>(() => {
+    const id = this.destinationId();
+    if (!id) {
+      return null;
+    }
+    const predictions = this.predictions() ?? [];
+    const state = destinationState(id, predictions.map(eta => eta.staId), [], true);
+    const row = state.kind === 'timed' ? predictions[state.index] : undefined;
+    const name = row?.staNm || this.stations()[id]?.name || 'your station';
+    return { name, state, countdown: row?.countdown, clock: row ? formatClockTime(row.arrivalEpochMs) : undefined };
+  });
+
+  /** Keeps the pick in the address (replacing this entry, so Back still leaves the screen). */
+  pickDestination(id: string | null): void {
+    this.router.navigate([], {
+      relativeTo: this.activatedRoute,
+      queryParams: { to: id || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+  }
+
   routeName = computed(() => this.response()?.ctatt.eta?.[0]?.rt ?? '');
-  destination = computed(() => this.response()?.ctatt.eta?.[0]?.destNm ?? '');
+  /** Where the train is running to, its terminal. */
+  routeDestination = computed(() => this.response()?.ctatt.eta?.[0]?.destNm ?? '');
 
   lineColor = computed(() => {
     const fromQuery = this.lineColorFor(this.routeCode());
@@ -106,6 +151,10 @@ export class TrainFollowComponent {
     const response = this.response();
     if (!response) {
       return undefined;
+    }
+    if (response.ctatt.errCd === '501') {
+      // "No trains with runnumber 5412 were found": say where the right number is.
+      return notFoundWords('train', this.runNumber());
     }
     if (response.ctatt.errCd !== '0' && response.ctatt.errNm) {
       return response.ctatt.errNm;

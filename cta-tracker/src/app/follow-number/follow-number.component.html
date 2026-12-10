@@ -1,0 +1,25 @@
+<form class="follow-form" (submit)="follow($event)" aria-label="Follow a bus or train by its number">
+  <div class="kinds" role="group" aria-label="Vehicle">
+    <button type="button" class="kind" [attr.aria-pressed]="kind() === 'bus'" (click)="pickKind('bus')">Bus</button>
+    <button type="button" class="kind" [attr.aria-pressed]="kind() === 'train'" (click)="pickKind('train')">Train</button>
+  </div>
+  <div class="search-form number-field">
+    <input #box class="search-input number-input" id="follow-number" type="text" inputmode="numeric"
+           autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="8" required
+           [attr.aria-describedby]="'follow-number-hint'" (input)="typed.set(box.value)" />
+    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>
+    </svg>
+    <label class="search-label" for="follow-number">{{ kind() === 'bus' ? 'Bus number' : 'Run number' }}</label>
+  </div>
+  <button type="submit" class="go" [disabled]="!number()">Follow</button>
+</form>
+<p class="hint" id="follow-number-hint" [class.warn]="carNumber()">
+  @if (kind() === 'bus') {
+    The four-digit number painted on the bus.
+  } @else if (carNumber()) {
+    That looks like a car number, from the side of a car. CTA only shares run numbers: three digits in a small window at the front of the first car.
+  } @else {
+    The three-digit run number in a small window at the front of the first car. The numbers on the side of each car are car numbers, which CTA does not share.
+  }
+</p>

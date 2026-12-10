@@ -42,6 +42,11 @@
   background-color: var(--cta-blue-opacity);
 }
 
+/* The picked destination: marked by its edge, so a row that is also the rider's stop keeps its tint. */
+.to-stop {
+  border-left-color: var(--text-primary);
+}
+
 .skeleton-row {
   min-height: 61px;
   position: relative;
