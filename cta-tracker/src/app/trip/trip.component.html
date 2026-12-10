@@ -17,7 +17,9 @@
           <span class="hero-time">{{ arrivalClock() }}</span>
         </p>
       }
-      <p class="hero-lead">{{ story.lead }}</p>
+      @if (story.lead) {
+        <p class="hero-lead">{{ story.lead }}</p>
+      }
     }
     @if (choiceNote(); as note) {
       <p class="hero-choice">{{ note }}</p>

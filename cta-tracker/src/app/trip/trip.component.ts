@@ -9,7 +9,7 @@ import { FavoritesService } from '../services/favorites.service';
 import { formatClockTime } from '../services/arrival-time';
 import { browserStorage } from '../services/prediction/safe-storage';
 import {
-  ACTIVE_RIDE_KEY, ActiveRide, LIKELY_MARGIN_MIN, LegOption, MIN_TRANSFER_MARGIN_MIN, boardsNow, samePass, waitIsOver, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
+  ACTIVE_RIDE_KEY, ActiveRide, LIKELY_MARGIN_MIN, LegOption, MIN_TRANSFER_MARGIN_MIN, boardsNow, samePass, stillToBoard, waitIsOver, MAX_TRIP_LEGS, MAX_WALK_MINUTES, RideProgress, Trip, TripLeg,
   ownWalk, readActiveRide, routeLabel, stopsWord, tripStory, tripWalks, withWalk
 } from '../services/trip/trip';
 import { TimelineLeg, choiceCost, tripTimeline } from '../services/trip/trip-timeline';
@@ -693,6 +693,24 @@ export class TripComponent {
       }
       if (waitIsOver(false, ride.boardAt, now)) {
         this.onItNow();
+      }
+    });
+
+    // Marked as ridden, but following it shows the boarding stop still ahead: the rider cannot be on
+    // it yet, so it goes back to being waited for at that stop, with its time there, and the trip is
+    // timed from it. It turns into the ride again once it has come.
+    effect(() => {
+      const ride = this.ride();
+      if (!ride || ride.waiting || ride.alightedAt !== undefined) {
+        return;
+      }
+      const boardAt = stillToBoard(this.followProgress(), this.clock.now());
+      if (boardAt !== null) {
+        this.lastAlight.set(null);
+        this.saveRide({
+          tripId: ride.tripId, legIndex: ride.legIndex, vehicleId: ride.vehicleId, startedAt: ride.startedAt,
+          waiting: true, boardAt
+        });
       }
     });
 

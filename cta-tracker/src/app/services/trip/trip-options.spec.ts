@@ -93,6 +93,12 @@ describe('bus legs', () => {
     expect(busRideProgress([prd('1870', '1', 2)], busLeg, RECEIVED, RECEIVED)).toBeNull();
   });
 
+  it('notes when the bus followed has yet to reach the boarding stop, and counts from there', () => {
+    const progress = busRideProgress(
+      [prd('1840', '1', 2), prd('1850', '1', 6), prd('1855', '1', 9), prd('1860', '1', 13)], busLeg, RECEIVED, RECEIVED);
+    expect(progress).toEqual({ stopsLeft: 2, alightEpochMs: RECEIVED + 13 * MIN, nextStop: '1840', boardEpochMs: RECEIVED + 6 * MIN });
+  });
+
   it('falls back to the alight stop arrivals for the bus being ridden', () => {
     const response = { prd: [prd('1860', '7', 4), prd('1860', '8', 9)] };
     expect(busAlightFromArrivals(response, busLeg, '8', RECEIVED, RECEIVED))
@@ -171,6 +177,17 @@ describe('train legs', () => {
   it('counts the stations to go from following the run', () => {
     const progress = trainRideProgress(trainResponse([eta('41000', '401', 3), eta('40380', '401', 8)]), trainLeg, RECEIVED);
     expect(progress).toEqual({ stopsLeft: 2, alightEpochMs: RECEIVED + 8 * MIN, nextStop: '41000' });
+  });
+
+  it('notes when the run followed has yet to reach the boarding station, and counts from there', () => {
+    // Like run 227 on Dec 9: still at Irving Park, five stations before California.
+    const progress = trainRideProgress(trainResponse([
+      eta('41460', '401', 2), eta('41320', '401', 7), eta('41000', '401', 10), eta('40380', '401', 15)
+    ]), trainLeg, RECEIVED);
+    expect(progress).toEqual({ stopsLeft: 2, alightEpochMs: RECEIVED + 15 * MIN, nextStop: '41460', boardEpochMs: RECEIVED + 7 * MIN });
+    // A Loop run listing the boarding station again after the alight one is past it already.
+    const past = trainRideProgress(trainResponse([eta('41000', '401', 3), eta('40380', '401', 8), eta('41320', '401', 30)]), trainLeg, RECEIVED);
+    expect(past?.boardEpochMs).toBeUndefined();
   });
 
   it('falls back to the alight station arrivals for the run being ridden', () => {
