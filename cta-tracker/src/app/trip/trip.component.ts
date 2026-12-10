@@ -20,6 +20,7 @@ import { ArtPlateComponent } from '../art-plate/art-plate.component';
 import { ArtService } from '../services/art.service';
 import { RidePip, busStopsBetween, markerOnPips, pipsThatFit, ridePips, trainHeadsPast, trainStopsBetween } from '../services/trip/trip-stops';
 import { PatternsResponse } from '../services/bus-follow-fallback';
+import { lineSequence } from '../services/line-sequence';
 import {
   VehicleApproach, approachWords, busAlightFromArrivals, busApproach, busLegOptions, busRideProgress, estimateAlights,
   trainAlightFromArrivals, trainApproach, trainLegOptions, trainRideProgress
@@ -363,7 +364,7 @@ export class TripComponent {
       return undefined;
     }
     const data = resource.value() as CTAComprehensiveData | null;
-    const sequence = data?.stopSequences?.[TRAIN_ROUTE_ID_TO_LINE_NAME[leg.route]]?.stops;
+    const sequence = lineSequence(data, leg.route, leg.boardId, leg.alightId);
     return headsign => trainHeadsPast(sequence, id => data?.stations?.[id]?.name ?? '', leg.boardId, leg.alightId, headsign);
   }
 
@@ -402,7 +403,7 @@ export class TripComponent {
       return busStopsBetween(value as PatternsResponse, leg.direction, leg.boardId, leg.alightId);
     }
     const data = value as CTAComprehensiveData | null;
-    const sequence = data?.stopSequences?.[TRAIN_ROUTE_ID_TO_LINE_NAME[leg.route]]?.stops;
+    const sequence = lineSequence(data, leg.route, leg.boardId, leg.alightId);
     return trainStopsBetween(sequence, id => data?.stations?.[id]?.name ?? '', leg.boardId, leg.alightId);
   }));
 

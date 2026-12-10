@@ -80,6 +80,7 @@ cta-tracker-1/
 │   │   │   ├── follow-vehicle/   # Individual vehicle tracking
 │   │   │   ├── stacked-headway/  # The Stacked layout: Headway panels one above the other, buses and trains
 │   │   │   ├── destination-picker/ # The Destination chip and its searchable list, shared by bus and train arrivals
+│   │   │   ├── stop-order/       # Route order, A to Z and Reverse chips on the Stops and Stations lists
 │   │   │   ├── holiday-train/    # Live CTA Holiday Train (run #1225) and Holiday Bus (#4374), seasonal card
 │   │   │   ├── trip/             # A saved trip: the ride, the walk, the connection and the arrival
 │   │   │   ├── trip-builder/     # Making a trip from a favorite stop and a nearby connection
@@ -137,6 +138,18 @@ cta-tracker-1/
 - **Zoneless change detection**: Uses `provideZonelessChangeDetection()`; Zone.js is not installed and `polyfills` is empty.
 - **Signals**: Components expose `signal()`/`computed()` state, with `toSignal`, `rxResource` and `httpResource` bridging async sources. `FavoritesService` is the one remaining Observable-based service.
 - **Saved lists**: Bus routes, directions and stops (`BusService`) and train lines and stations (`TrainService`) go through `services/stored-list.ts`. The saved copy in `localStorage` shows at once; once it is a day old (`LIST_REFRESH_MS`) the next read also fetches a fresh one in the background and saves it, keeping the saved copy if that fails. The save time sits under `savedAt:<key>`, a prefix of its own so scans for `busroutestops?` keys never meet it. Settings → Clear Cache still wipes both.
+- **Stop list order** (`services/stop-order.ts`, Angular-free, unit-tested; chips in `stop-order/`): the
+  Stops and train Stations screens share one choice, route order or A to Z (numbers by value), and
+  Reverse flips either; saved as JSON under `stop-list-order` (in `PRESERVED_KEYS`). Bus Tracker lists a
+  direction's stops by name, so a bus's route order comes from `BusService.patterns` (`busRouteOrder`:
+  the direction's regular patterns merged, longest first, detours left out); a stop no pattern lists
+  goes after the rest. A train line's own list is already in line order.
+- **A train line's stations** (`stopSequences[line]` in `/traindata`) come from every trip on the line,
+  built by `line-stops.ts` in `danielve4/the-cta-tracker`: `stops` lists each station once (a second
+  branch or express run after the first), and `patterns` holds each real run of stations, busiest first.
+  Anything that counts or draws the stations between two of them goes through `lineSequence` in
+  `services/line-sequence.ts`, which takes the busiest pattern serving both, so a Green Line trip never
+  counts the other branch. Data saved before patterns existed falls back to `stops`.
 - **providedIn root services**: Services use `@Injectable({ providedIn: 'root' })` for tree-shakable singletons.
 - **Train arrivals layout**: The train arrivals screen has three layouts, picked in Settings and
   stored under `train-arrivals-layout`: Stacked (`'list'`, the default; see Stacked Headway
@@ -863,7 +876,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and

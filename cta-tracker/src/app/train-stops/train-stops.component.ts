@@ -3,6 +3,9 @@ import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TrainService } from '../services/train.service';
 import { CTALine, TRAIN_ROUTE_ID_TO_LINE_NAME } from '../trainResponse';
+import { DisplayPreferencesService } from '../services/display-preferences.service';
+import { sortStops } from '../services/stop-order';
+import { StopOrderComponent } from '../stop-order/stop-order.component';
 
 interface TrainStop {
   id: string;
@@ -14,11 +17,12 @@ interface TrainStop {
   templateUrl: './train-stops.component.html',
   styleUrls: ['./train-stops.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink]
+  imports: [RouterLink, StopOrderComponent]
 })
 export class TrainStopsComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly trainService = inject(TrainService);
+  private readonly prefs = inject(DisplayPreferencesService);
 
   private readonly params = toSignal(this.activatedRoute.paramMap,
     { initialValue: this.activatedRoute.snapshot.paramMap });
@@ -53,10 +57,12 @@ export class TrainStopsComponent {
       .map(id => ({ id, name: data.stations[id].name }));
   });
 
+  // The line's own list is already in line order, so only a name sort or a reverse changes it.
   stops = computed<TrainStop[]>(() => {
     const criteria = this.searchTerm().trim().toLowerCase();
-    const stops = this.allStops();
-    return criteria ? stops.filter(stop => stop.name.toLowerCase().includes(criteria)) : stops;
+    const all = this.allStops();
+    const stops = criteria ? all.filter(stop => stop.name.toLowerCase().includes(criteria)) : all;
+    return sortStops(stops, this.prefs.stopOrder(), stop => stop.id, stop => stop.name);
   });
 
   errorMsg = computed<string | undefined>(() =>

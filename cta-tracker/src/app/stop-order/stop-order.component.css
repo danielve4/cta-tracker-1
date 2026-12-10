@@ -1,0 +1,39 @@
+:host { display: block; }
+
+.order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0 8px;
+}
+
+/* The global input/button rule makes every button a full-width 56px bar. */
+.order-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform var(--duration-short) var(--ease-standard);
+}
+.order-chip.active {
+  background: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  color: var(--text-primary);
+}
+.order-chip:active { transform: scale(0.95); }
+.order-chip:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.chip-icon { width: 14px; height: 14px; flex-shrink: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .order-chip { transition: none; }
+  .order-chip:active { transform: none; }
+}

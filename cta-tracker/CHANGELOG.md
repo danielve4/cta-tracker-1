@@ -4,6 +4,11 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.20.0 (2026-12-10)
+- Stops and Stations lists can be put in route order or A to Z, and Reverse flips either one. Your choice is remembered and used on every route and line.
+- Bus stops in route order follow the order the bus reaches them, not CTA's alphabetical list.
+- Trips and the Holiday Train count stops along the right branch of the Green Line, once the line's stations list every branch and express stop.
+
 ## 1.18.0 (2026-12-07)
 - Trips: save a ride and the connection after it as one favorite, such as the 77 bus to Kimball and then the Blue Line to Monroe. Start one from Favorites with Plan a trip.
 - In Favorites, trips are listed under their own heading, each with a small route line in its colours and what it rides under the name. Edit reorders and deletes trips the same way it does stops.

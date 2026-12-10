@@ -8,17 +8,21 @@ import { BusDetoursResponse, activeDetours } from '../services/bus-detours';
 import { StopNote, stopListNotes } from '../services/stop-list-notes';
 import { TimetableResponse, minutesFromStart, timetableAlongUrl } from '../services/timetable';
 import { environment } from '../../environments/environment';
+import { DisplayPreferencesService } from '../services/display-preferences.service';
+import { busRouteOrder, sortStops } from '../services/stop-order';
+import { StopOrderComponent } from '../stop-order/stop-order.component';
 
 @Component({
   selector: 'app-stops',
   templateUrl: './stops.component.html',
   styleUrls: ['./stops.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink]
+  imports: [RouterLink, StopOrderComponent]
 })
 export class StopsComponent {
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly busService = inject(BusService);
+  private readonly prefs = inject(DisplayPreferencesService);
 
   private readonly params = toSignal(this.activatedRoute.paramMap,
     { initialValue: this.activatedRoute.snapshot.paramMap });
@@ -83,10 +87,20 @@ export class StopsComponent {
     return this.notes().get(stop.stpid);
   }
 
+  // The route's patterns, for the order buses serve the stops in (Bus Tracker lists them by name).
+  // The saved copy the follow fallback also reads; a failed fetch leaves the list in CTA's order.
+  private readonly patternsResource = rxResource({
+    params: () => this.forRoute() || undefined,
+    stream: ({ params }) => this.busService.patterns(params)
+  });
+  private readonly routeOrder = computed(() => busRouteOrder(
+    this.patternsResource.hasValue() ? this.patternsResource.value() : null, this.forDirection()));
+
   stops = computed<Stop[]>(() => {
     const criteria = this.searchTerm().trim().toLowerCase();
-    const stops = this.allStops();
-    return criteria ? stops.filter(stop => stop.stpnm.toLowerCase().includes(criteria)) : stops;
+    const all = this.allStops();
+    const stops = criteria ? all.filter(stop => stop.stpnm.toLowerCase().includes(criteria)) : all;
+    return sortStops(stops, this.prefs.stopOrder(), stop => stop.stpid, stop => stop.stpnm, this.routeOrder());
   });
 
   error = computed<Error[] | null>(() => {

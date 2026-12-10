@@ -1,0 +1,14 @@
+<div class="order" role="group" aria-label="Order of the list">
+  <button type="button" class="order-chip" [class.active]="order().by === 'route'"
+          [attr.aria-pressed]="order().by === 'route'" (click)="pick('route')">{{ routeLabel() }}</button>
+  <button type="button" class="order-chip" [class.active]="order().by === 'name'"
+          [attr.aria-pressed]="order().by === 'name'" (click)="pick('name')">{{ nameLabel() }}</button>
+  <button type="button" class="order-chip" [class.active]="order().reversed"
+          [attr.aria-pressed]="order().reversed" (click)="reverse()">
+    <svg class="chip-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5 2.5v11M2.5 11 5 13.5 7.5 11M11 13.5v-11M8.5 5 11 2.5 13.5 5"/>
+    </svg>
+    Reverse
+  </button>
+</div>

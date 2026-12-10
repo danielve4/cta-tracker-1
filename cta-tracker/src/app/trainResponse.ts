@@ -14,7 +14,10 @@ export interface CTAStation {
 
 export interface CTAStopSequence {
   line: string;
+  /** Every station once, in the line's order; the Green Line's second branch follows the first. */
   stops: string[];
+  /** Each run of stations the line's trains make, busiest first, running the way `stops` runs. Older data has none. */
+  patterns?: { stops: string[]; trips: number }[];
 }
 
 export interface CTAComprehensiveData {

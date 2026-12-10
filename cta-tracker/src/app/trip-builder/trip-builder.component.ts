@@ -7,12 +7,13 @@ import { TrainService } from '../services/train.service';
 import { Favorite } from '../services/Favorite';
 import { busDestinationStops } from '../services/bus-destination';
 import { busStopsAhead, stopsRidden } from '../services/trip/trip-stops';
+import { lineSequence } from '../services/line-sequence';
 import type { PatternsResponse } from '../services/bus-follow-fallback';
 import { destinationStations, shortStationName } from '../train-arrivals/destination-eta';
 import { DestinationPickerComponent } from '../destination-picker/destination-picker.component';
 import { DestinationOption } from '../services/destination-search';
 import { BustimeResponse, Stop } from '../busResponse';
-import { TRAIN_LINE_CSS_MAP, TRAIN_ROUTE_ID_TO_LINE_NAME } from '../trainResponse';
+import { TRAIN_LINE_CSS_MAP } from '../trainResponse';
 import {
   MAX_TRIP_LEGS, Trip, TripLeg, TripMode, defaultTripName, newTripId, routeLabel, walkMinutesFor
 } from '../services/trip/trip';
@@ -159,8 +160,7 @@ export class TripBuilderComponent {
       const at = ahead.options.findIndex(option => option.id === alightId);
       count = ahead.inOrder && at >= 0 ? at + 1 : null;
     } else {
-      const line = TRAIN_ROUTE_ID_TO_LINE_NAME[leg.route];
-      count = stopsRidden(this.trainData()?.stopSequences?.[line]?.stops, leg.stopId, alightId);
+      count = stopsRidden(lineSequence(this.trainData(), leg.route, leg.stopId, alightId), leg.stopId, alightId);
     }
     return count ? `${count} ${count === 1 ? 'stop' : 'stops'}` : '';
   }
