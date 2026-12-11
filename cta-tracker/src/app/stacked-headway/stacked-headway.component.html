@@ -36,7 +36,7 @@
                   <span class="hw-hero-clock">{{ day }}</span>
                 } @else {
                   <span class="hw-big">{{ countdownDigits(hero.countdown) }}</span><span class="hw-unit">MIN</span>
-                  <span class="hw-hero-clock">{{ clock(hero.arrivalEpochMs) }}</span>
+                  <span class="hw-hero-clock">{{ clock(hero.arrivalEpochMs) }}@if (hero.swing; as swing) {<span class="hw-swing" [attr.data-swing]="swing > 0 ? 'later' : 'sooner'">{{ swingLabel(swing) }}</span>}</span>
                 }
                 @if (heroDistance(hero); as distance) {
                   <span class="hw-dest hw-hero-meta">{{ distance }}</span>
@@ -99,7 +99,7 @@
                      [routerLink]="arrival.link?.commands ?? null"
                      [queryParams]="arrival.link?.queryParams">
                     <span class="hw-row-eta" [class.hw-row-day]="arrival.day">{{ arrival.countdown }}</span>
-                    <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}@if (arrival.flag) {<span class="hw-row-flag">{{ arrival.flag }}</span>}</span>
+                    <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}@if (arrival.flag) {<span class="hw-row-flag">{{ arrival.flag }}</span>}@if (arrival.swing; as swing) {<span class="hw-swing" [attr.data-swing]="swing > 0 ? 'later' : 'sooner'">{{ swingLabel(swing) }}</span>}</span>
                     <span class="hw-row-gap" [class.wide]="gap !== null && gap >= wideGapMin">{{ gap === null ? '' : '+' + gap }}</span>
                     @if (showsDestination(panel, arrival) || arrival.destination || arrival.note || arrival.schedule) {
                       <span class="hw-row-notes">
@@ -145,6 +145,9 @@
     }
   </div>
   <p class="hw-foot">* Δ = minutes after the {{ vehicle() }} before</p>
+  @if (hasSwing()) {
+    <p class="hw-foot">* +N by a time = arriving N min later than first shown, −N = N min sooner</p>
+  }
   @if (hasService()) {
     <p class="hw-foot">* Frequency, last trips and schedule notes: CTA timetable</p>
   }

@@ -4,6 +4,10 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.23.0 (2026-12-11)
+- Arrivals now point out a bus or train whose time at your stop has moved since the app first showed it. A "+4" beside its time means it is now due 4 minutes later than first shown, and "−3" means 3 minutes sooner. A line under the arrivals explains the number. It shows in the Stacked layout.
+- Settings, under Arrivals, has a new Arrival Time Changes choice for how big a change gets marked: 2, 3 (the default), 5 or 10 minutes, or Off.
+
 ## 1.22.0 (2026-12-11)
 - The "Every N min now" line under arrivals now reads CTA's timetable from now on, not from half an hour back, so as a rush ends it stops promising rush-hour trains. When the gaps are changing it gives a range, like "Every 6 to 12 min now".
 

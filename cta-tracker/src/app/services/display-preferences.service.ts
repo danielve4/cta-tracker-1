@@ -7,6 +7,7 @@ import {
 } from './arrivals-layout';
 import { ARRIVALS_ALERT_STYLE_KEY, AlertStyle, DEFAULT_ALERT_STYLE, parseAlertStyle } from './alerts/alert-styles';
 import { DEFAULT_STOP_ORDER, STOP_LIST_ORDER_KEY, StopOrder, parseStopOrder } from './stop-order';
+import { DEFAULT_ETA_SWING_MINUTES, ETA_SWING_MINUTES_KEY, EtaSwingMinutes, parseEtaSwingMinutes } from './eta-swing';
 
 export const SHOW_API_TIMESTAMP_KEY = 'show-api-timestamp';
 export const SHOW_DISTANCE_KEY = 'show-distance';
@@ -14,8 +15,8 @@ export const SHOW_DISTANCE_KEY = 'show-distance';
 export const SHOW_ART_KEY = 'arrivals-art';
 /** Whether the Line Status page (GTFS Realtime, beta) is offered. Off unless the rider turned it on. */
 export const SHOW_LINE_STATUS_KEY = 'line-status-page';
-export { TRAIN_ARRIVALS_LAYOUT_KEY, TRAIN_ARRIVALS_COLUMN_STYLE_KEY, TRAIN_ARRIVALS_SWAPPED_LINES_KEY, ARRIVALS_ALERT_STYLE_KEY, STOP_LIST_ORDER_KEY };
-export type { ArrivalsLayout, ColumnStyle, AlertStyle, StopOrder };
+export { TRAIN_ARRIVALS_LAYOUT_KEY, TRAIN_ARRIVALS_COLUMN_STYLE_KEY, TRAIN_ARRIVALS_SWAPPED_LINES_KEY, ARRIVALS_ALERT_STYLE_KEY, STOP_LIST_ORDER_KEY, ETA_SWING_MINUTES_KEY };
+export type { ArrivalsLayout, ColumnStyle, AlertStyle, StopOrder, EtaSwingMinutes };
 
 @Injectable({ providedIn: 'root' })
 export class DisplayPreferencesService {
@@ -34,6 +35,9 @@ export class DisplayPreferencesService {
   readonly alertStyle = signal<AlertStyle>(this.loadAlertStyle());
   /** How the Stops and Stations lists are ordered; one choice for both. */
   readonly stopOrder = signal<StopOrder>(this.loadStopOrder());
+  /** How many minutes an arrival time must move since first shown before it is marked; 0 is off. */
+  readonly etaSwingMinutes = signal<EtaSwingMinutes>(
+    this.isBrowser ? parseEtaSwingMinutes(localStorage.getItem(ETA_SWING_MINUTES_KEY)) : DEFAULT_ETA_SWING_MINUTES);
 
   setShowApiTimestamp(show: boolean): void {
     this.showApiTimestamp.set(show);
@@ -81,6 +85,11 @@ export class DisplayPreferencesService {
   setStopOrder(order: StopOrder): void {
     this.stopOrder.set(order);
     this.storeString(STOP_LIST_ORDER_KEY, JSON.stringify(order));
+  }
+
+  setEtaSwingMinutes(minutes: EtaSwingMinutes): void {
+    this.etaSwingMinutes.set(minutes);
+    this.storeString(ETA_SWING_MINUTES_KEY, String(minutes));
   }
 
   isLineSwapped(route: string): boolean {

@@ -197,6 +197,9 @@
 }
 /* Three layouts: one per row reads better than a 2 + 1 grid with an orphan. */
 .layout-picker { grid-template-columns: minmax(0, 1fr); }
+/* Five short choices in one row: Off, 2, 3, 5 and 10 min. */
+.swing-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.swing-picker .style-chip { min-height: 44px; text-align: center; justify-content: center; padding: 8px 4px; }
 
 /* Global button styles force height:56px and font-weight:900; a chip needs neither. */
 .style-chip {

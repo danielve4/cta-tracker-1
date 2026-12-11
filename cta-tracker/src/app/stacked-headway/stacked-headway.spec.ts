@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ArrivalGroup, TrainArrivalDisplay } from '../train-arrivals/train-arrival-groups';
 import {
   BusHeadwayInput, busHeadwayGroups, busStatus, countdownDigits, gapBeforeLater, heroDistance, labelParts,
-  stackedTrainOrder, trainHeadwayGroups, trainStatus, usualDestination, withTimetable, type HeadwayArrival
+  stackedTrainOrder, trainHeadwayGroups, trainStatus, usualDestination, withSwings, withTimetable, type HeadwayArrival
 } from './stacked-headway';
 
 function train(overrides: Partial<TrainArrivalDisplay> = {}): TrainArrivalDisplay {
@@ -211,5 +211,26 @@ describe('withTimetable', () => {
     }], () => 'Every 8 min now.', a => `${a.id} late`);
     expect(group.service).toBe('Every 8 min now.');
     expect(group.arrivals.map(a => a.schedule)).toEqual(['a late', undefined, undefined]);
+  });
+});
+
+describe('withSwings', () => {
+  it('marks a bus whose time here moved by the threshold, and says so aloud', () => {
+    const first = new Date(2026, 11, 6, 16, 8).getTime();
+    const baselines = { 'bus:1917|4154:1001': { f: first - 4 * 60_000, l: first, s: first } };
+    const groups = busHeadwayGroups([bus(), bus({ vid: '4155', tatripid: '1002' })], '1917', '#000', '#fff');
+    const [panel] = withSwings(groups, baselines, 'bus:1917', 3);
+    expect(panel.arrivals.map(a => a.swing)).toEqual([4, undefined]);
+    expect(panel.arrivals[0].ariaLabel).toMatch(/, 4 min later than first shown$/);
+    expect(withSwings(groups, baselines, 'bus:1917', 5)[0].arrivals[0].swing).toBeUndefined();
+    expect(withSwings(groups, baselines, 'bus:1917', 0)[0].arrivals[0].swing).toBeUndefined();
+  });
+
+  it('marks a train that got sooner', () => {
+    const at = new Date(2026, 11, 6, 16, 4).getTime();
+    const baselines = { 'train:40570|101:30111': { f: at + 3 * 60_000, l: at, s: at } };
+    const [panel] = withSwings(trainHeadwayGroups([group('1', [train()])], '40570', () => '#fff'),
+      baselines, 'train:40570', 3);
+    expect(panel.arrivals[0].swing).toBe(-3);
   });
 });

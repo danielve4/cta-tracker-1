@@ -332,6 +332,25 @@ Angular-free and unit-tested in `services/ambient/ambient.ts`.
   (inline, as `arrivals-gallery.css` sits at its size budget) and hands them to
   `ThemeService.pageGround`.
 
+### Arrival times that moved (`services/eta-swing.ts`)
+
+Both arrivals screens remember the arrival time each live bus or train was first shown with at the
+stop (`EtaSwingService`, localStorage `eta-swing-baselines`, keyed `bus:<stpid>|vid:tatripid` or
+`train:<mapid>|rn:stpId`), and the Stacked layout marks a row whose time has since moved by the
+rider's threshold or more with `+4` (later) or `−3` (sooner) beside its clock time, with a footnote
+saying what the number means (`withSwings` in `stacked-headway.ts`). Things to know:
+- The threshold is Settings → Arrivals → Arrival Time Changes (`eta-swing-minutes`, in
+  `PRESERVED_KEYS`): 0 (off), 2, 3, 5 or 10, default 3 (owner's pick; Bus Tracker times to the
+  minute, so 1 or 2 is mostly noise). Whole minutes, rounded.
+- Only live rows count (`isTrackedLive`): a timetable row, a canceled bus or a scheduled or faulted
+  train is never compared, and a train first seen scheduled starts from its first live time.
+- A vehicle is forgotten once the stop stops listing it and its last time has come (it passed); one
+  further out that drops from a single answer is kept. Anything not listed for three hours goes.
+- The screens observe in an `effect` over the panels before marking (`liveGroups`), and mark in a
+  `computed`, so noting a time never feeds back into the panels it came from. `observeArrivals`
+  returns the same object when nothing worth saving changed, so a clock tick writes nothing.
+- The column and Approach layouts do not show it yet (owner: "Stacked layout first").
+
 ### Bus changes (Bus Tracker v3 `dyn`)
 
 Bus predictions carry CTA's `dyn` (the change dispatch made to a trip) and `flagstop`.
@@ -909,7 +928,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/follow-number.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/eta-swing.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/follow-number.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
