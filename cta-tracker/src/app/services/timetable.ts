@@ -16,7 +16,10 @@ export interface TimetableWay {
   last: number | null;
   first: number | null;
   allNight: boolean;
+  /** Typical minutes between the departures in the next 45 minutes or so. */
   everyMin: number | null;
+  /** The usual short and long gap in minutes when those gaps change a lot, as a rush ends. */
+  everyRange?: [number, number] | null;
 }
 
 /** Minutes from a stop to each later one (`kind=along`). */
@@ -206,7 +209,9 @@ export function clockWithDay(epochMs: number, nowMs: number): string {
  * The timetable's one line for a panel: how often it runs now and when the last one leaves, or,
  * once service has stopped for the night, when the first one comes. Null with nothing to say.
  *
- * "Every 8 min now. Last train 12:58 AM." / "No more trains tonight. First one 5:02 AM tomorrow."
+ * "Every 8 min now. Last train 12:58 AM." / "Every 6 to 12 min now. Runs all night." / "No more trains
+ * tonight. First one 5:02 AM tomorrow." How often looks only ahead, so the end of a rush is not
+ * counted as the rush.
  */
 export function serviceLine(way: TimetableWay | null, nowMs: number, noun: 'bus' | 'train'): string | null {
   if (!way || !way.next.length) {
@@ -217,7 +222,10 @@ export function serviceLine(way: TimetableWay | null, nowMs: number, noun: 'bus'
     return `No more ${plural} for now. Next one ${clockWithDay(way.next[0], nowMs)}.`;
   }
   const parts: string[] = [];
-  if (way.everyMin !== null) {
+  const range = way.everyRange;
+  if (Array.isArray(range) && range.length === 2 && range.every(n => Number.isFinite(n) && n > 0) && range[1] > range[0]) {
+    parts.push(`Every ${range[0]} to ${range[1]} min now`);
+  } else if (way.everyMin !== null) {
     parts.push(`Every ${way.everyMin} min now`);
   }
   if (way.allNight) {
