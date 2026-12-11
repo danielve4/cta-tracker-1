@@ -51,6 +51,12 @@ describe('serviceLine', () => {
       .toBe('Every 8 min now. Last train 12:38 AM tomorrow, then 5:00 AM tomorrow.');
     expect(serviceLine(way({ everyMin: 10, last: NOW + 5 * 60 * MIN }), NOW, 'bus')).toBe('Every 10 min now. Last bus 4:00 AM tomorrow.');
     expect(serviceLine(way({ allNight: true, everyMin: 15 }), NOW, 'train')).toBe('Every 15 min now. Runs all night.');
+    // As a rush ends the gaps grow, and the line gives the range.
+    expect(serviceLine(way({ allNight: true, everyMin: 6, everyRange: [6, 12] }), NOW, 'train'))
+      .toBe('Every 6 to 12 min now. Runs all night.');
+    // A range that says nothing new falls back to the one figure.
+    expect(serviceLine(way({ everyMin: 8, everyRange: [8, 8] }), NOW, 'train')).toBe('Every 8 min now.');
+    expect(serviceLine(way({ everyMin: 8, everyRange: null }), NOW, 'train')).toBe('Every 8 min now.');
   });
   it('says when the next one comes once service has stopped', () => {
     expect(serviceLine(way({ next: [NOW + 6 * 60 * MIN] }), NOW, 'bus')).toBe('No more buses for now. Next one 5:00 AM tomorrow.');

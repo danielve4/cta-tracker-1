@@ -410,6 +410,10 @@ times), and its `getTimetable` function answers four kinds of question. The Work
 - `kind=stop` (up to eight routes at a stop): each way's next, last tonight and first after, and how
   often it runs now. The arrivals panels print it as one line (`serviceLine`: "Every 8 min now. Last
   train 12:58 AM."). A break of `SERVICE_GAP_MS` (75 min) or more counts as service over for the night.
+  How often (`everyMin`) is the median gap in the next 45 minutes, looking only ahead, since looking
+  back counted the end of a rush as the rush (the Blue Line at Logan Square said every 4 min at 8:44
+  AM while the schedule had 5, 6, then 12). When the gaps change a lot the function also sends
+  `everyRange` and the line reads "Every 6 to 12 min now".
 - `kind=late`: when each bus is scheduled at the stop, so a row can say "6 min behind schedule"
   (`scheduleNote`, quiet within a minute). CTA's timetable numbers trips differently from Bus Tracker
   (`7929020` against `tatripid` `164`), so a bus is asked for by its scheduled start, `s` and Bus

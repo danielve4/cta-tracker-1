@@ -4,6 +4,9 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.22.0 (2026-12-11)
+- The "Every N min now" line under arrivals now reads CTA's timetable from now on, not from half an hour back, so as a rush ends it stops promising rush-hour trains. When the gaps are changing it gives a range, like "Every 6 to 12 min now".
+
 ## 1.21.0 (2026-12-10)
 - On a trip, saying you are on a train or bus that has not reached your stop yet keeps you waiting at your stop, with its time there and your arrival, until it comes. It no longer shows the ride as under way from several stops back.
 - On the last ride of a trip, the line under the arrival time that repeated the time you get off is gone. The arrival time and the stops left still show.
