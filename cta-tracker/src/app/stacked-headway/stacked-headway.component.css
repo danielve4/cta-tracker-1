@@ -120,3 +120,16 @@
 /* The Δ heading sits over its figures, which are right-aligned in their column. */
 .hw-table-head > :nth-child(3) { text-align: right; }
 .hw-service { margin: 10px 0 0; font-size: 0.85rem; line-height: 1.35; color: var(--text-secondary); }
+
+/* An arrival whose time here has moved since it was first shown: "+4" later, "−3" sooner, set
+   beside its clock time in the row's own type, with later in the delayed colour. The footnote says
+   what the number means. */
+.hw-swing {
+  font-family: var(--mono-font);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.hw-hero-clock .hw-swing { margin-left: 8px; font-size: 16px; vertical-align: 2px; }
+.hw-swing[data-swing="later"] { color: var(--pink); }

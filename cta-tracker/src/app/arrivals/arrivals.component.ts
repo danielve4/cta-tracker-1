@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, untracked, DestroyRef } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
@@ -32,7 +32,8 @@ import { DestinationPickerComponent } from '../destination-picker/destination-pi
 import { busDestinationEta, busDestinationStops, matchBusDestination } from '../services/bus-destination';
 import { shortStationName } from '../train-arrivals/destination-eta';
 import { BusScheduleResponse, scheduledHeadwayGroups, upcomingDepartures } from '../services/bus-schedule';
-import { HeadwayPanelGroup, withTimetable } from '../stacked-headway/stacked-headway';
+import { HeadwayPanelGroup, withSwings, withTimetable } from '../stacked-headway/stacked-headway';
+import { EtaSwingService } from '../services/eta-swing.service';
 import {
   TimetableResponse, busWayFor, minutesAlong, scheduleNote, scheduledTimes, serviceLine,
   busTripKey, timetableAlongUrl, timetableLateUrl, timetableStopUrl
@@ -269,8 +270,22 @@ export class ArrivalsComponent {
    * The Stacked layout's panels: the Headway look, one per route and direction. A bus has no line
    * colour, so the ticks and code chip take the artwork's paint, with the wall as their ink.
    */
-  headwayGroups = computed(() => this.withTimetable(
-    busHeadwayGroups(this.vehicles() ?? [], this.forStopId(), this.paint(), this.room().wall)));
+  private readonly liveGroups = computed(() =>
+    busHeadwayGroups(this.vehicles() ?? [], this.forStopId(), this.paint(), this.room().wall));
+  headwayGroups = computed(() => this.withTimetable(withSwings(this.liveGroups(),
+    this.etaSwing.baselines(), this.swingStopKey(), this.prefs.etaSwingMinutes())));
+
+  // Each live bus's arrival time here, noted on every answer, so one whose time has moved a lot
+  // since it was first shown gets a "+4" beside its clock time.
+  private readonly etaSwing = inject(EtaSwingService);
+  private readonly swingStopKey = computed(() => `bus:${this.forStopId()}`);
+  private readonly noteSwings = effect(() => {
+    const arrivals = this.liveGroups().flatMap(group => [...group.arrivals, ...group.canceled]);
+    if (this.vehicles()) {
+      const stopKey = this.swingStopKey();
+      untracked(() => this.etaSwing.observe(stopKey, arrivals, this.clock.now()));
+    }
+  });
 
   /** The routes at this stop, in one stable list, so the timetable's address only changes with them. */
   private readonly timetableRoutes = computed(() => [...new Set([

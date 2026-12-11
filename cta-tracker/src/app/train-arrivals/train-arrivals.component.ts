@@ -1,4 +1,4 @@
-import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, untracked, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { httpResource } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
@@ -17,7 +17,8 @@ import { destinationStations, matchDestinationArrival, shortStationName } from '
 import { TrainArrivalColumnsComponent } from './columns/train-arrival-columns.component';
 import { ApproachComponent } from './approach/approach.component';
 import { StackedHeadwayComponent } from '../stacked-headway/stacked-headway.component';
-import { trainHeadwayGroups, usualDestination, withTimetable } from '../stacked-headway/stacked-headway';
+import { trainHeadwayGroups, usualDestination, withSwings, withTimetable } from '../stacked-headway/stacked-headway';
+import { EtaSwingService } from '../services/eta-swing.service';
 import {
   TimetableResponse, minutesAlong, serviceLine, timetableAlongUrl,
   timetableStopUrl, trainWayFor
@@ -232,9 +233,24 @@ export class TrainArrivalsComponent {
 
   arrivalGroups = computed(() => this.processed().groups);
   /** The Stacked layout's panels: the Headway look, one direction above the other. */
+  private readonly liveGroups = computed(() => trainHeadwayGroups(this.arrivalGroups() ?? [], this.stationId(),
+    rt => TRAIN_LINE_TEXT_COLOR_MAP[rt] ?? '#FFFFFF'));
+
+  // Each live train's arrival time here, noted on every answer, so one whose time has moved a lot
+  // since it was first shown gets a "+4" beside its clock time.
+  private readonly etaSwing = inject(EtaSwingService);
+  private readonly swingStopKey = computed(() => `train:${this.stationId()}`);
+  private readonly noteSwings = effect(() => {
+    const arrivals = this.liveGroups().flatMap(group => group.arrivals);
+    if (this.arrivalGroups()) {
+      const stopKey = this.swingStopKey();
+      untracked(() => this.etaSwing.observe(stopKey, arrivals, this.clock.now()));
+    }
+  });
+
   headwayGroups = computed(() => {
-    const groups = trainHeadwayGroups(this.arrivalGroups() ?? [], this.stationId(),
-      rt => TRAIN_LINE_TEXT_COLOR_MAP[rt] ?? '#FFFFFF');
+    const groups = withSwings(this.liveGroups(), this.etaSwing.baselines(), this.swingStopKey(),
+      this.prefs.etaSwingMinutes());
     const stop = this.timetableResource.hasValue() ? this.timetableResource.value() : undefined;
     const now = this.clock.now();
     // No lateness for trains: Train Tracker's runs are not the timetable's trip numbers, and a

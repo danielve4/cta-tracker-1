@@ -27,6 +27,20 @@
       (toggled)="prefs.toggleApiTimestamp()" />
   </div>
   <div class="settings-subrow">
+    <span class="settings-row-title">Arrival Time Changes</span>
+    <span class="settings-row-subtitle">Marks a bus or train whose time at your stop has moved this much since it was first shown, like +4 for 4 min later or −3 for 3 min sooner. In the Stacked layout.</span>
+    <div class="style-picker swing-picker" role="radiogroup" aria-label="Arrival time changes">
+      @for (minutes of etaSwingChoices; track minutes) {
+        <button type="button" role="radio" class="style-chip"
+                [attr.aria-checked]="prefs.etaSwingMinutes() === minutes"
+                [class.selected]="prefs.etaSwingMinutes() === minutes"
+                (click)="prefs.setEtaSwingMinutes(minutes)">
+          <span class="style-chip-title">{{ etaSwingChoiceTitle(minutes) }}</span>
+        </button>
+      }
+    </div>
+  </div>
+  <div class="settings-subrow">
     <span class="settings-row-title">Train Layout</span>
     <div class="style-picker layout-picker" role="radiogroup" aria-label="Train arrivals layout">
       @for (layout of arrivalsLayouts; track layout.id) {

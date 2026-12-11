@@ -8,6 +8,7 @@ import { formatClockTime } from '../services/arrival-time';
 import { ArrivalGroup, TrainArrivalDisplay, directionSortKey } from '../train-arrivals/train-arrival-groups';
 import { headwayBefore, minutesAway, snakeLabel } from '../train-arrivals/arrival-visuals';
 import { busTripKey } from '../services/timetable';
+import { SwingBaselines, markedSwing, swingSpoken } from '../services/eta-swing';
 
 /** Bound as `data-status`. `canceled` is a bus CTA has called off: listed, never counted. */
 export type HeadwayStatus = 'due' | 'delayed' | 'scheduled' | 'canceled' | '';
@@ -43,6 +44,11 @@ export interface HeadwayArrival {
    * `countdown` holds the short day for the table ("TMRW").
    */
   day?: string;
+  /**
+   * Whole minutes its time here has moved since the app first showed it, when that is at least the
+   * rider's threshold: positive is later, negative sooner. Shown as "+4" beside the clock time.
+   */
+  swing?: number;
 }
 
 export interface HeadwayPanelGroup {
@@ -235,6 +241,26 @@ export function withTimetable(
     service: serviceFor(group),
     arrivals: group.arrivals.map(arrival)
   }));
+}
+
+// ── Arrival times that moved ──
+
+/**
+ * Marks each arrival whose time at this stop has moved by `threshold` minutes or more since the app
+ * first showed it (see services/eta-swing.ts), and says so to a screen reader. Canceled buses are
+ * never marked. Returns the same panels when nothing is marked.
+ */
+export function withSwings(
+  groups: readonly HeadwayPanelGroup[],
+  baselines: SwingBaselines,
+  stopKey: string,
+  threshold: number
+): HeadwayPanelGroup[] {
+  const arrival = (a: HeadwayArrival): HeadwayArrival => {
+    const swing = markedSwing(baselines, stopKey, a, threshold);
+    return swing === null ? a : { ...a, swing, ariaLabel: `${a.ariaLabel}, ${swingSpoken(swing)}` };
+  };
+  return groups.map(group => ({ ...group, arrivals: group.arrivals.map(arrival) }));
 }
 
 // ── Wording ──

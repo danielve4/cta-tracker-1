@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
 import { formatClockTime } from '../services/arrival-time';
+import { swingLabel } from '../services/eta-swing';
 import {
   StripGap, StripTick, WIDE_GAP_MIN, assignLanes, hasMixedDestinations, headwayStrip
 } from '../train-arrivals/arrival-visuals';
@@ -67,6 +68,8 @@ export class StackedHeadwayComponent {
   readonly clock = formatClockTime;
   readonly countdownDigits = countdownDigits;
   readonly labelParts = labelParts;
+  /** `+4` later, `−3` sooner, beside the clock time of an arrival whose time has moved. */
+  readonly swingLabel = swingLabel;
 
   readonly panels = computed<StackedPanel[]>(() =>
     (this.groups() ?? []).map(group => {
@@ -89,6 +92,10 @@ export class StackedHeadwayComponent {
   /** Whether any panel shows a line from CTA's timetable, which the footnote then names. */
   readonly hasService = computed(() => (this.groups() ?? []).some(group =>
     group.service || group.arrivals.some(arrival => arrival.schedule)));
+
+  /** Whether any arrival is marked as moved, which the footnote then explains. */
+  readonly hasSwing = computed(() => (this.groups() ?? []).some(group =>
+    group.arrivals.some(arrival => arrival.swing !== undefined)));
 
   heroDistance(arrival: HeadwayArrival): string {
     return heroDistance(arrival, this.prefs.showDistance());
