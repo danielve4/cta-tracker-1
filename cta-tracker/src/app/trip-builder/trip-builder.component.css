@@ -6,7 +6,7 @@
   padding-top: max(16px, env(safe-area-inset-top));
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
-  padding-bottom: calc(72px + 32px + var(--nav-inset, 16px));
+  padding-bottom: calc(72px + 32px + var(--fab-inset, 16px));
 }
 
 .title { margin-bottom: 8px; }

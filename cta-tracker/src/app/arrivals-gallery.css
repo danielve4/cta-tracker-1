@@ -295,7 +295,7 @@
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 /* Floating buttons */
-.button-favorite { bottom: calc(72px + 16px + var(--nav-inset) + 52px + 12px); }
+.button-favorite { bottom: calc(72px + 16px + var(--fab-inset) + 52px + 12px); }
 .favorited { animation: favorited 0.5s var(--ease-decelerate) 1; }
 .refreshing { animation: refreshSpin 0.6s var(--ease-decelerate) 1; }
 @keyframes favorited { 0% { transform: scale(1); } 20% { transform: scale(1.4); } 85%, 100% { transform: scale(0); } }

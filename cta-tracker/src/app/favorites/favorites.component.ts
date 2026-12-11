@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { SlicePipe } from '@angular/common';
 import { FavoritesService } from '../services/favorites.service';
+import { OngoingTripService } from '../services/ongoing-trip.service';
 import { Favorite } from '../services/Favorite';
 import { Trip, TripLeg, tripRoutes } from '../services/trip/trip';
 import { TRAIN_LINE_CSS_MAP } from '../trainResponse';
@@ -17,6 +18,8 @@ interface GlyphStop { y: number; color: string; end: boolean; }
 export interface TripRow {
   trip: Trip;
   routes: string;
+  /** The trip the rider is on right now. */
+  underWay: boolean;
   rides: GlyphRide[];
   stops: GlyphStop[];
 }
@@ -33,6 +36,7 @@ const GLYPH_HEIGHT = 56;
 })
 export class FavoritesComponent {
   private readonly favoritesService = inject(FavoritesService);
+  private readonly ongoing = inject(OngoingTripService);
   private readonly destroyRef = inject(DestroyRef);
 
   favorites = signal<Favorite[] | null>(null);
@@ -44,12 +48,14 @@ export class FavoritesComponent {
 
   /** Each trip with the same route line the trip screen draws, shrunk to fit beside its name. */
   readonly tripRows = computed<TripRow[]>(() => this.trips().map(trip => {
+    const underWay = this.ongoing.current()?.trip.id === trip.id;
     const legs = trip.legs;
     const step = (GLYPH_HEIGHT - 12) / legs.length;
     const y = (i: number) => 6 + i * step;
     return {
       trip,
       routes: tripRoutes(trip),
+      underWay,
       rides: legs.map((leg, i) => ({ y1: y(i) + 5, y2: y(i + 1) - 5, color: this.legColor(leg) })),
       stops: [...legs.map((leg, i) => ({ y: y(i), color: this.legColor(leg), end: false })),
         { y: y(legs.length), color: this.legColor(legs[legs.length - 1]), end: true }]
@@ -111,6 +117,8 @@ export class FavoritesComponent {
     if (!trip) return;
     this.editableTrips.set(this.editableTrips().filter((_, i) => i !== index));
     this.favoritesService.deleteTrip(trip.id);
+    // Deleting the trip under way ends it: the pill goes with it.
+    this.ongoing.reload();
   }
 
   moveTrip(index: number, direction: number): void {

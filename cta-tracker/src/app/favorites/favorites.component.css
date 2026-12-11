@@ -215,6 +215,7 @@
 .trip-glyph { width: 24px; height: 56px; overflow: visible; }
 .trip-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .trip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trip-now { color: var(--text-primary); }
 .trip-routes {
   color: var(--text-secondary);
   font-size: 15px;

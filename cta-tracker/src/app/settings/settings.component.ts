@@ -25,6 +25,7 @@ import { formatReleaseDate, parseChangelog } from '../services/changelog/changel
 import { AppUpdateService } from '../services/app-update.service';
 import { AMBIENT_DAYLIGHT_KEY, AMBIENT_MONTHS_KEY, AmbientService } from '../services/ambient.service';
 import { daylightWords, monthSwatches, monthWords, yearPosition } from '../services/ambient/ambient';
+import { ACTIVE_RIDE_KEY } from '../services/trip/trip';
 
 /** Read once at build time: the version is package.json's, the entries are CHANGELOG.md's. */
 const RELEASES = parseChangelog(changelogText).map(entry => ({ ...entry, label: formatReleaseDate(entry.date) }));
@@ -62,7 +63,8 @@ const PRESERVED_KEYS = [
   'favorites', 'theme-preference', SHOW_API_TIMESTAMP_KEY, SHOW_DISTANCE_KEY, SHOW_ART_KEY, SHOW_LINE_STATUS_KEY,
   TRAIN_ARRIVALS_LAYOUT_KEY, TRAIN_ARRIVALS_COLUMN_STYLE_KEY, TRAIN_ARRIVALS_SWAPPED_LINES_KEY, ARRIVALS_ALERT_STYLE_KEY, STOP_LIST_ORDER_KEY, ETA_SWING_MINUTES_KEY, COLLECT_STOP_HISTORY_KEY,
   AMBIENT_MONTHS_KEY, AMBIENT_DAYLIGHT_KEY,
-  USE_LOCATION_KEY, SUGGESTION_MODE_KEY, DID_YOU_MEAN_KEY, DID_YOU_MEAN_SESSION_KEY, LAST_ACTIVITY_KEY, SESSION_KEY
+  USE_LOCATION_KEY, SUGGESTION_MODE_KEY, DID_YOU_MEAN_KEY, DID_YOU_MEAN_SESSION_KEY, LAST_ACTIVITY_KEY, SESSION_KEY,
+  ACTIVE_RIDE_KEY
 ];
 
 @Component({

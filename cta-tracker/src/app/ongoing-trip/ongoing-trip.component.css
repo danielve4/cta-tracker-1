@@ -1,0 +1,113 @@
+/* Floats just above the pill nav, in the same glass, so it reads as part of the app shell. Screens
+   that float buttons above the nav move them up by --ongoing-space while it shows (styles.css). */
+.ongoing {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(72px + var(--nav-inset));
+  z-index: 10;
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.3rem 0.35rem 0.3rem 0.8rem;
+  background: var(--pill-nav-bg);
+  border: 1px solid var(--pill-nav-border);
+  border-radius: 16px;
+  box-shadow: var(--pill-nav-shadow);
+  color: var(--text-primary);
+  animation: ongoing-in var(--duration-medium) var(--ease-standard);
+}
+
+@supports (backdrop-filter: blur(20px)) {
+  .ongoing {
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    background: var(--pill-nav-bg-blur);
+  }
+}
+
+.ongoing-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: inherit;
+  text-decoration: none;
+  padding: 0.2rem 0;
+}
+
+.ongoing-ring {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.ongoing-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.ongoing-what {
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ongoing-when {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ongoing-ended {
+  flex: 1;
+  font-size: 0.9rem;
+}
+
+/* The global input, button rule makes every button a 56px full-width box; these are small. */
+.ongoing-end,
+.ongoing-undo {
+  flex: none;
+  width: auto;
+  height: 40px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ongoing-end svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ongoing-undo {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+@keyframes ongoing-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ongoing { animation: none; }
+}
