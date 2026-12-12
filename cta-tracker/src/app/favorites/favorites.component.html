@@ -67,7 +67,7 @@
             </svg>
             <span class="trip-text">
               <span class="trip-name">{{ row.trip.name }}</span>
-              <span class="trip-routes">{{ row.routes }}</span>
+              <span class="trip-routes">@if (row.underWay) {<span class="trip-now">Under way</span>, }{{ row.routes }}</span>
             </span>
           </a>
         </li>

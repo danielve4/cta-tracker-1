@@ -4,6 +4,12 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.24.0 (2026-12-11)
+- A trip you have started now shows on every screen, in a bar just above the menu: where you are on it and the next time that matters, with its clock time beside the minutes (when your bus or train comes, when you get off, when you arrive). Tap it to go back to the trip, or tap the cross to end the trip, with a few seconds to undo.
+- The bar keeps checking your bus or train every 30 seconds while you are on other screens, so the trip is where you left it when you go back.
+- A trip now ends by itself 10 minutes after you reach your last stop.
+- Favorites marks the trip you are on as under way, and Clear Cache no longer ends a trip under way.
+
 ## 1.23.0 (2026-12-11)
 - Arrivals now point out a bus or train whose time at your stop has moved since the app first showed it. A "+4" beside its time means it is now due 4 minutes later than first shown, and "−3" means 3 minutes sooner. A line under the arrivals explains the number. It shows in the Stacked layout.
 - Settings, under Arrivals, has a new Arrival Time Changes choice for how big a change gets marked: 2, 3 (the default), 5 or 10 minutes, or Off.

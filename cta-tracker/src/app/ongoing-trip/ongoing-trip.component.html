@@ -1,0 +1,25 @@
+@if (glance(); as glance) {
+  <div class="ongoing" role="status" aria-live="polite">
+    <a class="ongoing-link" [routerLink]="glance.link" aria-label="Open the trip under way">
+      <svg class="ongoing-ring" viewBox="0 0 16 16" aria-hidden="true" [style.color]="glance.color">
+        <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="3" />
+      </svg>
+      <span class="ongoing-text">
+        <span class="ongoing-what">{{ glance.text }}</span>
+        @if (glance.time) {
+          <span class="ongoing-when">{{ glance.time }}</span>
+        }
+      </span>
+    </a>
+    <button type="button" class="ongoing-end" (click)="end()" aria-label="End trip">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+      </svg>
+    </button>
+  </div>
+} @else if (undo()) {
+  <div class="ongoing" role="status" aria-live="polite">
+    <span class="ongoing-text ongoing-ended">Trip ended</span>
+    <button type="button" class="ongoing-undo" (click)="takeBack()">Undo</button>
+  </div>
+}

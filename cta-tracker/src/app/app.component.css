@@ -1,5 +1,5 @@
 .router-container {
-  padding-bottom: calc(72px + var(--nav-inset));
+  padding-bottom: calc(72px + var(--fab-inset));
 }
 
 header {

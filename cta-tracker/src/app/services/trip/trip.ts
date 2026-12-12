@@ -359,13 +359,14 @@ export function stillToBoard(progress: RideProgress | null, now: number): number
 /** A ride older than this is over, whatever it says. */
 export const RIDE_EXPIRY_MS = 3 * 60 * 60 * 1000;
 
-export function readActiveRide(raw: string | null, tripId: string, now: number): ActiveRide | null {
+/** The ride kept on the phone, whichever trip it is for; null when there is none or it has expired. */
+export function parseActiveRide(raw: string | null, now: number): ActiveRide | null {
   if (!raw) {
     return null;
   }
   try {
     const ride = JSON.parse(raw) as ActiveRide;
-    if (!ride || ride.tripId !== tripId || typeof ride.vehicleId !== 'string' || !ride.vehicleId
+    if (!ride || typeof ride.tripId !== 'string' || !ride.tripId || typeof ride.vehicleId !== 'string' || !ride.vehicleId
       || !Number.isInteger(ride.legIndex) || ride.legIndex < 0
       || !Number.isFinite(ride.startedAt) || now - ride.startedAt > RIDE_EXPIRY_MS || ride.startedAt > now + 60_000) {
       return null;
@@ -374,6 +375,11 @@ export function readActiveRide(raw: string | null, tripId: string, now: number):
   } catch {
     return null;
   }
+}
+
+export function readActiveRide(raw: string | null, tripId: string, now: number): ActiveRide | null {
+  const ride = parseActiveRide(raw, now);
+  return ride?.tripId === tripId ? ride : null;
 }
 
 /** How far along the ridden vehicle is, from following it. */

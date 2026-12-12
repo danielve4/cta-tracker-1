@@ -6,6 +6,7 @@ import { BusService } from '../services/bus.service';
 import { TrainService } from '../services/train.service';
 import { ClockService } from '../services/clock.service';
 import { FavoritesService } from '../services/favorites.service';
+import { OngoingTripService } from '../services/ongoing-trip.service';
 import { formatClockTime } from '../services/arrival-time';
 import { browserStorage } from '../services/prediction/safe-storage';
 import {
@@ -13,6 +14,7 @@ import {
   ownWalk, readActiveRide, routeLabel, stopsWord, tripStory, tripWalks, withWalk
 } from '../services/trip/trip';
 import { TimelineLeg, choiceCost, tripTimeline } from '../services/trip/trip-timeline';
+import { tripIsOver } from '../services/trip/ongoing-trip';
 import { TRIP_GLYPHS } from './trip-glyphs';
 import { RailHeightDirective } from './rail-height.directive';
 import { TripAheadComponent } from '../trip-ahead/trip-ahead.component';
@@ -122,6 +124,7 @@ export class TripComponent {
   private readonly busService = inject(BusService);
   private readonly trainService = inject(TrainService);
   private readonly favoritesService = inject(FavoritesService);
+  private readonly ongoing = inject(OngoingTripService);
   private readonly clock = inject(ClockService);
   private readonly artService = inject(ArtService);
   private readonly destroyRef = inject(DestroyRef);
@@ -730,6 +733,14 @@ export class TripComponent {
       }
     });
 
+    // Got to the end of the trip AUTO_END_AFTER_MS ago: the trip ends by itself.
+    effect(() => {
+      const ride = this.ride();
+      if (ride && tripIsOver(ride, this.legs().length, this.clock.now())) {
+        this.endTrip();
+      }
+    });
+
     const intervalId = setInterval(() => this.refresh(), this.refreshInterval);
     this.destroyRef.onDestroy(() => clearInterval(intervalId));
   }
@@ -814,11 +825,7 @@ export class TripComponent {
     this.lastAlight.set(null);
     this.chosen.set(null);
     this.ride.set(null);
-    try {
-      localStorage.removeItem(ACTIVE_RIDE_KEY);
-    } catch {
-      // Nothing to clear where storage is blocked.
-    }
+    this.ongoing.end();
   }
 
   changeWalk(index: number, delta: number): void {
@@ -848,7 +855,7 @@ export class TripComponent {
 
   private saveRide(ride: ActiveRide): void {
     this.ride.set(ride);
-    this.storage.set(ACTIVE_RIDE_KEY, JSON.stringify(ride));
+    this.ongoing.save(ride);
   }
 
   private legColor(leg: TripLeg): string {

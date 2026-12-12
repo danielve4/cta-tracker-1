@@ -253,6 +253,14 @@ a,abbr,acronym,address,applet,article,aside,audio,b,big,blockquote,body,canvas,c
 :root {
   /* How far the floating nav sits from the bottom edge: 16px, or above the home indicator. */
   --nav-inset: max(16px, env(safe-area-inset-bottom));
+  /* Room for the trip-under-way pill above the nav while it shows; anything floating above the nav
+     sits on --fab-inset so the pill never covers it. */
+  --ongoing-space: 0px;
+  --fab-inset: calc(var(--nav-inset) + var(--ongoing-space));
+}
+
+html[data-ongoing] {
+  --ongoing-space: 60px;
 }
 
 html {
@@ -489,7 +497,7 @@ input, button {
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
   /* The nav's inset and its height, then a clear gap, so the button never crowds the nav. */
-  bottom: calc(72px + 16px + var(--nav-inset));
+  bottom: calc(72px + 16px + var(--fab-inset));
   -webkit-appearance: none;
   border: 1px solid var(--glass-btn-border);
   border-radius: 16px;

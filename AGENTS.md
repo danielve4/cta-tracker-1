@@ -85,6 +85,7 @@ cta-tracker-1/
 │   │   │   ├── stop-order/       # Route order, A to Z and Reverse chips on the Stops and Stations lists
 │   │   │   ├── holiday-train/    # Live CTA Holiday Train (run #1225) and Holiday Bus (#4374), seasonal card
 │   │   │   ├── trip/             # A saved trip: the ride, the walk, the connection and the arrival
+│   │   │   ├── ongoing-trip/     # The trip under way, as a pill above the nav on every other screen
 │   │   │   ├── trip-builder/     # Making a trip from a favorite stop and a nearby connection
 │   │   │   ├── trip-ahead/       # Plan for later: a trip worked out from CTA's timetable for a time picked
 │   │   │   ├── routes/           # Route listing with search
@@ -624,6 +625,19 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and wh
   alight stop more than `NOT_AT_STOP_MS` (2 min) out (`RideProgress.boardEpochMs`, `stillToBoard`),
   so a vehicle still several stops back is never drawn as ridden. On the last ride the hero has no
   lead: the arrival and the stops left already show.
+- **The trip under way shows everywhere** (`ongoing-trip/`, mounted once in `AppComponent`): a pill
+  above the nav on every screen but that trip's own (and its editor) says where the rider is
+  (waiting, riding, walking to the next ride, arrived) with the next time that matters, its clock
+  time beside the minutes; a tap opens the trip, the cross ends it with Undo for `UNDO_MS`.
+  `OngoingTripService` holds the ride in a signal, re-read from `trip-active-ride` on every
+  navigation and when the app comes back to the screen, and the trip screen saves and ends rides
+  through it. The pill asks CTA one thing per 30 s tick (`ongoingAsk`: follow the ridden vehicle, or
+  the stops of the one waited for or walked to) and moves the ride on by the trip screen's own rules
+  (waiting to riding, back to waiting, off at the alight stop). A trip ends by itself
+  `AUTO_END_AFTER_MS` (10 min) after the last ride's time off, on either screen. While the pill shows,
+  `<html data-ongoing>` raises `--fab-inset` by `--ongoing-space`; anything floating above the nav
+  sits on `--fab-inset`. Rules and wording are in `services/trip/ongoing-trip.ts` (unit-tested).
+  The ride is in `PRESERVED_KEYS`, so Clear Cache keeps it.
 - **Connections**: ready time is the time off plus the walk; the first vehicle leaving at least
   `MIN_TRANSFER_MARGIN_MIN` (1) later is the pick, likely from `LIKELY_MARGIN_MIN` (3) and tight below,
   and a scheduled or faulted train is never more than tight.
