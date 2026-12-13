@@ -182,6 +182,25 @@ describe('answers that land out of order', () => {
     expect(stopsIn(view(['1']))).toEqual(['new']);
   });
 
+  it('keeps a newer answer when both requests went out in the same millisecond', () => {
+    const { batcher, sent, view } = setup();
+    batcher.hold(['1'], LIVE_MS);
+    batcher.hold(['1', '9'], LIVE_MS);
+    sent[1].answer({ ok: true, body: { prd: [{ stpid: '1', vid: 'new' }] } });
+    sent[0].answer({ ok: true, body: { prd: [{ stpid: '1', vid: 'old' }] } });
+    expect(stopsIn(view(['1']))).toEqual(['new']);
+  });
+
+  it('keeps a newer answer when an older request sent the same millisecond fails after it', () => {
+    const { batcher, sent, view } = setup();
+    batcher.hold(['1'], LIVE_MS);
+    batcher.hold(['1', '9'], LIVE_MS);
+    sent[1].answer({ ok: true, body: { prd: [{ stpid: '1', vid: 'new' }] } });
+    sent[0].answer({ ok: false, error: 'HTTP 502' });
+    expect(view(['1']).error).toBeUndefined();
+    expect(stopsIn(view(['1']))).toEqual(['new']);
+  });
+
   it('still takes an older request\'s answer when nothing newer has landed', () => {
     const { batcher, sent, view, advance } = setup();
     batcher.hold(['1'], LIVE_MS);

@@ -125,6 +125,22 @@ describe('FeedBook', () => {
     expect(sent.length).toBe(1);
   });
 
+  it('holds a reload asked while the app is hidden until it comes back, even for a once-only URL', () => {
+    const { book, sent, answerAll } = setup();
+    book.acquire('/a', Infinity);
+    answerAll();
+    book.tick(false);
+    book.reload('/a');
+    expect(sent.length).toBe(1);
+    book.tick(false);
+    expect(sent.length).toBe(1);
+    book.tick(true);
+    expect(sent.length).toBe(2);
+    answerAll();
+    book.tick(true);
+    expect(sent.length).toBe(2);
+  });
+
   it('lets the next screen use a fresh answer nobody holds', () => {
     const { book, sent, answerAll, advance } = setup();
     const id = book.acquire('/a', LIVE_MS);

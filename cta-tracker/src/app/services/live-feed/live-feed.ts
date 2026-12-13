@@ -3,7 +3,8 @@
  *
  * One entry per request URL. Every screen that wants the same URL shares the entry, so one answer
  * from CTA serves all of them. An entry is fetched while at least one screen holds it, on the
- * shortest cadence any of them asked for, never twice at once, and never while the app is hidden.
+ * shortest cadence any of them asked for, never twice at once, and never while the app is hidden
+ * (a reload asked then waits for it to come back).
  * An entry nobody holds is kept a short while (`IDLE_KEEP_MS`, or its cadence if shorter) so the
  * next screen can show it at once, then dropped. Nothing is kept longer than its cadence: a screen
  * that comes back later starts from a fresh request, as it did before the feed existed.
@@ -51,15 +52,20 @@ interface Entry {
   readonly holders: Map<number, number>;
   /** When the last request went out, NaN before one. */
   startedAt: number;
+  /** The book's number for the last request, 0 before one; later requests always number higher. */
+  seq: number;
   /** The shortest cadence asked for while anyone last held it. */
   everyMs: number;
   cancel: (() => void) | undefined;
+  /** A reload asked for while the app was hidden, kept for when it comes back. */
+  reloadWanted: boolean;
   state: FeedState;
 }
 
 export class FeedBook {
   private readonly entries = new Map<string, Entry>();
   private nextId = 1;
+  private nextSeq = 1;
   /** Whether the app is on the screen; while it is not, nothing is asked, new URLs included. */
   private visible = true;
 
@@ -89,6 +95,14 @@ export class FeedBook {
     return this.entries.get(url)?.startedAt ?? NaN;
   }
 
+  /**
+   * The number of the last request for `url`, 0 before one. Every request the book sends numbers
+   * higher than all before it, so two sent in the same millisecond can still be put in order.
+   */
+  requestSeq(url: string): number {
+    return this.entries.get(url)?.seq ?? 0;
+  }
+
   /** Says whether the app is on the screen. While hidden nothing is asked, not even a new URL. */
   setVisible(visible: boolean): void {
     this.visible = visible;
@@ -106,7 +120,7 @@ export class FeedBook {
     const id = this.nextId++;
     let entry = this.entries.get(url);
     if (!entry) {
-      entry = { url, holders: new Map(), startedAt: askedAt, everyMs, cancel: undefined, state: EMPTY_FEED };
+      entry = { url, holders: new Map(), startedAt: askedAt, seq: 0, everyMs, cancel: undefined, reloadWanted: false, state: EMPTY_FEED };
       this.entries.set(url, entry);
     } else if (!entry.holders.size && !entry.cancel && !this.fresh(entry)) {
       // Nobody held it and its answer is older than anyone would keep it: start over.
@@ -132,11 +146,20 @@ export class FeedBook {
     }
   }
 
-  /** Asks for `url` now, unless a request for it is already out (it serves this ask too). */
+  /**
+   * Asks for `url` now, unless a request for it is already out (it serves this ask too). While the
+   * app is hidden the ask waits for the first tick after it comes back, a once-only URL's too,
+   * since no cadence would ask for that one again.
+   */
   reload(url: string): void {
     const entry = this.entries.get(url);
-    if (entry && !entry.cancel) {
+    if (!entry || entry.cancel) {
+      return;
+    }
+    if (this.visible) {
       this.fetch(entry);
+    } else {
+      entry.reloadWanted = true;
     }
   }
 
@@ -163,7 +186,7 @@ export class FeedBook {
     if (entry.cancel) {
       return false;
     }
-    if (Number.isNaN(entry.startedAt)) {
+    if (Number.isNaN(entry.startedAt) || entry.reloadWanted) {
       return true;
     }
     return Number.isFinite(entry.everyMs) && now - entry.startedAt >= entry.everyMs - EARLY_MS;
@@ -177,6 +200,8 @@ export class FeedBook {
 
   private fetch(entry: Entry): void {
     entry.startedAt = this.now();
+    entry.seq = this.nextSeq++;
+    entry.reloadWanted = false;
     this.setState(entry, { ...entry.state, loading: true });
     let settled = false;
     const cancel = this.transport(entry.url, result => {

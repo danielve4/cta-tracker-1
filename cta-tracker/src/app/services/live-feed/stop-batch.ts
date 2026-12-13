@@ -49,10 +49,11 @@ export class StopBatcher {
   private readonly named = new Map<string, readonly string[]>();
   private readonly states = new Map<string, FeedState>();
   /**
-   * When the request behind each stop's answer was sent. A stop moved to a new batch can still
-   * hear from the old one; an answer from a request sent before the one already shown is stale.
+   * The book's number for the request behind each stop's answer (`FeedBook.requestSeq`). A stop
+   * moved to a new batch can still hear from the old one; an answer from a request sent before the
+   * one already shown is stale. Numbers, not send times, so two sent in one millisecond still order.
    */
-  private readonly sentAt = new Map<string, number>();
+  private readonly answeredSeq = new Map<string, number>();
   private nextId = 1;
   private dirty = false;
   /** A regroup is scheduled after a hold. */
@@ -127,15 +128,15 @@ export class StopBatcher {
     if (!stops) {
       return;
     }
-    const sent = this.book.askedAt(url);
+    const sent = this.book.requestSeq(url);
     for (const stop of stops) {
       const before = this.state(stop);
       const settles = !state.loading && (state.error !== undefined || state.value !== undefined);
-      if (settles && sent < (this.sentAt.get(stop) ?? -Infinity)) {
+      if (settles && sent < (this.answeredSeq.get(stop) ?? -Infinity)) {
         continue;
       }
       if (settles) {
-        this.sentAt.set(stop, sent);
+        this.answeredSeq.set(stop, sent);
       }
       if (state.loading) {
         this.set(stop, { ...before, loading: true });
@@ -174,7 +175,7 @@ export class StopBatcher {
       if (!held.has(stop) && !state.loading &&
           (state.value === undefined || !(now - state.receivedAt < IDLE_KEEP_MS))) {
         this.states.delete(stop);
-        this.sentAt.delete(stop);
+        this.answeredSeq.delete(stop);
         this.dropped(stop);
       }
     }
