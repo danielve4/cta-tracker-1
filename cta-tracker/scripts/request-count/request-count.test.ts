@@ -327,6 +327,16 @@ const twoBusTrip = {
   ],
   transferFeet: [300]
 };
+// One train: the Blue Line from California to Damen.
+const trainTrip = {
+  type: 'trip', id: 'by-train', name: 'By train',
+  legs: [{ mode: 'train', route: 'Blue', direction: '', boardId: '40570', boardName: 'California', alightId: '40590', alightName: 'Damen' }],
+  transferFeet: []
+};
+// Waiting at California for run 124.
+const waitingForTrain = {
+  tripId: 'by-train', legIndex: 0, vehicleId: '124', startedAt: START, waiting: true, boardAt: START + 7 * 60_000
+};
 // On bus #1233, which left stop 1 at 1:55 PM and reaches stop 2 at 2:10 PM.
 const riding = { tripId: 'commute', legIndex: 0, vehicleId: '1233', startedAt: START - 5 * 60_000 };
 // Waiting at stop 1 for bus #1235, due there at 2:11 PM.
@@ -337,6 +347,10 @@ const savedLists = {
   'traindata': TRAIN_DATA, 'savedAt:traindata': String(START)
 };
 const followBus: Screen = { component: FollowVehicleComponent, params: { vehicleId: '1233' }, query: { from: '1', rt: '22', dir: 'Northbound', des: 'Howard' } };
+
+const trainArrivals: Screen = { component: TrainArrivalsComponent, params: { routeId: 'Blue', stationId: '40570', stationName: 'California' } };
+const favoriteTrain = { route: 'Blue', stopId: 40570, stopName: 'California', direction: '', type: 'train' };
+const trainsListed = (screen: Shown) => (screen['arrivalGroups']() as unknown[] | null) ?? [];
 
 const busesListed = (screen: Shown) => (screen['vehicles']() as { destination?: unknown }[] | null) ?? [];
 
@@ -361,9 +375,20 @@ const FLOWS: Flow[] = [
     check: ([arrivals]) => expect(busesListed(arrivals).some(bus => bus.destination)).toBe(true) },
   { name: 'Bus arrivals, phone in a pocket', url: '/arrivals/22', screens: [{ component: ArrivalsComponent, params: busParams }],
     storage: { ...savedLists, favorites: [favoriteBus()] }, hidden: true },
-  { name: 'Train arrivals, destination picked', url: '/train-arrivals/Blue',
-    screens: [{ component: TrainArrivalsComponent, params: { routeId: 'Blue', stationId: '40570', stationName: 'California' } }],
-    storage: { ...savedLists, favorites: [{ route: 'Blue', stopId: 40570, stopName: 'California', direction: '', type: 'train', destStationId: '40590' }] } },
+  { name: 'Train arrivals, destination picked', url: '/train-arrivals/Blue', screens: [trainArrivals],
+    storage: { ...savedLists, favorites: [{ ...favoriteTrain, destStationId: '40590' }] },
+    check: ([arrivals]) => expect(trainsListed(arrivals).length).toBeGreaterThan(0) },
+  { name: 'Train arrivals, destination picked a minute in', url: '/train-arrivals/Blue', screens: [trainArrivals],
+    storage: { ...savedLists, favorites: [favoriteTrain] },
+    each: ([arrivals], second) => {
+      if (second === 60) {
+        arrivals['setDestination']('40590');
+      }
+      // The trains stay listed while the first answer with the destination loads.
+      if (second >= 5) {
+        expect(trainsListed(arrivals).length).toBeGreaterThan(0);
+      }
+    } },
   { name: 'Follow a bus', url: '/follow/1233', screens: [followBus], storage: { ...savedLists },
     check: ([follow]) => expect(follow['predictions']()).toBeTruthy() },
   { name: 'Follow a train', url: '/train-follow/123', screens: [{ component: TrainFollowComponent, params: { runNumber: '123' }, query: { from: '40570', rt: 'Blue' } }],
@@ -376,6 +401,19 @@ const FLOWS: Flow[] = [
     screens: [{ component: TripComponent, params: { id: 'two-buses' } }, { component: ArrivalsComponent, params: busParams }],
     storage: { ...savedLists, favorites: [favoriteBus(), twoBusTrip] },
     check: ([, arrivals]) => expect(busesListed(arrivals).length).toBeGreaterThan(0) },
+  { name: 'Trip screen, one train', url: '/trip/by-train', screens: [{ component: TripComponent, params: { id: 'by-train' } }],
+    storage: { ...savedLists, favorites: [trainTrip] } },
+  { name: 'Trip screen, one train, and arrivals at its station', url: '/train-arrivals/Blue',
+    screens: [{ component: TripComponent, params: { id: 'by-train' } }, trainArrivals],
+    storage: { ...savedLists, favorites: [favoriteTrain, trainTrip] },
+    check: ([, arrivals]) => expect(trainsListed(arrivals).length).toBeGreaterThan(0) },
+  { name: 'Trip pill, train arrivals where it is waited for', url: '/train-arrivals/Blue',
+    screens: [{ component: OngoingTripComponent }, trainArrivals],
+    storage: { ...savedLists, favorites: [favoriteTrain, trainTrip], 'trip-active-ride': waitingForTrain },
+    check: ([pill, arrivals]) => {
+      expect(pill['glance']()).toBeTruthy();
+      expect(trainsListed(arrivals).length).toBeGreaterThan(0);
+    } },
   { name: 'Trip pill, following the bus being ridden', url: '/follow/1233', screens: [{ component: OngoingTripComponent }, followBus],
     storage: { ...savedLists, favorites: [trip], 'trip-active-ride': riding },
     check: ([pill, follow]) => {

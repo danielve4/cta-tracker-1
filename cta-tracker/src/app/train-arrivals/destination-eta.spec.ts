@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CTAComprehensiveData, TrainEta } from '../trainResponse';
-import { destinationTimeLabel, destinationStations, matchDestinationArrival, shortStationName } from './destination-eta';
+import { CTAComprehensiveData, TrainApiResponse, TrainEta } from '../trainResponse';
+import {
+  destinationTimeLabel, destinationStations, matchDestinationArrival, mergeTrainShares, shortStationName, trainArrivalsStations,
+  trainStationShare
+} from './destination-eta';
 
 const CLARK_LAKE = '40380';
 const BELMONT = '41320';
@@ -106,5 +109,42 @@ describe('shortStationName', () => {
   it('drops a trailing transfer list', () => {
     expect(shortStationName('Belmont (Red/Brown/Purple)')).toBe('Belmont');
     expect(shortStationName('Clark/Lake')).toBe('Clark/Lake');
+  });
+});
+
+describe('train stations asked for together', () => {
+  const answer = (etas: TrainEta[], errCd = '0', errNm: string | null = null): TrainApiResponse =>
+    ({ ctatt: { tmst: '2026-10-12T18:20:00', errCd, errNm, eta: etas } });
+
+  it('gives each station only its own trains', () => {
+    const here = eta();
+    const there = eta({ staId: BELMONT });
+    const both = answer([here, there]);
+    expect(trainStationShare(both, CLARK_LAKE)?.ctatt.eta).toEqual([here]);
+    expect(trainStationShare(both, BELMONT)?.ctatt.eta).toEqual([there]);
+    expect(trainStationShare(both, '40000')?.ctatt.eta).toEqual([]);
+    expect(trainStationShare(both, BELMONT)?.ctatt.tmst).toBe('2026-10-12T18:20:00');
+  });
+
+  it('hands an error to every station', () => {
+    const failed = answer([], '102', 'Invalid parameter');
+    expect(trainStationShare(failed, CLARK_LAKE)).toBe(failed);
+    expect(mergeTrainShares([failed, failed])).toBe(failed);
+  });
+
+  it('merges shares back into one answer', () => {
+    const here = eta();
+    const there = eta({ staId: BELMONT });
+    const merged = mergeTrainShares([answer([here]), undefined, answer([there])]);
+    expect(merged?.ctatt.eta).toEqual([here, there]);
+    expect(merged?.ctatt.errCd).toBe('0');
+    expect(mergeTrainShares([answer([], '102', 'Invalid parameter'), answer([here])])?.ctatt.eta).toEqual([here]);
+    expect(mergeTrainShares([undefined])).toBeUndefined();
+  });
+
+  it('reads the stations an arrivals request names', () => {
+    expect(trainArrivalsStations('https://x.dev/trainstoparrivals?stopId=40380,41320')).toEqual([CLARK_LAKE, BELMONT]);
+    expect(trainArrivalsStations('https://x.dev/trainstoparrivals?stopId=40380')).toEqual([CLARK_LAKE]);
+    expect(trainArrivalsStations('https://x.dev/trainfollow?vehicleId=426')).toBeNull();
   });
 });

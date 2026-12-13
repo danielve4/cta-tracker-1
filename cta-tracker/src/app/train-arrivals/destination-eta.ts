@@ -1,4 +1,4 @@
-import { CTAComprehensiveData, TRAIN_ROUTE_ID_TO_LINE_NAME, TrainEta } from '../trainResponse';
+import { CTAComprehensiveData, TRAIN_ROUTE_ID_TO_LINE_NAME, TrainApiResponse, TrainEta } from '../trainResponse';
 import { formatClockTime, parseTrainTime } from '../services/arrival-time';
 
 /** When a train from this station gets to the rider's chosen destination. */
@@ -72,4 +72,41 @@ export function destinationTimeLabel(destination: DestinationEta): string {
  */
 export function shortStationName(name: string): string {
   return name.replace(/\s*\([^)]*\)\s*$/, '') || name;
+}
+
+/** Train Tracker's limit, and so the most stations the app names in one arrivals request. */
+export const MAX_TRAIN_STATIONS = 4;
+
+/**
+ * One station's share of an arrivals answer for several, reading as if that station had been
+ * asked alone: its trains only. An error is the whole request's, so every station gets it.
+ */
+export function trainStationShare(response: TrainApiResponse | undefined, stationId: string): TrainApiResponse | undefined {
+  if (!response?.ctatt) {
+    return response;
+  }
+  const { ctatt } = response;
+  if (ctatt.errCd !== '0') {
+    return response;
+  }
+  return { ctatt: { ...ctatt, eta: (ctatt.eta ?? []).filter(eta => eta.staId === stationId) } };
+}
+
+/**
+ * Several stations' shares as one answer, as Train Tracker gives for a request naming all of them.
+ * The first share that answered speaks for the request; an error is kept only when none did.
+ */
+export function mergeTrainShares(shares: readonly (TrainApiResponse | undefined)[]): TrainApiResponse | undefined {
+  const answered = shares.filter((share): share is TrainApiResponse => !!share?.ctatt);
+  const ok = answered.filter(share => share.ctatt.errCd === '0');
+  if (!ok.length) {
+    return answered[0];
+  }
+  return { ctatt: { ...ok[0].ctatt, eta: ok.flatMap(share => share.ctatt.eta ?? []) } };
+}
+
+/** The stations a `/trainstoparrivals?stopId=` request names, or null for any other URL. */
+export function trainArrivalsStations(url: string): string[] | null {
+  const match = /\/trainstoparrivals\?stopId=(\d+(?:,\d+)*)$/.exec(url);
+  return match ? match[1].split(',') : null;
 }

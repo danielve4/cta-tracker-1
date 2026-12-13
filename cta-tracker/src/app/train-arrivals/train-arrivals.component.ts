@@ -117,13 +117,13 @@ export class TrainArrivalsComponent {
    */
   private readonly destinationId = signal<string | null>(null);
 
-  // Every 30 s through the live feed, shared with any other screen asking the same stations (a trip
-  // riding from here to the destination). Picking a destination keeps the trains on screen while
-  // the first answer with it loads.
+  // Every 30 s through the live feed. The stations go out in one request with every other station a
+  // screen is watching (a trip riding from here, the trip pill), and each keeps its own answer, so
+  // picking a destination keeps the trains on screen while the destination's first answer loads.
   private readonly arrivalsResource = this.feed.watch<TrainApiResponse>(() => {
     const stationId = this.stationId();
     return stationId ? this.trainService.arrivalsUrl(stationId, this.destination()?.id) : undefined;
-  }, { hold: (previous, next) => firstStation(previous) === firstStation(next) });
+  });
 
   // By line rather than station: CTA cannot filter on both, and a station query would miss
   // line-wide alerts. alertsForTrainStation drops other stations' alerts on the line.
@@ -372,9 +372,4 @@ export class TrainArrivalsComponent {
         }, 300);
       });
   }
-}
-
-/** The station an arrivals address asks for first: the one the screen is open at. */
-function firstStation(url: string): string {
-  return /[?&]stopId=([^,&]*)/.exec(url)?.[1] ?? url;
 }

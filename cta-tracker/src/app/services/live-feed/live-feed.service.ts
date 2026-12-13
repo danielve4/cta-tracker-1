@@ -5,11 +5,28 @@ import {
 } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { BustimeResponse } from '../../busResponse';
+import { TrainApiResponse } from '../../trainResponse';
+import {
+  MAX_TRAIN_STATIONS, mergeTrainShares, trainArrivalsStations, trainStationShare
+} from '../../train-arrivals/destination-eta';
 import { busArrivalsStops, busStopShare, mergeBusShares } from '../bus-destination';
 import { EMPTY_FEED, FeedBook, FeedState, LIVE_MS, TICK_MS } from './live-feed';
-import { MAX_BUS_STOPS, StopBatcher, mergeStopStates } from './stop-batch';
+import { MAX_BUS_STOPS, StopBatchOptions, StopBatcher, mergeStopStates } from './stop-batch';
 
-const BUS_ARRIVALS = `${environment.ctaBaseURL}/busstoparrivals?stopId=`;
+/** A kind of arrivals request whose stops go out batched with every other screen's. */
+interface StopKind {
+  readonly prefix: string;
+  readonly stopsOf: (url: string) => string[] | null;
+  readonly options: StopBatchOptions;
+  readonly batcher: StopBatcher;
+  readonly cells: Map<string, WritableSignal<FeedState>>;
+}
+
+/** A batch-held URL: which kind, and the stops it names. */
+interface Batched {
+  readonly kind: StopKind;
+  readonly stops: string[];
+}
 
 export type FeedStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error';
 
@@ -29,20 +46,16 @@ export interface LiveFeed<T> {
 export interface WatchOptions {
   /** How often to ask while this screen holds the URL; Infinity for once. Default 30 s. */
   everyMs?: number;
-  /**
-   * While a new URL's first answer is out, keep showing the last URL's answer when this says the
-   * two ask the same question (a destination added to a stop's arrivals, say). Default: never.
-   */
-  hold?: (previousUrl: string, nextUrl: string) => boolean;
   injector?: Injector;
 }
 
 /**
  * The one place the app asks CTA for live data. Screens `watch` a URL and every screen watching
- * the same URL shares one request and one answer; see `live-feed.ts` for when it asks. Live bus
- * stop arrivals (`/busstoparrivals?stopId=` on a clock) go further: every stop any screen holds is
- * asked for in one request of up to ten (`stop-batch.ts`), and each screen reads its own stops'
- * share. Only in the browser: during prerendering every feed stays idle.
+ * the same URL shares one request and one answer; see `live-feed.ts` for when it asks. Live
+ * arrivals on a clock go further (`stop-batch.ts`): every bus stop any screen holds is asked for in
+ * one `/busstoparrivals` request of up to ten, every train station in one `/trainstoparrivals`
+ * request of up to four, and each screen reads its own stops' share. Only in the browser: during
+ * prerendering every feed stays idle.
  */
 @Injectable({ providedIn: 'root' })
 export class LiveFeedService {
@@ -50,7 +63,6 @@ export class LiveFeedService {
   private readonly document = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly cells = new Map<string, WritableSignal<FeedState>>();
-  private readonly stopCells = new Map<string, WritableSignal<FeedState>>();
   private readonly book: FeedBook = new FeedBook(
     (url, done) => {
       const sub = this.http.get<unknown>(url).subscribe({
@@ -62,26 +74,27 @@ export class LiveFeedService {
     () => Date.now(),
     (url, state) => {
       this.cells.get(url)?.set(state);
-      this.busStops.answered(url, state);
+      this.kinds.forEach(kind => kind.batcher.answered(url, state));
     },
     url => {
       this.cells.delete(url);
-      this.busStops.forget(url);
+      this.kinds.forEach(kind => kind.batcher.forget(url));
     }
   );
-  private readonly busStops: StopBatcher = new StopBatcher(
-    this.book,
-    {
+  private readonly kinds: StopKind[] = [
+    this.stopKind(`${environment.ctaBaseURL}/busstoparrivals?stopId=`, busArrivalsStops, {
       maxStops: MAX_BUS_STOPS,
-      urlFor: stops => BUS_ARRIVALS + stops.join(','),
+      urlFor: stops => `${environment.ctaBaseURL}/busstoparrivals?stopId=${stops.join(',')}`,
       share: (body, stop) => busStopShare(body as BustimeResponse, stop),
       merge: shares => mergeBusShares(shares as BustimeResponse[])
-    },
-    () => Date.now(),
-    (stop, state) => this.stopCell(stop).set(state),
-    stop => this.stopCells.delete(stop),
-    regroup => queueMicrotask(regroup)
-  );
+    }),
+    this.stopKind(`${environment.ctaBaseURL}/trainstoparrivals?stopId=`, trainArrivalsStations, {
+      maxStops: MAX_TRAIN_STATIONS,
+      urlFor: stations => `${environment.ctaBaseURL}/trainstoparrivals?stopId=${stations.join(',')}`,
+      share: (body, station) => trainStationShare(body as TrainApiResponse, station),
+      merge: shares => mergeTrainShares(shares as TrainApiResponse[])
+    })
+  ];
   private timer: ReturnType<typeof setInterval> | undefined;
   private listening = false;
 
@@ -93,7 +106,6 @@ export class LiveFeedService {
     const injector = options.injector ?? inject(Injector);
     const everyMs = options.everyMs ?? LIVE_MS;
     const current = signal<string | undefined>(undefined);
-    const held = signal<{ url: string; state: FeedState } | undefined>(undefined);
     const wanted = computed(() => this.browser ? url() : undefined);
 
     effect(onCleanup => {
@@ -103,23 +115,17 @@ export class LiveFeedService {
         return;
       }
       untracked(() => {
-        const stops = this.batchable(next, everyMs);
-        if (stops) {
-          const id = this.busStops.hold(stops, everyMs);
+        const batched = this.batchable(next, everyMs);
+        if (batched) {
+          const id = batched.kind.batcher.hold(batched.stops, everyMs);
           this.start();
           current.set(next);
-          onCleanup(() => this.busStops.release(id));
+          onCleanup(() => batched.kind.batcher.release(id));
           return;
         }
         const id = this.acquire(next, everyMs);
         current.set(next);
-        onCleanup(() => {
-          const last = this.cells.get(next)?.();
-          if (options.hold && last && last.value !== undefined && !last.error) {
-            held.set({ url: next, state: last });
-          }
-          this.book.release(next, id);
-        });
+        onCleanup(() => this.book.release(next, id));
       });
     }, { injector });
 
@@ -128,22 +134,13 @@ export class LiveFeedService {
       if (!at) {
         return EMPTY_FEED;
       }
-      const stops = this.batchable(at, everyMs);
-      return stops
-        ? mergeStopStates(stops.map(stop => this.stopCell(stop)()), shares => mergeBusShares(shares as BustimeResponse[]))
+      const batched = this.batchable(at, everyMs);
+      return batched
+        ? mergeStopStates(batched.stops.map(stop => this.stopCell(batched.kind, stop)()), batched.kind.options.merge)
         : this.cells.get(at)?.() ?? EMPTY_FEED;
     });
-    /** The answer on show: this URL's, or the last URL's while this one's first answer is out. */
-    const shown = computed<FeedState>(() => {
-      const s = state();
-      const h = held();
-      const at = current();
-      return s.value === undefined && !s.error && h && at && h.url !== at && options.hold?.(h.url, at)
-        ? { ...h.state, loading: true }
-        : s;
-    });
     const status = computed<FeedStatus>(() => {
-      const s = shown();
+      const s = state();
       if (!current()) {
         return wanted() ? 'loading' : 'idle';
       }
@@ -156,17 +153,17 @@ export class LiveFeedService {
       return s.loading ? 'reloading' : 'resolved';
     });
     return {
-      value: computed(() => shown().value as T | undefined),
-      error: computed(() => shown().error),
+      value: computed(() => state().value as T | undefined),
+      error: computed(() => state().error),
       status,
       isLoading: computed(() => status() === 'loading' || status() === 'reloading'),
-      receivedAt: computed(() => shown().receivedAt),
-      hasValue: () => shown().value !== undefined,
+      receivedAt: computed(() => state().receivedAt),
+      hasValue: () => state().value !== undefined,
       reload: () => {
         const at = untracked(current);
-        const stops = at ? this.batchable(at, everyMs) : null;
-        if (stops) {
-          this.busStops.reload(stops);
+        const batched = at ? this.batchable(at, everyMs) : null;
+        if (batched) {
+          batched.kind.batcher.reload(batched.stops);
         } else if (at) {
           this.book.reload(at);
         }
@@ -175,18 +172,39 @@ export class LiveFeedService {
   }
 
   /**
-   * The stops of a live bus stop arrivals request, which go out batched with every other screen's;
-   * null for anything else. A request asked once (the follow fallback's window) stays as it is.
+   * The stops of a live arrivals request, which go out batched with every other screen's; null for
+   * anything else. A request asked once (the follow fallback's window) stays as it is.
    */
-  private batchable(url: string, everyMs: number): string[] | null {
-    return Number.isFinite(everyMs) && url.startsWith(BUS_ARRIVALS) ? busArrivalsStops(url) : null;
+  private batchable(url: string, everyMs: number): Batched | null {
+    if (!Number.isFinite(everyMs)) {
+      return null;
+    }
+    const kind = this.kinds.find(k => url.startsWith(k.prefix));
+    const stops = kind?.stopsOf(url);
+    return kind && stops ? { kind, stops } : null;
   }
 
-  private stopCell(stop: string): WritableSignal<FeedState> {
-    let cell = this.stopCells.get(stop);
+  private stopKind(prefix: string, stopsOf: (url: string) => string[] | null, options: StopBatchOptions): StopKind {
+    const cells = new Map<string, WritableSignal<FeedState>>();
+    const kind: StopKind = {
+      prefix, stopsOf, options, cells,
+      batcher: new StopBatcher(
+        this.book,
+        options,
+        () => Date.now(),
+        (stop, state) => this.stopCell(kind, stop).set(state),
+        stop => cells.delete(stop),
+        regroup => queueMicrotask(regroup)
+      )
+    };
+    return kind;
+  }
+
+  private stopCell(kind: StopKind, stop: string): WritableSignal<FeedState> {
+    let cell = kind.cells.get(stop);
     if (!cell) {
-      cell = signal(this.busStops?.state(stop) ?? EMPTY_FEED);
-      this.stopCells.set(stop, cell);
+      cell = signal(kind.batcher?.state(stop) ?? EMPTY_FEED);
+      kind.cells.set(stop, cell);
     }
     return cell;
   }
@@ -209,16 +227,16 @@ export class LiveFeedService {
       this.listening = true;
       this.document.addEventListener('visibilitychange', () => {
         if (this.visible()) {
-          this.busStops.tick();
+          this.kinds.forEach(kind => kind.batcher.tick());
           this.book.tick(true);
         }
       });
     }
     if (this.timer === undefined) {
       this.timer = setInterval(() => {
-        this.busStops.tick();
+        this.kinds.forEach(kind => kind.batcher.tick());
         this.book.tick(this.visible());
-        if (!this.book.size && !this.busStops.size) {
+        if (!this.book.size && this.kinds.every(kind => !kind.batcher.size)) {
           clearInterval(this.timer);
           this.timer = undefined;
         }
