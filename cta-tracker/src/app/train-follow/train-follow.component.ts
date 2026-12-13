@@ -1,8 +1,8 @@
-import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { httpResource } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TrainService } from '../services/train.service';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { ClockService } from '../services/clock.service';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
 import { parseTrainTime, formatClockTime, countdownLabel } from '../services/arrival-time';
@@ -34,9 +34,8 @@ export class TrainFollowComponent {
   private readonly trainService = inject(TrainService);
   private readonly clock = inject(ClockService);
   protected readonly prefs = inject(DisplayPreferencesService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly feed = inject(LiveFeedService);
 
-  private readonly refreshInterval = 30 * 1000;
   readonly placeholderRows = [0, 1, 2, 3];
 
   private readonly routeParams = toSignal(this.activatedRoute.paramMap,
@@ -49,13 +48,13 @@ export class TrainFollowComponent {
   /** The station picked as the destination, kept in the address so a reload keeps it. */
   destinationId = computed(() => this.queryParams().get('to') ?? '');
 
-  private readonly followResource = httpResource<TrainApiResponse>(() => {
+  // Every 30 s through the live feed, shared with a trip riding this train and its pill.
+  private readonly followResource = this.feed.watch<TrainApiResponse>(() => {
     const run = this.runNumber();
     return run ? this.trainService.followUrl(run) : undefined;
   });
 
-  private readonly response = computed(() =>
-    this.followResource.hasValue() ? this.followResource.value() : undefined);
+  private readonly response = computed(() => this.followResource.value());
 
   // Station coordinates for the computed distances; see the note in train-arrivals.
   private readonly comprehensiveData = toSignal(this.trainService.getComprehensiveData(),
@@ -71,7 +70,8 @@ export class TrainFollowComponent {
     if (!etas || etas.length === 0) {
       return null;
     }
-    const receivedAt = this.lastRefreshed()?.getTime() ?? Date.now();
+    const answeredAt = this.followResource.receivedAt();
+    const receivedAt = Number.isFinite(answeredAt) ? answeredAt : Date.now();
     const now = this.clock.now();
     const responseTime = parseTrainTime(response.ctatt.tmst);
     // The follow endpoint omits lat/lon from each eta and reports the train's position once at
@@ -171,17 +171,16 @@ export class TrainFollowComponent {
   lastRefreshed = signal<Date | null>(null);
 
   constructor() {
+    // Refresh timestamp + haptic feedback on each new answer, timed from when it landed.
     effect(() => {
-      if (this.followResource.status() === 'resolved') {
-        this.lastRefreshed.set(new Date());
+      const at = this.followResource.receivedAt();
+      if (this.followResource.status() === 'resolved' && Number.isFinite(at) && at !== untracked(this.lastRefreshed)?.getTime()) {
+        this.lastRefreshed.set(new Date(at));
         if (typeof navigator.vibrate !== 'undefined') {
           navigator.vibrate(5);
         }
       }
     });
-
-    const intervalId = setInterval(() => this.followResource.reload(), this.refreshInterval);
-    this.destroyRef.onDestroy(() => clearInterval(intervalId));
   }
 
   /** Where tapping a station row goes: that station's arrivals on this train's line. */

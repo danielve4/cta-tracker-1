@@ -1,10 +1,10 @@
 import { Component, ChangeDetectionStrategy, DestroyRef, afterNextRender, computed, effect, inject, signal } from '@angular/core';
-import { httpResource } from '@angular/common/http';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs/operators';
 import { BusService } from '../services/bus.service';
 import { TrainService } from '../services/train.service';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { ClockService } from '../services/clock.service';
 import { OngoingTripService } from '../services/ongoing-trip.service';
 import { RideProgress, TripLeg, pickConnection, samePass, stillToBoard, tripWalks, waitIsOver } from '../services/trip/trip';
@@ -17,8 +17,9 @@ import { TRAIN_LINE_CSS_MAP, TrainApiResponse } from '../trainResponse';
 
 /**
  * The trip under way, on every screen but its own: what is happening, the time that matters next,
- * a tap back to the trip and an end button with a moment to undo. It asks CTA one thing every 30 s,
- * whichever the rider's stage needs, and moves the ride on by the same rules as the trip screen, so
+ * a tap back to the trip and an end button with a moment to undo. It asks CTA one thing every 30 s
+ * through the live feed, whichever the rider's stage needs (so a follow or arrivals screen open on
+ * the same vehicle or stops shares the answer), and moves the ride on by the same rules as the trip screen, so
  * the trip is where the rider left it when they go back. Renders nothing until after the first render,
  * since the prerendered screens cannot know about a ride.
  */
@@ -36,8 +37,8 @@ export class OngoingTripComponent {
   private readonly trainService = inject(TrainService);
   private readonly clock = inject(ClockService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly feed = inject(LiveFeedService);
 
-  private readonly refreshInterval = 30 * 1000;
   private readonly started = signal(false);
   private readonly url = signal('');
 
@@ -64,7 +65,6 @@ export class OngoingTripComponent {
     return ask ? this.current()?.trip.legs[ask.legIndex] ?? null : null;
   });
 
-  // Asked by a computed URL string, so the request starts again only when the address changes.
   private readonly askUrl = computed(() => {
     const ask = this.ask();
     const leg = this.askLeg();
@@ -79,8 +79,8 @@ export class OngoingTripComponent {
       ? this.busService.stopsArrivalsUrl([leg.boardId, leg.alightId])
       : this.trainService.arrivalsUrl(leg.boardId, leg.alightId);
   });
-  private readonly answer = httpResource<unknown>(() => this.askUrl());
-  private readonly received = signal(0);
+  private readonly answer = this.feed.watch<unknown>(() => this.askUrl());
+  private readonly received = computed(() => this.answer.receivedAt());
   /** Where the ridden vehicle was last due at the alight stop, so the ride ends once it is no longer listed. */
   private readonly lastAlight = signal<number | null>(null);
 
@@ -152,18 +152,14 @@ export class OngoingTripComponent {
       this.url.set(this.router.url);
       this.ongoing.reload();
       this.started.set(true);
+      // The live feed asks CTA again by itself when the app comes back; the ride is read afresh here.
       const onVisible = () => {
         if (document.visibilityState === 'visible') {
           this.ongoing.reload();
-          this.refresh();
         }
       };
       document.addEventListener('visibilitychange', onVisible);
-      const intervalId = setInterval(() => this.refresh(), this.refreshInterval);
-      this.destroyRef.onDestroy(() => {
-        document.removeEventListener('visibilitychange', onVisible);
-        clearInterval(intervalId);
-      });
+      this.destroyRef.onDestroy(() => document.removeEventListener('visibilitychange', onVisible));
     });
 
     this.router.events.pipe(filter(event => event instanceof NavigationEnd), takeUntilDestroyed()).subscribe(event => {
@@ -171,12 +167,6 @@ export class OngoingTripComponent {
       if (this.started()) {
         // The trip screen, Favorites and Settings write the ride and the trips: read them afresh.
         this.ongoing.reload();
-      }
-    });
-
-    effect(() => {
-      if (this.answer.status() === 'resolved') {
-        this.received.set(Date.now());
       }
     });
 
@@ -246,12 +236,6 @@ export class OngoingTripComponent {
         this.lastAlight.set(null);
       }
     });
-  }
-
-  private refresh(): void {
-    if (this.askUrl()) {
-      this.answer.reload();
-    }
   }
 
   end(): void {

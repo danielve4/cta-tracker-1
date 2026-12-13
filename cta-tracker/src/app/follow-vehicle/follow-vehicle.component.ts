@@ -1,6 +1,5 @@
-import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, untracked } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { httpResource } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BusService } from '../services/bus.service';
 import { ClockService } from '../services/clock.service';
@@ -13,6 +12,7 @@ import {
   FALLBACK_STOP_LIMIT, busAtStops, fallbackWindow, lastHeard, nextWindowStart, patternStops
 } from '../services/bus-follow-fallback';
 import { BustimeResponse, Prd } from '../busResponse';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { TimeuntilPipe } from '../timeuntil.pipe';
 import { FollowDestination, FollowDestinationComponent } from '../follow-destination/follow-destination.component';
 import { DestinationOption } from '../services/destination-search';
@@ -39,9 +39,8 @@ export class FollowVehicleComponent {
   private readonly busService = inject(BusService);
   private readonly clock = inject(ClockService);
   protected readonly prefs = inject(DisplayPreferencesService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly feed = inject(LiveFeedService);
 
-  private readonly refreshInterval = 30 * 1000;
   readonly placeholderRows = [0, 1, 2, 3];
 
   private readonly routeParams = toSignal(this.activatedRoute.paramMap,
@@ -58,13 +57,13 @@ export class FollowVehicleComponent {
   private readonly linkDirection = computed(() => this.queryParams().get('dir') ?? '');
   private readonly linkDestination = computed(() => this.queryParams().get('des') ?? '');
 
-  private readonly followResource = httpResource<BustimeResponse>(() => {
+  // Every 30 s through the live feed, shared with a trip riding this bus and its pill.
+  private readonly followResource = this.feed.watch<BustimeResponse>(() => {
     const id = this.vehicleId();
     return id ? this.busService.followUrl(id) : undefined;
   });
 
-  private readonly response = computed(() =>
-    this.followResource.hasValue() ? this.followResource.value() : undefined);
+  private readonly response = computed(() => this.followResource.value());
 
   private readonly followed = computed(() => this.response()?.prd ?? []);
 
@@ -103,16 +102,18 @@ export class FollowVehicleComponent {
   private readonly window = computed(() =>
     fallbackWindow(this.routeStops(), this.anchorStop(), this.busNextStop()));
 
-  private readonly fallbackResource = httpResource<BustimeResponse>(() => {
+  // Asked once per window, and again on each follow answer that still misses (see the constructor),
+  // so it keeps step with following by id rather than running a clock of its own.
+  private readonly fallbackResource = this.feed.watch<BustimeResponse>(() => {
     const window = this.window();
     return this.followMissing() && window.length ? this.busService.stopsArrivalsUrl(window) : undefined;
-  });
+  }, { everyMs: Infinity });
 
   private readonly fallbackFound = computed(() => {
     if (!this.followMissing() || !this.fallbackResource.hasValue()) {
       return [];
     }
-    return busAtStops(this.fallbackResource.value().prd, String(this.vehicleId()), this.window());
+    return busAtStops(this.fallbackResource.value()!.prd, String(this.vehicleId()), this.window());
   });
 
   /** Whether the list comes from the stops' arrivals instead of from following the bus. */
@@ -128,7 +129,8 @@ export class FollowVehicleComponent {
     if (!source.length) {
       return null;
     }
-    const receivedAt = this.lastRefreshed()?.getTime() ?? Date.now();
+    const answeredAt = this.followMissing() ? this.fallbackResource.receivedAt() : this.followResource.receivedAt();
+    const receivedAt = Number.isFinite(answeredAt) ? answeredAt : Date.now();
     const now = this.clock.now();
     // Stops stay in route order; only CTA's invalidated predictions are dropped.
     return source.filter(p => !isHiddenPrediction(p)).map(p => ({
@@ -240,11 +242,12 @@ export class FollowVehicleComponent {
   lastRefreshed = signal<Date | null>(null);
 
   constructor() {
+    // Refresh timestamp + haptic feedback on each new answer, timed from when it landed.
     effect(() => {
-      const follow = this.followResource.status();
-      const fallback = this.fallbackResource.status();
-      if (follow === 'resolved' || fallback === 'resolved') {
-        this.lastRefreshed.set(new Date());
+      const at = Math.max(...[this.followResource.receivedAt(), this.fallbackResource.receivedAt()]
+        .filter(Number.isFinite));
+      if (Number.isFinite(at) && at !== untracked(this.lastRefreshed)?.getTime()) {
+        this.lastRefreshed.set(new Date(at));
         if (typeof navigator.vibrate !== 'undefined') {
           navigator.vibrate(5);
         }
@@ -259,8 +262,23 @@ export class FollowVehicleComponent {
       }
     });
 
-    const intervalId = setInterval(() => this.getFollowData(), this.refreshInterval);
-    this.destroyRef.onDestroy(() => clearInterval(intervalId));
+    // Each answer from following by id that still misses the bus moves the fallback's window up to
+    // the first stop the bus still has, so it moves along with the bus. A new window is a new
+    // request; the same window is asked again. The fallback's first answer is never asked twice.
+    effect(() => {
+      this.followResource.receivedAt();
+      untracked(() => {
+        const fallback = this.fallbackResource.status();
+        if (!this.followMissing() || (fallback !== 'resolved' && fallback !== 'error')) {
+          return;
+        }
+        const before = this.window().join(',');
+        this.busNextStop.set(nextWindowStart(this.fallbackFound(), this.busNextStop()));
+        if (this.window().join(',') === before) {
+          this.fallbackResource.reload();
+        }
+      });
+    });
   }
 
   /** Where tapping a stop row goes: that stop's arrivals, for the route and direction of this bus. */
@@ -269,19 +287,10 @@ export class FollowVehicleComponent {
   }
 
   /**
-   * Asks again: following by id first, and the fallback's stops too while it is in use. The
-   * fallback's window moves up to the first stop the bus still has, so it moves along with the bus;
-   * when that changes the stops, the new request is the refresh.
+   * Asks again now: following by id, and while it misses the bus, its next answer moves the
+   * fallback along (see the constructor).
    */
   getFollowData(): void {
     this.followResource.reload();
-    if (!this.followMissing()) {
-      return;
-    }
-    const before = this.window().join(',');
-    this.busNextStop.set(nextWindowStart(this.fallbackFound(), this.busNextStop()));
-    if (this.window().join(',') === before) {
-      this.fallbackResource.reload();
-    }
   }
 }

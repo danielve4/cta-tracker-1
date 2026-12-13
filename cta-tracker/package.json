@@ -1,9 +1,10 @@
 {
   "name": "cta-tracker",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "scripts": {
     "ng": "ng",
     "test": "vitest run",
+    "requests:count": "vitest run -c vitest.requests.config.ts",
     "test:watch": "vitest",
     "art:catalog": "node scripts/build-art-catalog.mjs",
     "start": "ng serve --host 0.0.0.0",

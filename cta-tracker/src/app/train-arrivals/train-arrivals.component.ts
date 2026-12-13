@@ -1,6 +1,6 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, untracked, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { httpResource } from '@angular/common/http';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { TrainService } from '../services/train.service';
@@ -40,6 +40,10 @@ import { AmbientService } from '../services/ambient.service';
 import { ArtPlateComponent } from '../art-plate/art-plate.component';
 import { DestinationPickerComponent } from '../destination-picker/destination-picker.component';
 
+/** How often the side channels are asked; arrivals themselves are every 30 s. */
+const ALERTS_EVERY_MS = 90_000; // the alerts Worker keeps CTA's answer this long
+const TIMETABLE_EVERY_MS = 10 * 60_000; // the timetable's line moves with the hour, not the minute
+
 @Component({
   selector: 'app-train-arrivals',
   templateUrl: './train-arrivals.component.html',
@@ -70,9 +74,9 @@ export class TrainArrivalsComponent {
   private readonly artService = inject(ArtService);
   private readonly theme = inject(ThemeService);
   private readonly ambient = inject(AmbientService);
+  private readonly feed = inject(LiveFeedService);
 
   readonly skeletonCards = [0, 1, 2];
-  private readonly refreshInterval = 30 * 1000;
 
   private readonly routeParams = toSignal(this.activatedRoute.paramMap,
     { initialValue: this.activatedRoute.snapshot.paramMap });
@@ -113,17 +117,20 @@ export class TrainArrivalsComponent {
    */
   private readonly destinationId = signal<string | null>(null);
 
-  private readonly arrivalsResource = httpResource<TrainApiResponse>(() => {
+  // Every 30 s through the live feed. The stations go out in one request with every other station a
+  // screen is watching (a trip riding from here, the trip pill), and each keeps its own answer, so
+  // picking a destination keeps the trains on screen while the destination's first answer loads.
+  private readonly arrivalsResource = this.feed.watch<TrainApiResponse>(() => {
     const stationId = this.stationId();
     return stationId ? this.trainService.arrivalsUrl(stationId, this.destination()?.id) : undefined;
   });
 
   // By line rather than station: CTA cannot filter on both, and a station query would miss
   // line-wide alerts. alertsForTrainStation drops other stations' alerts on the line.
-  private readonly alertsResource = httpResource<CtaAlertsResponse>(() => {
+  private readonly alertsResource = this.feed.watch<CtaAlertsResponse>(() => {
     const routeId = this.routeId();
     return routeId ? this.alertsService.routeAlertsUrl(routeId) : undefined;
-  });
+  }, { everyMs: ALERTS_EVERY_MS });
 
   // Alerts are a side channel: a failed or malformed fetch shows no banner and never touches arrivals.
   alerts = computed<ServiceAlert[]>(() => {
@@ -131,7 +138,7 @@ export class TrainArrivalsComponent {
       return [];
     }
     try {
-      const alerts = normalizeAlerts(this.alertsResource.value());
+      const alerts = normalizeAlerts(this.alertsResource.value()!);
       return sortBySeverity(alertsForTrainStation(alerts, this.routeId(), this.stationId()));
     } catch {
       return [];
@@ -147,12 +154,13 @@ export class TrainArrivalsComponent {
     this.comprehensiveData()?.stations?.[this.stationId()] ?? null);
 
   // Minutes from this station to each later one, by CTA's timetable, shown beside the picker's stations.
-  private readonly alongResource = httpResource<TimetableResponse>(() =>
-    this.stationId() ? timetableAlongUrl(environment.ctaBaseURL, this.routeId(), this.stationId()) : undefined);
+  private readonly alongResource = this.feed.watch<TimetableResponse>(() =>
+    this.stationId() ? timetableAlongUrl(environment.ctaBaseURL, this.routeId(), this.stationId()) : undefined,
+  { everyMs: Infinity });
 
   destinationOptions = computed(() => {
     const options = destinationStations(this.comprehensiveData(), this.routeId(), this.stationId());
-    const minutes = minutesAlong(this.alongResource.hasValue() ? this.alongResource.value() : undefined, this.routeId());
+    const minutes = minutesAlong(this.alongResource.value(), this.routeId());
     return minutes.size
       ? options.map(option => minutes.has(option.id) ? { ...option, detail: `${minutes.get(option.id)} min` } : option)
       : options;
@@ -167,7 +175,7 @@ export class TrainArrivalsComponent {
   });
 
   private readonly processed = computed<{ groups: ArrivalGroup[] | null; error: string | undefined }>(() => {
-    const response = this.arrivalsResource.hasValue() ? this.arrivalsResource.value() : undefined;
+    const response = this.arrivalsResource.value();
     if (!response) {
       return { groups: null, error: this.arrivalsResource.error() ? 'Network error' : undefined };
     }
@@ -187,7 +195,8 @@ export class TrainArrivalsComponent {
       }
       // Anchor each prediction to a real instant on this device's clock, then let it decay
       // against the ticking clock rather than freezing at the API's snapshot.
-      const receivedAt = this.lastRefreshed()?.getTime() ?? Date.now();
+      const answeredAt = this.arrivalsResource.receivedAt();
+      const receivedAt = Number.isFinite(answeredAt) ? answeredAt : Date.now();
       const now = this.clock.now();
       const responseTime = parseTrainTime(response.ctatt.tmst);
       const station = this.station();
@@ -251,7 +260,7 @@ export class TrainArrivalsComponent {
   headwayGroups = computed(() => {
     const groups = withSwings(this.liveGroups(), this.etaSwing.baselines(), this.swingStopKey(),
       this.prefs.etaSwingMinutes());
-    const stop = this.timetableResource.hasValue() ? this.timetableResource.value() : undefined;
+    const stop = this.timetableResource.value();
     const now = this.clock.now();
     // No lateness for trains: Train Tracker's runs are not the timetable's trip numbers, and a
     // train carries no scheduled start to match on.
@@ -263,10 +272,9 @@ export class TrainArrivalsComponent {
 
   // CTA's timetable for this station: how often each way runs and the last train tonight. A side
   // channel like alerts: a failed fetch only leaves the panels without that line.
-  private readonly timetableResource = httpResource<TimetableResponse>(() =>
-    timetableStopUrl(environment.ctaBaseURL, [this.routeId()], this.stationId()));
-
-  private reloads = 0;
+  private readonly timetableResource = this.feed.watch<TimetableResponse>(() =>
+    timetableStopUrl(environment.ctaBaseURL, [this.routeId()], this.stationId()),
+  { everyMs: TIMETABLE_EVERY_MS });
   /** The soonest train in either direction; the art plate is scaled to this wait. */
   nextArrival = computed(() => soonestArrival((this.arrivalGroups() ?? []).flatMap(group =>
     group.arrivals.map(arrival => ({ countdown: arrival.countdown, destination: arrival.destNm })))));
@@ -302,9 +310,11 @@ export class TrainArrivalsComponent {
     });
     this.destroyRef.onDestroy(() => this.theme.pageGround.set(null));
 
+    // Refresh timestamp + haptic feedback on each new answer, timed from when it landed.
     effect(() => {
-      if (this.arrivalsResource.status() === 'resolved') {
-        this.lastRefreshed.set(new Date());
+      const at = this.arrivalsResource.receivedAt();
+      if (this.arrivalsResource.status() === 'resolved' && Number.isFinite(at) && at !== untracked(this.lastRefreshed)?.getTime()) {
+        this.lastRefreshed.set(new Date(at));
         if (typeof navigator.vibrate !== 'undefined') {
           navigator.vibrate(5);
         }
@@ -321,25 +331,15 @@ export class TrainArrivalsComponent {
           this.destinationId.set(favorite?.destStationId ?? null);
         });
     });
-
-    const intervalId = setInterval(() => this.reload(), this.refreshInterval);
-    this.destroyRef.onDestroy(() => clearInterval(intervalId));
   }
 
   getArrivals(): void {
     // A manual refresh says the rider is actually waiting at this stop, which dwell time alone
     // doesn't distinguish from a screen left open in a pocket.
     this.tracker.noteRefresh();
-    this.reload();
-  }
-
-  private reload(): void {
+    // Everything else on the screen refreshes on its own through the live feed.
     this.arrivalsResource.reload();
     this.alertsResource.reload();
-    // The timetable's line moves with the hour, not the minute: every ten minutes.
-    if (++this.reloads % 20 === 0) {
-      this.timetableResource.reload();
-    }
   }
 
   swapColumns(): void {

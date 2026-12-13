@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Prd } from '../busResponse';
-import { busDestinationEta, busDestinationStops, matchBusDestination } from './bus-destination';
+import { busArrivalsStops, busDestinationEta, busDestinationStops, busStopShare, matchBusDestination } from './bus-destination';
 
 function prd(fields: Partial<Prd>): Prd {
   return {
@@ -73,5 +73,41 @@ describe('busDestinationEta', () => {
     expect(busDestinationEta(due, NaN, there, 'x', 5_000_000))
       .toEqual({ name: 'x', epochMs: 5_000_000 + 10 * 60_000, rideMinutes: 9 });
     expect(busDestinationEta(prd({ tmstmp: '' }), NaN, there, 'x', 0)).toBeUndefined();
+  });
+});
+
+describe('busStopShare', () => {
+  const here = prd({ stpid: '1917', vid: '1' });
+  const there = prd({ stpid: '1926', vid: '1', prdtm: '20261206 16:20' });
+
+  it('splits one answer for two stops into each stop\'s own', () => {
+    const both = { prd: [here, there] };
+    expect(busStopShare(both, 1917)).toEqual({ prd: [here] });
+    expect(busStopShare(both, '1926')).toEqual({ prd: [there] });
+  });
+
+  it('gives a stop with nothing coming its own error, or CTA\'s usual one', () => {
+    const onlyThere = { prd: [there], error: [{ stpid: '1917', msg: 'No arrival times' }] };
+    expect(busStopShare(onlyThere, 1917)).toEqual({ error: [{ stpid: '1917', msg: 'No arrival times' }] });
+    expect(busStopShare(onlyThere, 1926)).toEqual({ prd: [there] });
+    expect(busStopShare({ prd: [there] }, 1917)).toEqual({ error: [{ stpid: '1917', msg: 'No arrival times' }] });
+  });
+
+  it('keeps an error that names no stop for both', () => {
+    const down = { error: [{ stpid: '', msg: 'Transaction limit exceeded' }] };
+    expect(busStopShare(down, 1917)).toEqual(down);
+    expect(busStopShare(down, 1926)).toEqual(down);
+  });
+
+  it('passes nothing through as nothing', () => {
+    expect(busStopShare(undefined, 1917)).toBeUndefined();
+  });
+});
+
+describe('busArrivalsStops', () => {
+  it('reads the stops a bus stop arrivals request names', () => {
+    expect(busArrivalsStops('https://x.dev/busstoparrivals?stopId=1,22,333')).toEqual(['1', '22', '333']);
+    expect(busArrivalsStops('https://x.dev/busfollow?vehicleId=1')).toBeNull();
+    expect(busArrivalsStops('https://x.dev/busstoparrivals?stopId=1&top=3')).toBeNull();
   });
 });

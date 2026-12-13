@@ -1,6 +1,6 @@
-import { Component, ChangeDetectionStrategy, computed, effect, inject, signal, DestroyRef } from '@angular/core';
+import { Component, ChangeDetectionStrategy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { httpResource } from '@angular/common/http';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { RouterLink } from '@angular/router';
 import { TrainService } from '../services/train.service';
 import { ClockService } from '../services/clock.service';
@@ -44,7 +44,7 @@ export class HolidayTrainComponent {
   private readonly trainService = inject(TrainService);
   private readonly clock = inject(ClockService);
 
-  private readonly refreshInterval = 30 * 1000;
+  private readonly feed = inject(LiveFeedService);
   readonly run = HOLIDAY_TRAIN_RUN;
 
   readonly scheduleYear = HOLIDAY_SCHEDULE_YEAR;
@@ -77,7 +77,8 @@ export class HolidayTrainComponent {
     };
   });
 
-  private readonly followResource = httpResource<TrainApiResponse>(() =>
+  // Every 30 s through the live feed while CTA's schedule says the train may be out.
+  private readonly followResource = this.feed.watch<TrainApiResponse>(() =>
     this.watching() ? this.trainService.followUrl(HOLIDAY_TRAIN_RUN) : undefined);
 
   /** Station names and stop order, for "just left" on the journey. */
@@ -96,8 +97,9 @@ export class HolidayTrainComponent {
     if (!this.followResource.hasValue()) {
       return null;
     }
-    const receivedAt = this.lastRefreshed()?.getTime() ?? Date.now();
-    return readHolidayTrain(this.followResource.value(), receivedAt, this.comprehensiveData());
+    const answeredAt = this.followResource.receivedAt();
+    const receivedAt = Number.isFinite(answeredAt) ? answeredAt : Date.now();
+    return readHolidayTrain(this.followResource.value()!, receivedAt, this.comprehensiveData());
   });
 
   readonly running = computed(() => {
@@ -148,22 +150,14 @@ export class HolidayTrainComponent {
 
   constructor() {
     effect(() => {
-      if (this.followResource.status() === 'resolved') {
-        this.lastRefreshed.set(new Date());
+      const at = this.followResource.receivedAt();
+      if (Number.isFinite(at) && at !== untracked(this.lastRefreshed)?.getTime()) {
+        this.lastRefreshed.set(new Date(at));
       }
     });
-
-    const intervalId = setInterval(() => {
-      if (this.watching()) {
-        this.followResource.reload();
-      }
-    }, this.refreshInterval);
-    inject(DestroyRef).onDestroy(() => clearInterval(intervalId));
   }
 
   refresh(): void {
-    if (this.watching()) {
-      this.followResource.reload();
-    }
+    this.followResource.reload();
   }
 }
