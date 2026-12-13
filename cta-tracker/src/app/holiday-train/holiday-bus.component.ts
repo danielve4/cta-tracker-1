@@ -1,5 +1,5 @@
-import { Component, ChangeDetectionStrategy, computed, effect, inject, signal, DestroyRef } from '@angular/core';
-import { httpResource } from '@angular/common/http';
+import { Component, ChangeDetectionStrategy, computed, inject } from '@angular/core';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { RouterLink } from '@angular/router';
 import { BusService } from '../services/bus.service';
 import { ClockService } from '../services/clock.service';
@@ -192,9 +192,14 @@ export class HolidayBusComponent {
     };
   });
 
-  private readonly followResource = httpResource<BustimeResponse>(() =>
+  // Every 30 s through the live feed while CTA's schedule says the bus may be out; shared with
+  // the follow screen for the same bus.
+  private readonly followResource = inject(LiveFeedService).watch<BustimeResponse>(() =>
     this.watching() ? this.busService.followUrl(+HOLIDAY_BUS_VEHICLE) : undefined);
-  private readonly lastRefreshed = signal<number | null>(null);
+  private readonly lastRefreshed = computed(() => {
+    const at = this.followResource.receivedAt();
+    return Number.isFinite(at) ? at : null;
+  });
 
   readonly status = computed<HolidayBusStatus | null>(() => {
     if (!this.watching()) {
@@ -204,7 +209,7 @@ export class HolidayBusComponent {
       return { state: 'unknown', message: "Couldn't reach Bus Tracker." };
     }
     return this.followResource.hasValue()
-      ? readHolidayBus(this.followResource.value(), this.lastRefreshed() ?? Date.now())
+      ? readHolidayBus(this.followResource.value()!, this.lastRefreshed() ?? Date.now())
       : null;
   });
 
@@ -227,23 +232,7 @@ export class HolidayBusComponent {
 
   readonly next = computed(() => this.stops()[0] ?? null);
 
-  constructor() {
-    effect(() => {
-      if (this.followResource.status() === 'resolved') {
-        this.lastRefreshed.set(Date.now());
-      }
-    });
-    const intervalId = setInterval(() => {
-      if (this.watching()) {
-        this.followResource.reload();
-      }
-    }, 30 * 1000);
-    inject(DestroyRef).onDestroy(() => clearInterval(intervalId));
-  }
-
   refresh(): void {
-    if (this.watching()) {
-      this.followResource.reload();
-    }
+    this.followResource.reload();
   }
 }

@@ -91,6 +91,7 @@ cta-tracker-1/
 │   │   │   ├── routes/           # Route listing with search
 │   │   │   ├── stops/            # Stop listing for a route/direction
 │   │   │   ├── services/         # BusService, FavoritesService, AlertsService
+│   │   │   │   ├── live-feed/    # The one place live data is asked for: shared, paced, paused while hidden
 │   │   │   │   ├── alerts/       # CTA alerts parsing, filtering and ordering (Angular-free)
 │   │   │   │   ├── art/          # Art catalog reading, per-stop picking, wall and paint colours (Angular-free)
 │   │   │   │   ├── texture/      # Generated textures: brushstrokes, pencil hatching, plaster and linen (Angular-free)
@@ -108,7 +109,8 @@ cta-tracker-1/
 │   │   └── styles.css            # Global styles (CSS reset, grid, theme)
 │   ├── scripts/
 │   │   ├── build-art-catalog.mjs # Rebuilds src/assets/art/catalog.json from the Art Institute API (run by hand)
-│   │   └── art/                  # Its inputs: hand-curated place matches and struck artwork ids
+│   │   ├── art/                  # Its inputs: hand-curated place matches and struck artwork ids
+│   │   └── request-count/        # `npm run requests:count`: requests each screen sends, on a faked clock
 │   ├── angular.json              # Angular CLI build config
 │   ├── tsconfig.json             # TypeScript config
 │   ├── tsconfig.app.json         # App-specific TS config
@@ -139,7 +141,7 @@ cta-tracker-1/
 - **Functional providers**: Application is bootstrapped via `bootstrapApplication()` with `provideRouter()`, `provideHttpClient()`, `provideServiceWorker()` and `provideClientHydration()`.
 - **Prerendering**: `''`, `routes` and `favorites` are prerendered. Anything reading `localStorage`, IndexedDB or `navigator` must be guarded with `isPlatformBrowser` and deferred to `afterNextRender()`.
 - **Zoneless change detection**: Uses `provideZonelessChangeDetection()`; Zone.js is not installed and `polyfills` is empty.
-- **Signals**: Components expose `signal()`/`computed()` state, with `toSignal`, `rxResource` and `httpResource` bridging async sources. `FavoritesService` is the one remaining Observable-based service.
+- **Signals**: Components expose `signal()`/`computed()` state, with `toSignal`, `rxResource` and `httpResource` bridging async sources; anything that refreshes on a clock goes through the live feed instead (see "The live feed"). `FavoritesService` is the one remaining Observable-based service.
 - **Saved lists**: Bus routes, directions and stops (`BusService`) and train lines and stations (`TrainService`) go through `services/stored-list.ts`. The saved copy in `localStorage` shows at once; once it is a day old (`LIST_REFRESH_MS`) the next read also fetches a fresh one in the background and saves it, keeping the saved copy if that fails. The save time sits under `savedAt:<key>`, a prefix of its own so scans for `busroutestops?` keys never meet it. Settings → Clear Cache still wipes both.
 - **Stop list order** (`services/stop-order.ts`, Angular-free, unit-tested; chips in `stop-order/`): the
   Stops and train Stations screens share one choice, route order or A to Z (numbers by value), and
@@ -247,12 +249,43 @@ cta-tracker-1/
 - **Bus destination**: the same chip on bus arrivals lists the route's stops in this direction, from
   `BusService.stops` (the saved list the Stops screen uses). Bus Tracker lists them by name, not
   along the route, so a stop the bus has passed can be picked and just gets no time. While one is
-  picked the screen asks `/busstoparrivals` for that stop too, as a side channel like alerts (a
-  failure only drops the times). `matchBusDestination` in `services/bus-destination.ts` takes the
+  picked the screen asks `/busstoparrivals?stopId=here,there` in the one request (Bus Tracker takes
+  up to ten stops) and splits it with `busStopShare`, so each stop reads as if asked alone; a stop
+  with nothing coming only drops the times. `matchBusDestination` in `services/bus-destination.ts` takes the
   same `vid` on the same `tatripid` at the destination, not earlier than here (times are to the
   minute); a due bus is anchored to when the response landed. Panels whose buses get there come
   first (`busHeadwayGroups`), and canceled buses never carry a destination. Saved on the favorite
   as `destStationId` (the stop's stpid), the field trains already use.
+
+### The live feed (`services/live-feed/`)
+
+Every request that repeats on a clock goes through `LiveFeedService.watch(url, { everyMs })`, never
+an `httpResource` plus a `setInterval` of its own. It keeps one entry per URL, so every screen that
+wants the same address (the follow screen, a trip and its pill on the same bus; a stop's arrivals and
+a trip waiting there) shares one request and one answer. Things to know:
+- **When it asks** is decided in `live-feed.ts` (`FeedBook`, Angular-free, unit-tested): one 5 s
+  tick (`TICK_MS`) fetches each held URL once its cadence is up, the shortest any holder asked for,
+  never with a request already out, and not at all while the app is hidden; when it comes back,
+  everything due is asked at once. `everyMs: Infinity` asks once per URL (timetable lookups that
+  change only with their address). Cadences: live arrivals and following 30 s (`LIVE_MS`), alerts
+  90 s and detours 5 min (what the Workers keep), the timetable line 10 min, the GTFS feeds 3 min,
+  the holiday card 1 min.
+- **Nothing is cached beyond the cadence** (owner's rule): an entry nobody holds is kept at most
+  `IDLE_KEEP_MS` (30 s) or its cadence if shorter, so going back to a screen shows the last answer
+  only when it is still that fresh, and starts over otherwise.
+- **Anchor countdowns to `receivedAt()`**, when the answer landed, not `Date.now()` when a status
+  changes: a screen that joins a shared entry gets an answer another screen asked for earlier.
+- The handle reads like `httpResource` (`value`, `hasValue`, `error`, `status`, `isLoading`,
+  `reload`), but `hasValue()` is not a type guard and `value()` is undefined after an error.
+  `reload()` asks now unless a request is already out; the refresh buttons use it.
+- `hold` keeps the last URL's answer on screen while a new URL's first answer loads, when the two
+  ask the same thing: both arrivals screens use it so picking a destination never blanks the list.
+- The follow-a-bus fallback is `everyMs: Infinity`, moved along by each answer from following by id,
+  so it keeps step with it rather than running a clock of its own.
+- `npm run requests:count` (`scripts/request-count/`, not part of `npm test`) builds the main
+  screens with Angular's real injector, a counting HTTP backend and made-up CTA answers on a faked
+  clock, and prints how many requests each sends in five minutes (`MINUTES=` to change). Run it
+  before and after a change to anything that polls.
 
 ### App updates (`services/app-update.service.ts`)
 
@@ -375,8 +408,8 @@ keeps only this bus (`services/bus-follow-fallback.ts`, Angular-free, unit-teste
   the Worker. `patternStops` takes the direction's longest
   regular pattern that serves the stop, and a detour pattern only when no regular one does.
 - The window ends at the rider's stop (`from`) until the bus is found, then starts at the first stop
-  the bus still has (`nextWindowStart`), moved only on the 30 s tick so a landing answer never
-  triggers a second request. Opened with no `from`, it uses where following last worked.
+  the bus still has (`nextWindowStart`), moved on each answer from following by id, never on the
+  fallback's own first answer, so one answer never triggers a second request. Opened with no `from`, it uses where following last worked.
 - The link from bus arrivals carries `rt`, `dir` and `des` (`stacked-headway.ts`), so the header
   never goes blank. CTA's error text is never shown; the screen says in its own words what it could
   not find, and while the fallback is in use a note says the stops are limited and when CTA last
@@ -591,9 +624,9 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and wh
   from the line's stop sequence, shortest span for a Loop line). `RailHeightDirective` measures the ride's
   line, `pipsThatFit` turns that into a count, and `ridePips` shows them all or the first few and the last
   few around an ellipsis. `markerOnPips` keeps the rider's marker between the stop last passed and the next.
-- **Resources ask by a computed URL string.** `httpResource` starts over, and drops its value, every time its
-  request function runs, even for the same address, so each one reads a `computed` that returns the URL;
-  otherwise every clock tick or stops refresh made the approaching vehicle blink out. The approach is also
+- **Feeds ask by a computed URL string**, so an address is recomputed only when it changes; the live
+  feed keeps an answer across a URL function that reruns for the same address, which `httpResource`
+  did not (every clock tick made the approaching vehicle blink out). The approach is also
   held for two minutes (`APPROACH_HOLD_MS`) when a follow answer comes back empty.
 - **The vehicle on its way in**: for the next leg to board, the planned vehicle is followed by id
   (`/busfollow`, `/trainfollow`) and drawn on a row just above the boarding stop with the stop it
@@ -669,8 +702,8 @@ Things to know before changing any of it:
   from anywhere on the line (an elevator at 69th shows up for every Red Line stop), so a station
   alert is kept only at its own station, and a line alert only when it names no station.
 - **Alerts never block arrivals.** Both arrivals screens fetch them through a separate
-  `httpResource`, and any failure or parse error yields an empty banner. They refresh on the same
-  30 s tick as predictions.
+  live feed entry, and any failure or parse error yields an empty banner. They refresh every 90 s,
+  as long as the alerts Worker keeps CTA's answer.
 - **Severity below `MINOR_SEVERITY` (20) folds behind a toggle** in the banner (elevators, stop
   relocations, stop notes). These are most of the active alerts, so listing them would bury real
   service problems.
@@ -942,7 +975,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/eta-swing.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/follow-number.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/live-feed/live-feed.ts`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/eta-swing.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/follow-number.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
@@ -956,7 +989,8 @@ reach the bundle.
 Each Worker has its own suite: `cd workers/<name> && npm test`. Its handler takes the upstream
 `fetch` as a parameter, so the tests run on plain Node with no Workers runtime.
 
-There are no component or integration tests. Anything involving the router, IndexedDB or
+There are no component or integration tests, apart from the request count (`npm run
+requests:count`, see "The live feed"), which also checks that the screens it builds show arrivals. Anything involving the router, IndexedDB or
 geolocation is verified by driving a real browser instead.
 
 ### Backend Patterns

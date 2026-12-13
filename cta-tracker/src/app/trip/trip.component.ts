@@ -1,9 +1,9 @@
-import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, DestroyRef, afterNextRender } from '@angular/core';
+import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, afterNextRender } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { httpResource } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BusService } from '../services/bus.service';
 import { TrainService } from '../services/train.service';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { ClockService } from '../services/clock.service';
 import { FavoritesService } from '../services/favorites.service';
 import { OngoingTripService } from '../services/ongoing-trip.service';
@@ -127,10 +127,9 @@ export class TripComponent {
   private readonly ongoing = inject(OngoingTripService);
   private readonly clock = inject(ClockService);
   private readonly artService = inject(ArtService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly feed = inject(LiveFeedService);
   private readonly storage = browserStorage();
 
-  private readonly refreshInterval = 30 * 1000;
   readonly maxWalk = MAX_WALK_MINUTES;
   readonly glyphs = TRIP_GLYPHS;
 
@@ -182,13 +181,10 @@ export class TripComponent {
       : this.trainService.arrivalsUrl(leg.boardId, leg.alightId);
   }
 
-  // One resource per leg, up to MAX_TRIP_LEGS.
-  // Each resource asks by a computed URL string: a resource starts a fresh request, and drops what it
-  // has, whenever its request function runs again, even for the same address, so it must only run
-  // when the address itself changes.
+  // One feed per leg, up to MAX_TRIP_LEGS, every 30 s, shared with the trip's pill and with the
+  // arrivals screen when it asks the same two stops.
   private readonly stopsUrls = Array.from({ length: MAX_TRIP_LEGS }, (_, i) => computed(() => this.stopsUrl(i)));
-  private readonly stopsResources = this.stopsUrls.map(url => httpResource<unknown>(() => url()));
-  private readonly stopsReceived = this.stopsUrls.map(() => signal(0));
+  private readonly stopsResources = this.stopsUrls.map(url => this.feed.watch<unknown>(() => url()));
 
   // ── CTA's timetable ──
 
@@ -208,7 +204,7 @@ export class TripComponent {
       ? timetableRideUrl(environment.ctaBaseURL, leg.route, leg.boardId, leg.alightId, { departs: [...new Set(departs)] })
       : undefined;
   }));
-  private readonly ridesResources = this.ridesUrls.map(url => httpResource<TimetableResponse>(() => url()));
+  private readonly ridesResources = this.ridesUrls.map(url => this.feed.watch<TimetableResponse>(() => url(), { everyMs: Infinity }));
 
   // For each leg, when its last ride tonight leaves (or, once service has stopped, when the first
   // one does), asked from the quarter hour so the address changes four times an hour.
@@ -217,9 +213,9 @@ export class TripComponent {
     const leg = this.legs()[i];
     return leg ? timetableRideUrl(environment.ctaBaseURL, leg.route, leg.boardId, leg.alightId, { after: this.endFrom(), limit: 1 }) : undefined;
   }));
-  private readonly endResources = this.endUrls.map(url => httpResource<TimetableResponse>(() => url()));
+  private readonly endResources = this.endUrls.map(url => this.feed.watch<TimetableResponse>(() => url(), { everyMs: Infinity }));
   private readonly serviceEnds = computed(() => this.endResources.map(resource =>
-    resource.hasValue() ? serviceEnd(knownRoute(resource.value()), this.endFrom()) : null));
+    resource.hasValue() ? serviceEnd(knownRoute(resource.value()!), this.endFrom()) : null));
   private readonly heldRides = this.ridesUrls.map(() => signal<TimetableRide[]>([]));
 
   // For each leg, CTA's timetable past the last vehicle CTA lists, so a connection that nothing live
@@ -234,7 +230,7 @@ export class TripComponent {
     const from = timetableFrom(this.liveOptions()[i] ?? [], this.clock.now(), RIDE_ROUND_MS);
     return timetableRideUrl(environment.ctaBaseURL, leg.route, leg.boardId, leg.alightId, { after: from, limit: 10 });
   }));
-  private readonly timetableResources = this.timetableUrls.map(url => httpResource<TimetableResponse>(() => url()));
+  private readonly timetableResources = this.timetableUrls.map(url => this.feed.watch<TimetableResponse>(() => url(), { everyMs: Infinity }));
   private readonly heldTimetable = this.timetableUrls.map(() => signal<TimetableRide[]>([]));
 
   private readonly ridingLeg = computed(() => {
@@ -253,8 +249,8 @@ export class TripComponent {
     }
     return leg.mode === 'bus' ? this.busService.followUrl(+ride.vehicleId) : this.trainService.followUrl(ride.vehicleId);
   });
-  private readonly follow = httpResource<unknown>(() => this.followUrl());
-  private readonly followReceived = signal(0);
+  // Every 30 s, shared with the follow screen and the trip's pill.
+  private readonly follow = this.feed.watch<unknown>(() => this.followUrl());
 
   private readonly followProgress = computed<RideProgress | null>(() => {
     const leg = this.ridingLeg();
@@ -263,8 +259,8 @@ export class TripComponent {
     }
     const value = this.follow.value();
     return leg.mode === 'bus'
-      ? busRideProgress((value as BustimeResponse)?.prd, leg, this.followReceived(), this.clock.now())
-      : trainRideProgress(value as TrainApiResponse, leg, this.followReceived());
+      ? busRideProgress((value as BustimeResponse)?.prd, leg, this.follow.receivedAt(), this.clock.now())
+      : trainRideProgress(value as TrainApiResponse, leg, this.follow.receivedAt());
   });
 
   /**
@@ -306,7 +302,7 @@ export class TripComponent {
     if (!resource?.hasValue()) {
       return null;
     }
-    const received = this.stopsReceived[ride.legIndex]();
+    const received = resource.receivedAt();
     return leg.mode === 'bus'
       ? busAlightFromArrivals(resource.value() as BustimeResponse, leg, ride.vehicleId, received, this.clock.now())
       : trainAlightFromArrivals(resource.value() as TrainApiResponse, leg, ride.vehicleId, received);
@@ -325,7 +321,7 @@ export class TripComponent {
     }
     // The alight helpers find a vehicle at a leg's alight stop; asked about the boarding stop instead.
     const atBoard = { ...leg, alightId: leg.boardId };
-    const received = this.stopsReceived[ride.legIndex]();
+    const received = resource.receivedAt();
     const found = leg.mode === 'bus'
       ? busAlightFromArrivals(resource.value() as BustimeResponse, atBoard, ride.vehicleId, received, this.clock.now())
       : trainAlightFromArrivals(resource.value() as TrainApiResponse, atBoard, ride.vehicleId, received);
@@ -342,7 +338,7 @@ export class TripComponent {
     if (!resource?.hasValue()) {
       return [];
     }
-    const received = this.stopsReceived[i]();
+    const received = resource.receivedAt();
     return leg.mode === 'bus'
       ? busLegOptions(resource.value() as BustimeResponse, leg, received, this.clock.now())
       : trainLegOptions(resource.value() as TrainApiResponse, leg, received, this.headsPast(i));
@@ -441,7 +437,7 @@ export class TripComponent {
       ? this.busService.followUrl(+target.vehicleId)
       : this.trainService.followUrl(target.vehicleId);
   });
-  private readonly approachFollow = httpResource<unknown>(() => this.approachUrl());
+  private readonly approachFollow = this.feed.watch<unknown>(() => this.approachUrl());
 
   /** The last place the approaching vehicle was seen, kept through a refresh that comes back empty. */
   private lastApproach: { key: string; where: VehicleApproach; seenAt: number } | null = null;
@@ -453,7 +449,7 @@ export class TripComponent {
       return null;
     }
     const key = `${target.index}:${target.vehicleId}`;
-    const value = this.approachFollow.hasValue() ? this.approachFollow.value() : undefined;
+    const value = this.approachFollow.value();
     const where = value === undefined ? null : target.leg.mode === 'bus'
       ? busApproach((value as BustimeResponse)?.prd, target.leg)
       : trainApproach(value as TrainApiResponse, target.leg);
@@ -657,25 +653,15 @@ export class TripComponent {
   constructor() {
     afterNextRender(() => this.load());
 
-    effect(() => {
-      if (this.follow.status() === 'resolved') {
-        this.followReceived.set(Date.now());
-      }
-    });
-    this.stopsResources.forEach((resource, i) => effect(() => {
-      if (resource.status() === 'resolved') {
-        this.stopsReceived[i].set(Date.now());
-      }
-    }));
     // Keep the timetable's rides between answers, so a new boarding time never blanks a time off.
     this.ridesResources.forEach((resource, i) => effect(() => {
       if (resource.hasValue()) {
-        this.heldRides[i].set(ridesOf(resource.value()).filter((ride): ride is TimetableRide => !!ride));
+        this.heldRides[i].set(ridesOf(resource.value()!).filter((ride): ride is TimetableRide => !!ride));
       }
     }));
     this.timetableResources.forEach((resource, i) => effect(() => {
       if (resource.hasValue()) {
-        this.heldTimetable[i].set(ridesOf(resource.value()).filter((ride): ride is TimetableRide => !!ride));
+        this.heldTimetable[i].set(ridesOf(resource.value()!).filter((ride): ride is TimetableRide => !!ride));
       }
     }));
 
@@ -740,9 +726,6 @@ export class TripComponent {
         this.endTrip();
       }
     });
-
-    const intervalId = setInterval(() => this.refresh(), this.refreshInterval);
-    this.destroyRef.onDestroy(() => clearInterval(intervalId));
   }
 
   private load(): void {
@@ -754,6 +737,7 @@ export class TripComponent {
     }
   }
 
+  /** Asks again now; the live feed refreshes the trip every 30 s on its own. */
   refresh(): void {
     if (this.ridingLeg()) {
       this.follow.reload();

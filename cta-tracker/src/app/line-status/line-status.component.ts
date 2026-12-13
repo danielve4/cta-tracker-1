@@ -1,8 +1,8 @@
-import { Component, ChangeDetectionStrategy, computed, effect, inject, signal, DestroyRef } from '@angular/core';
-import { httpResource } from '@angular/common/http';
+import { Component, ChangeDetectionStrategy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { TrainService } from '../services/train.service';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { ClockService } from '../services/clock.service';
 import { GtfsRealtimeService, needsGtfsKey } from '../services/gtfs-realtime.service';
 import {
@@ -39,22 +39,23 @@ export class LineStatusComponent {
 
   readonly line = signal('Red');
   readonly lastRefreshed = signal<Date | null>(null);
-  private readonly refreshInterval = 30 * 1000;
+  private readonly feed = inject(LiveFeedService);
   /** The GTFS feeds change slowly next to train positions, and each pull decodes the whole city. */
   private readonly feedRefreshInterval = 3 * 60 * 1000;
 
   readonly lineName = computed(() => TRAIN_ROUTE_ID_TO_LINE_NAME[this.line()] ?? this.line());
   readonly lineColor = computed(() => `var(${TRAIN_LINE_CSS_MAP[this.line()]})`);
 
-  private readonly positionsResource = httpResource<TrainPositionsResponse>(() =>
+  // Every 30 s, and the GTFS feeds every 3 min, through the live feed.
+  private readonly positionsResource = this.feed.watch<TrainPositionsResponse>(() =>
     this.trainService.positionsUrl(this.line()));
-  private readonly vehiclesResource = httpResource<GtfsFeed<GtfsVehicle>>(() =>
-    this.gtfs.feedUrl('vehicles', this.line()));
-  private readonly tripsResource = httpResource<GtfsFeed<GtfsTripUpdate>>(() =>
-    this.gtfs.feedUrl('trips', this.line()));
+  private readonly vehiclesResource = this.feed.watch<GtfsFeed<GtfsVehicle>>(() =>
+    this.gtfs.feedUrl('vehicles', this.line()), { everyMs: this.feedRefreshInterval });
+  private readonly tripsResource = this.feed.watch<GtfsFeed<GtfsTripUpdate>>(() =>
+    this.gtfs.feedUrl('trips', this.line()), { everyMs: this.feedRefreshInterval });
 
-  private readonly vehicles = computed(() => this.vehiclesResource.hasValue() ? this.vehiclesResource.value() : undefined);
-  private readonly trips = computed(() => this.tripsResource.hasValue() ? this.tripsResource.value() : undefined);
+  private readonly vehicles = computed(() => this.vehiclesResource.value());
+  private readonly trips = computed(() => this.tripsResource.value());
   private readonly crowding = computed(() => crowdingByVehicle(this.vehicles()));
 
   readonly feedState = computed<FeedState>(() => {
@@ -75,13 +76,13 @@ export class LineStatusComponent {
     if (!this.positionsResource.hasValue()) {
       return null;
     }
-    return trainsOnLine(this.positionsResource.value(), this.crowding());
+    return trainsOnLine(this.positionsResource.value()!, this.crowding());
   });
   readonly trainError = computed(() => {
     if (this.positionsResource.error()) {
       return 'Could not reach Train Tracker.';
     }
-    const ctatt = this.positionsResource.hasValue() ? this.positionsResource.value()?.ctatt : undefined;
+    const ctatt = this.positionsResource.value()?.ctatt;
     return ctatt && ctatt.errCd !== '0' && ctatt.errNm ? ctatt.errNm : null;
   });
   readonly directions = computed(() => byDirection(this.trains() ?? []).map(group => ({
@@ -100,15 +101,10 @@ export class LineStatusComponent {
 
   constructor() {
     effect(() => {
-      if (this.positionsResource.status() === 'resolved') {
-        this.lastRefreshed.set(new Date());
+      const at = this.positionsResource.receivedAt();
+      if (Number.isFinite(at) && at !== untracked(this.lastRefreshed)?.getTime()) {
+        this.lastRefreshed.set(new Date(at));
       }
-    });
-    const positionsId = setInterval(() => this.positionsResource.reload(), this.refreshInterval);
-    const feedsId = setInterval(() => this.reloadFeeds(), this.feedRefreshInterval);
-    inject(DestroyRef).onDestroy(() => {
-      clearInterval(positionsId);
-      clearInterval(feedsId);
     });
   }
 

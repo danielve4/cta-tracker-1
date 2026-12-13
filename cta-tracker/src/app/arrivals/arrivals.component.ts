@@ -1,6 +1,5 @@
 import { Component, ChangeDetectionStrategy, signal, computed, effect, inject, untracked, DestroyRef } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { httpResource } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { BusService } from '../services/bus.service';
@@ -29,7 +28,8 @@ import { ArtPlateComponent } from '../art-plate/art-plate.component';
 import { StackedHeadwayComponent } from '../stacked-headway/stacked-headway.component';
 import { BusHeadwayInput, busHeadwayGroups } from '../stacked-headway/stacked-headway';
 import { DestinationPickerComponent } from '../destination-picker/destination-picker.component';
-import { busDestinationEta, busDestinationStops, matchBusDestination } from '../services/bus-destination';
+import { busDestinationEta, busDestinationStops, busStopShare, matchBusDestination } from '../services/bus-destination';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { shortStationName } from '../train-arrivals/destination-eta';
 import { BusScheduleResponse, scheduledHeadwayGroups, upcomingDepartures } from '../services/bus-schedule';
 import { HeadwayPanelGroup, withSwings, withTimetable } from '../stacked-headway/stacked-headway';
@@ -40,8 +40,10 @@ import {
 } from '../services/timetable';
 import { environment } from '../../environments/environment';
 
-/** How many 30 s refreshes between timetable lookups: every ten minutes. */
-const TIMETABLE_EVERY_RELOADS = 20;
+/** How often each side channel is asked, at most; arrivals themselves are every 30 s. */
+const ALERTS_EVERY_MS = 90_000; // the alerts Worker keeps CTA's answer this long
+const DETOURS_EVERY_MS = 5 * 60_000; // the API Worker keeps CTA's detours this long
+const TIMETABLE_EVERY_MS = 10 * 60_000; // the timetable's line moves with the hour, not the minute
 
 interface BusArrivalDisplay extends BusHeadwayInput {
   apiArrivalTime: string;
@@ -78,9 +80,9 @@ export class ArrivalsComponent {
   private readonly artService = inject(ArtService);
   private readonly theme = inject(ThemeService);
   private readonly ambient = inject(AmbientService);
+  private readonly feed = inject(LiveFeedService);
 
   readonly skeletonCards = [0, 1, 2];
-  private readonly refreshInterval = 30 * 1000;
 
   private readonly routeParams = toSignal(this.activatedRoute.paramMap,
     { initialValue: this.activatedRoute.snapshot.paramMap });
@@ -120,10 +122,20 @@ export class ArrivalsComponent {
   });
   paint = computed(() => busPaint(this.art()?.work, this.theme.resolvedTheme()));
 
-  private readonly arrivalsResource = httpResource<BustimeResponse>(() => {
+  // This stop's arrivals, and the picked destination's in the same request (Bus Tracker takes up
+  // to ten stops), so a destination costs nothing extra. Any other screen asking the same stops,
+  // like a trip waiting here, shares the answer. Picking a destination keeps the buses on screen
+  // while the first answer with it loads.
+  private readonly answer = this.feed.watch<BustimeResponse>(() => {
     const stopId = this.forStopId();
-    return stopId ? this.busService.arrivalsUrl(stopId) : undefined;
-  });
+    const destination = this.destination();
+    return !stopId ? undefined
+      : destination ? this.busService.stopsArrivalsUrl([String(stopId), destination.id])
+        : this.busService.arrivalsUrl(stopId);
+  }, { hold: (previous, next) => firstStop(previous) === firstStop(next) });
+  /** This stop's share of the answer, read as if it had been asked alone. */
+  private readonly arrivals = computed(() =>
+    this.answer.hasValue() ? busStopShare(this.answer.value(), this.forStopId()) : undefined);
 
   /**
    * The rider's pick, a stop further along this route and direction. Favorites restore and save it;
@@ -144,13 +156,14 @@ export class ArrivalsComponent {
   });
 
   // Minutes from this stop to each later one, by CTA's timetable, shown beside the picker's stops.
-  private readonly alongResource = httpResource<TimetableResponse>(() =>
-    this.forStopId() ? timetableAlongUrl(environment.ctaBaseURL, this.forRoute(), this.forStopId()) : undefined);
+  private readonly alongResource = this.feed.watch<TimetableResponse>(() =>
+    this.forStopId() ? timetableAlongUrl(environment.ctaBaseURL, this.forRoute(), this.forStopId()) : undefined,
+  { everyMs: Infinity });
 
   destinationOptions = computed(() => {
     const options = busDestinationStops(
       this.stopsResource.hasValue() ? this.stopsResource.value().stops : null, this.forStopId());
-    const minutes = minutesAlong(this.alongResource.hasValue() ? this.alongResource.value() : undefined, this.forRoute());
+    const minutes = minutesAlong(this.alongResource.value(), this.forRoute());
     return minutes.size
       ? options.map(option => minutes.has(option.id) ? { ...option, detail: `${minutes.get(option.id)} min` } : option)
       : options;
@@ -164,22 +177,24 @@ export class ArrivalsComponent {
     return destination ? `To ${shortStationName(destination.name)}` : 'Destination';
   });
 
-  // The destination's own predictions, asked alongside this stop's while one is picked. Like alerts,
-  // a side channel: a failed fetch only leaves the buses without a destination time.
-  private readonly destinationResource = httpResource<BustimeResponse>(() => {
+  // The destination's own predictions, from the same answer. A stop CTA has nothing for only leaves
+  // the buses without a destination time.
+  private readonly destinationPrds = computed(() => {
     const destination = this.destination();
-    return destination ? this.busService.arrivalsUrl(+destination.id) : undefined;
+    return destination && this.answer.hasValue()
+      ? busStopShare(this.answer.value(), destination.id)?.prd ?? []
+      : [];
   });
 
-  private readonly alertsResource = httpResource<CtaAlertsResponse>(() => {
+  private readonly alertsResource = this.feed.watch<CtaAlertsResponse>(() => {
     const route = this.forRoute();
     return route ? this.alertsService.routeAlertsUrl(route) : undefined;
-  });
+  }, { everyMs: ALERTS_EVERY_MS });
 
-  private readonly detoursResource = httpResource<BusDetoursResponse>(() => {
+  private readonly detoursResource = this.feed.watch<BusDetoursResponse>(() => {
     const route = this.forRoute();
     return route ? this.busService.detoursUrl(route, this.forDirection()) : undefined;
-  });
+  }, { everyMs: DETOURS_EVERY_MS });
 
   // Alerts are a side channel: a failed or malformed fetch shows no banner and never touches arrivals.
   private readonly routeAlerts = computed<ServiceAlert[]>(() => {
@@ -187,7 +202,7 @@ export class ArrivalsComponent {
       return [];
     }
     try {
-      return normalizeAlerts(this.alertsResource.value());
+      return normalizeAlerts(this.alertsResource.value()!);
     } catch {
       return [];
     }
@@ -198,7 +213,7 @@ export class ArrivalsComponent {
       return [];
     }
     try {
-      return activeDetours(this.detoursResource.value(), this.forRoute(), this.forDirection(), new Date(this.clock.now()));
+      return activeDetours(this.detoursResource.value()!, this.forRoute(), this.forDirection(), new Date(this.clock.now()));
     } catch {
       return [];
     }
@@ -207,8 +222,9 @@ export class ArrivalsComponent {
 
   // Only while a detour is in force: the direction's live stop list, whose dtrrem / dtradd say which
   // stops each detour skips or adds, and the route's name for the headline.
-  private readonly detourStopsResource = httpResource<BustimeResponse>(() =>
-    this.hasDetours() ? this.busService.stopsUrl(this.forRoute(), this.forDirection()) : undefined);
+  private readonly detourStopsResource = this.feed.watch<BustimeResponse>(() =>
+    this.hasDetours() ? this.busService.stopsUrl(this.forRoute(), this.forDirection()) : undefined,
+  { everyMs: Infinity });
   private readonly routeNameResource = rxResource({
     params: () => this.hasDetours() ? this.forRoute() : undefined,
     stream: ({ params: route }) => this.busService.routes().pipe(
@@ -223,7 +239,7 @@ export class ArrivalsComponent {
       return [];
     }
     try {
-      const stops = this.detourStopsResource.hasValue() ? this.detourStopsResource.value().stops : undefined;
+      const stops = this.detourStopsResource.value()?.stops;
       const routeName = this.routeNameResource.hasValue() ? this.routeNameResource.value() : undefined;
       return detourAlerts(inForce, this.forRoute(), this.routeAlerts(), {
         routeName,
@@ -239,16 +255,15 @@ export class ArrivalsComponent {
   alerts = computed<ServiceAlert[]>(() => sortBySeverity([...this.routeAlerts(), ...this.detours()]));
 
   vehicles = computed<BusArrivalDisplay[] | null>(() => {
-    const response = this.arrivalsResource.hasValue() ? this.arrivalsResource.value() : undefined;
+    const response = this.arrivals();
     if (!response || response.error || !response.prd) {
       return null;
     }
-    const receivedAt = this.lastRefreshed()?.getTime() ?? Date.now();
+    const answeredAt = this.answer.receivedAt();
+    const receivedAt = Number.isFinite(answeredAt) ? answeredAt : Date.now();
     const now = this.clock.now();
     const destination = this.destination();
-    const atDestination = destination && this.destinationResource.hasValue()
-      ? this.destinationResource.value()?.prd ?? []
-      : [];
+    const atDestination = this.destinationPrds();
     // CTA's invalidated trips are dropped and canceled buses listed after the ones still coming.
     return forRiders(response.prd.filter(p => p.vid))
       .map(p => {
@@ -295,8 +310,9 @@ export class ArrivalsComponent {
 
   // CTA's timetable for this stop: how often each way runs and the last one tonight. A side channel
   // like alerts: a failed fetch only leaves the panels without that line.
-  private readonly timetableResource = httpResource<TimetableResponse>(() =>
-    timetableStopUrl(environment.ctaBaseURL, this.timetableRoutes().split(','), this.forStopId()));
+  private readonly timetableResource = this.feed.watch<TimetableResponse>(() =>
+    timetableStopUrl(environment.ctaBaseURL, this.timetableRoutes().split(','), this.forStopId()),
+  { everyMs: TIMETABLE_EVERY_MS });
 
   // When each listed bus is scheduled here, for "6 min behind schedule". Held between answers so a
   // new list of buses never blanks the notes while it loads.
@@ -304,11 +320,11 @@ export class ArrivalsComponent {
     this.timetableRoutes().split(','), this.forStopId(),
     (this.vehicles() ?? []).filter(vehicle => !isCanceled(vehicle))
       .map(vehicle => ({ trip: busTripKey(vehicle), at: Math.round(vehicle.arrivalEpochMs / 60_000) * 60_000 }))));
-  private readonly lateResource = httpResource<TimetableResponse>(() => this.lateUrl());
+  private readonly lateResource = this.feed.watch<TimetableResponse>(() => this.lateUrl(), { everyMs: Infinity });
   private readonly scheduledAt = signal(new Map<string, number>());
 
   private withTimetable(groups: HeadwayPanelGroup[]): HeadwayPanelGroup[] {
-    const stop = this.timetableResource.hasValue() ? this.timetableResource.value() : undefined;
+    const stop = this.timetableResource.value();
     const scheduled = this.scheduledAt();
     const now = this.clock.now();
     return withTimetable(groups,
@@ -324,11 +340,11 @@ export class ArrivalsComponent {
    * Only then is the timetable asked for, never alongside live arrivals.
    */
   private readonly nothingLive = computed(() =>
-    this.arrivalsResource.hasValue() && !this.arrivalsResource.error() && !this.vehicles()?.length);
+    !!this.arrivals() && !this.answer.error() && !this.vehicles()?.length);
 
   // A side channel like alerts: a failed fetch or an unknown stop shows no schedule and leaves the
   // screen as it was, with CTA's own message.
-  private readonly scheduleResource = httpResource<BusScheduleResponse>(() => {
+  private readonly scheduleResource = this.feed.watch<BusScheduleResponse>(() => {
     const stopId = this.forStopId();
     return stopId && this.nothingLive() ? this.busService.scheduleUrl(stopId) : undefined;
   });
@@ -338,7 +354,7 @@ export class ArrivalsComponent {
       return [];
     }
     try {
-      return upcomingDepartures(this.scheduleResource.value(), this.clock.now());
+      return upcomingDepartures(this.scheduleResource.value()!, this.clock.now());
     } catch {
       return [];
     }
@@ -358,15 +374,14 @@ export class ArrivalsComponent {
     .map(vehicle => ({ countdown: vehicle.prdctdn, destination: vehicle.des }))));
 
   error = computed<Error[] | null>(() => {
-    if (this.arrivalsResource.error()) {
+    if (this.answer.error()) {
       return [{ stpid: '', msg: 'Network error' }];
     }
-    const response = this.arrivalsResource.hasValue() ? this.arrivalsResource.value() : undefined;
-    return response?.error ?? null;
+    return this.arrivals()?.error ?? null;
   });
 
-  isInitialLoading = computed(() => this.arrivalsResource.status() === 'loading');
-  refreshing = computed(() => this.arrivalsResource.isLoading());
+  isInitialLoading = computed(() => this.answer.status() === 'loading');
+  refreshing = computed(() => this.answer.isLoading());
   canRefresh = computed(() => this.forStopId() > 0);
   lastRefreshed = signal<Date | null>(null);
 
@@ -389,10 +404,12 @@ export class ArrivalsComponent {
     });
     this.destroyRef.onDestroy(() => this.theme.pageGround.set(null));
 
-    // Refresh timestamp + haptic feedback on each successful load/reload.
+    // Refresh timestamp + haptic feedback on each new answer. The time is when it landed, which
+    // for an answer another screen asked for is earlier than when this screen opened.
     effect(() => {
-      if (this.arrivalsResource.status() === 'resolved') {
-        this.lastRefreshed.set(new Date());
+      const at = this.answer.receivedAt();
+      if (this.answer.status() === 'resolved' && Number.isFinite(at) && at !== untracked(this.lastRefreshed)?.getTime()) {
+        this.lastRefreshed.set(new Date(at));
         if (typeof navigator.vibrate !== 'undefined') {
           navigator.vibrate(5);
         }
@@ -413,36 +430,21 @@ export class ArrivalsComponent {
 
     effect(() => {
       if (this.lateResource.hasValue()) {
-        this.scheduledAt.set(scheduledTimes(this.lateResource.value()));
+        this.scheduledAt.set(scheduledTimes(this.lateResource.value()!));
       }
     });
-
-    const intervalId = setInterval(() => this.reload(), this.refreshInterval);
-    this.destroyRef.onDestroy(() => clearInterval(intervalId));
   }
 
   getArrivals(): void {
     // A manual refresh says the rider is actually waiting at this stop, which dwell time alone
     // doesn't distinguish from a screen left open in a pocket.
     this.tracker.noteRefresh();
-    this.reload();
-  }
-
-  private reload(): void {
-    this.arrivalsResource.reload();
+    // Everything else on the screen refreshes on its own through the live feed.
+    this.answer.reload();
     this.alertsResource.reload();
     this.detoursResource.reload();
-    this.destinationResource.reload();
-    if (this.nothingLive()) {
-      this.scheduleResource.reload();
-    }
-    // The timetable's line moves with the hour, not the minute.
-    if (++this.reloads % TIMETABLE_EVERY_RELOADS === 0) {
-      this.timetableResource.reload();
-    }
+    this.scheduleResource.reload();
   }
-
-  private reloads = 0;
 
   setDestination(id: string | null): void {
     const destinationId = id || null;
@@ -465,4 +467,9 @@ export class ArrivalsComponent {
         }, 300);
       });
   }
+}
+
+/** The stop an arrivals address asks for first: the one the screen is open at. */
+function firstStop(url: string): string {
+  return /[?&]stopId=([^,&]*)/.exec(url)?.[1] ?? url;
 }

@@ -1,7 +1,7 @@
 // The bus side of the Destination chip: which stops can be picked, and when a bus at this stop gets
 // to the picked one. Angular-free so it is unit-tested; ArrivalsComponent wires it to the screen.
 
-import type { Prd, Stop } from '../busResponse';
+import type { BustimeResponse, Prd, Stop } from '../busResponse';
 import { parseBusTime } from './arrival-time';
 import type { DestinationOption } from './destination-search';
 
@@ -88,4 +88,24 @@ export function busDestinationEta(
     ? receivedAt + (arrives - parseBusTime(origin.tmstmp))
     : originEpochMs + ride;
   return isNaN(epochMs) ? undefined : { name, epochMs, rideMinutes: Math.round(ride / 60_000) };
+}
+
+/**
+ * One stop's share of an answer that asked Bus Tracker for several stops at once
+ * (`/busstoparrivals?stopId=here,there`), so the arrivals screen and its destination need one
+ * request, not two. It reads like an answer for that stop alone: its own predictions, its own
+ * errors and any error that names no stop. A stop with neither gets CTA's own "No arrival times",
+ * which is what asking for it alone answers.
+ */
+export function busStopShare(response: BustimeResponse | undefined, stopId: number | string): BustimeResponse | undefined {
+  if (!response) {
+    return undefined;
+  }
+  const id = String(stopId);
+  const prd = (response.prd ?? []).filter(p => String(p.stpid) === id);
+  const error = (response.error ?? []).filter(e => !e.stpid || String(e.stpid) === id);
+  if (prd.length) {
+    return error.length ? { prd, error } : { prd };
+  }
+  return { error: error.length ? error : [{ stpid: id, msg: 'No arrival times' }] };
 }

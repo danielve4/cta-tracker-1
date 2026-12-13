@@ -1,5 +1,5 @@
-import { Component, ChangeDetectionStrategy, computed, inject, signal, afterNextRender, DestroyRef } from '@angular/core';
-import { httpResource } from '@angular/common/http';
+import { Component, ChangeDetectionStrategy, computed, inject, signal, afterNextRender } from '@angular/core';
+import { LiveFeedService } from '../services/live-feed/live-feed.service';
 import { RouterLink } from '@angular/router';
 import { TrainService } from '../services/train.service';
 import { BusService } from '../services/bus.service';
@@ -28,6 +28,9 @@ import {
   timeSpanLabel,
   trainLinesLabel
 } from './holiday-schedule';
+
+/** How often the card looks at the Holiday Train and Bus while it is on screen. */
+const CARD_EVERY_MS = 60_000;
 
 /**
  * The seasonal way into the Holiday Train & Bus screen, on Routes and Favorites (the two screens a
@@ -154,21 +157,21 @@ export class HolidayTrainCardComponent {
   private readonly watchingBus = computed(() => this.ready() && this.busSchedule().watching);
 
   /** One look when a scheduled window opens, then once a minute while the card stays on screen. */
-  private readonly followResource = httpResource<TrainApiResponse>(() =>
-    this.watchingTrain() ? this.trainService.followUrl(HOLIDAY_TRAIN_RUN) : undefined);
+  private readonly followResource = inject(LiveFeedService).watch<TrainApiResponse>(() =>
+    this.watchingTrain() ? this.trainService.followUrl(HOLIDAY_TRAIN_RUN) : undefined, { everyMs: CARD_EVERY_MS });
 
-  private readonly busResource = httpResource<BustimeResponse>(() =>
-    this.watchingBus() ? this.busService.followUrl(+HOLIDAY_BUS_VEHICLE) : undefined);
+  private readonly busResource = inject(LiveFeedService).watch<BustimeResponse>(() =>
+    this.watchingBus() ? this.busService.followUrl(+HOLIDAY_BUS_VEHICLE) : undefined, { everyMs: CARD_EVERY_MS });
 
   /** Read from localStorage after the first render, like the season. */
   private readonly favorites = signal<Favorite[]>([]);
 
   private readonly status = computed(() => this.watchingTrain() && this.followResource.hasValue()
-    ? readHolidayTrain(this.followResource.value(), Date.now(), null)
+    ? readHolidayTrain(this.followResource.value()!, this.followResource.receivedAt(), null)
     : null);
 
   private readonly busStatus = computed(() => this.watchingBus() && this.busResource.hasValue()
-    ? readHolidayBus(this.busResource.value(), Date.now())
+    ? readHolidayBus(this.busResource.value()!, this.busResource.receivedAt())
     : null);
 
   /** The soonest of the two headed to one of the user's favorite stops in the next half hour. */
@@ -227,19 +230,9 @@ export class HolidayTrainCardComponent {
   });
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
     afterNextRender(() => {
       this.favoritesService.getFavorites().subscribe(favorites => this.favorites.set(favorites));
       this.ready.set(true);
-      const intervalId = setInterval(() => {
-        if (this.watchingTrain()) {
-          this.followResource.reload();
-        }
-        if (this.watchingBus()) {
-          this.busResource.reload();
-        }
-      }, 60 * 1000);
-      destroyRef.onDestroy(() => clearInterval(intervalId));
     });
   }
 }
