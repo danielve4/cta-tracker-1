@@ -48,6 +48,11 @@ export class StopBatcher {
   /** Every batch URL whose answers may still land, to the stops it names. */
   private readonly named = new Map<string, readonly string[]>();
   private readonly states = new Map<string, FeedState>();
+  /**
+   * When the request behind each stop's answer was sent. A stop moved to a new batch can still
+   * hear from the old one; an answer from a request sent before the one already shown is stale.
+   */
+  private readonly sentAt = new Map<string, number>();
   private nextId = 1;
   private dirty = false;
   /** A regroup is scheduled after a hold. */
@@ -122,8 +127,16 @@ export class StopBatcher {
     if (!stops) {
       return;
     }
+    const sent = this.book.askedAt(url);
     for (const stop of stops) {
       const before = this.state(stop);
+      const settles = !state.loading && (state.error !== undefined || state.value !== undefined);
+      if (settles && sent < (this.sentAt.get(stop) ?? -Infinity)) {
+        continue;
+      }
+      if (settles) {
+        this.sentAt.set(stop, sent);
+      }
       if (state.loading) {
         this.set(stop, { ...before, loading: true });
       } else if (state.error !== undefined) {
@@ -161,6 +174,7 @@ export class StopBatcher {
       if (!held.has(stop) && !state.loading &&
           (state.value === undefined || !(now - state.receivedAt < IDLE_KEEP_MS))) {
         this.states.delete(stop);
+        this.sentAt.delete(stop);
         this.dropped(stop);
       }
     }
@@ -220,24 +234,33 @@ export class StopBatcher {
   }
 }
 
-/** Several stops' states as one, for a screen that holds them all. */
+/**
+ * Several stops' states as one, for a screen that holds them all. The first stop is the screen's
+ * own (the stop on screen, a leg's boarding stop); the rest only add to it (a destination, a leg's
+ * getting-off stop). So the first stop's answer decides: its failure is the screen's failure, even
+ * when the others answered, and the answer is timed by when the first stop's landed, since that is
+ * what the screen counts down from and what the merged answer's own clock (a train answer's
+ * `tmst`) comes from.
+ */
 export function mergeStopStates(
   states: readonly FeedState[], merge: (shares: readonly unknown[]) => unknown
 ): FeedState {
-  const failed = states.find(state => state.error !== undefined && state.value === undefined);
-  const answered = states.filter(state => state.value !== undefined);
+  const [own] = states;
+  if (!own) {
+    return EMPTY_FEED;
+  }
   const loading = states.some(state => state.loading || (state.value === undefined && state.error === undefined));
-  if (failed && !answered.length) {
-    return { value: undefined, error: failed.error, loading: states.some(state => state.loading), receivedAt: NaN };
+  if (own.value === undefined) {
+    return own.error !== undefined
+      ? { value: undefined, error: own.error, loading: own.loading, receivedAt: own.receivedAt }
+      : { ...EMPTY_FEED, loading: true };
   }
-  if (!answered.length) {
-    return { ...EMPTY_FEED, loading };
-  }
+  const answered = states.filter(state => state.value !== undefined);
   return {
-    value: answered.length === 1 && states.length === 1 ? answered[0].value : merge(answered.map(state => state.value)),
+    value: states.length === 1 ? own.value : merge(answered.map(state => state.value)),
     error: undefined,
     loading,
-    receivedAt: Math.min(...answered.map(state => state.receivedAt))
+    receivedAt: own.receivedAt
   };
 }
 

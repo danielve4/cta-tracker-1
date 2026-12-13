@@ -49,7 +49,7 @@ function setup(schedule?: (regroup: () => void) => void) {
   };
   const view = (stops: string[]): FeedState =>
     mergeStopStates(stops.map(stop => batcher.state(stop)), shares => mergeBusShares(shares as BustimeResponse[]));
-  return { batcher, book, sent, answerAll, run, view, urls: () => sent.map(r => r.url) };
+  return { batcher, book, sent, answerAll, run, view, urls: () => sent.map(r => r.url), advance: (ms: number) => { now += ms; } };
 }
 
 describe('StopBatcher', () => {
@@ -153,6 +153,73 @@ describe('StopBatcher', () => {
     batcher.hold(['1', '2'], LIVE_MS);
     sent[0].answer({ ok: false, error: 'offline' });
     expect(view(['2']).error).toBe('offline');
+  });
+});
+
+describe('answers that land out of order', () => {
+  const stopsIn = (state: FeedState) => (state.value as BustimeResponse | undefined)?.prd?.map(p => p.vid);
+
+  it('keeps a newer answer when an older request for the stop lands after it', () => {
+    const { batcher, sent, view, advance } = setup();
+    batcher.hold(['1'], LIVE_MS);
+    advance(2_000);
+    // A destination is picked while the first request is still out.
+    batcher.hold(['1', '9'], LIVE_MS);
+    sent[1].answer({ ok: true, body: { prd: [{ stpid: '1', vid: 'new' }, { stpid: '9', vid: 'there' }] } });
+    sent[0].answer({ ok: true, body: { prd: [{ stpid: '1', vid: 'old' }] } });
+    expect(stopsIn(view(['1']))).toEqual(['new']);
+    expect(view(['1']).receivedAt).toBeGreaterThan(0);
+  });
+
+  it('keeps a newer answer when an older request for the stop fails after it', () => {
+    const { batcher, sent, view, advance } = setup();
+    batcher.hold(['1'], LIVE_MS);
+    advance(2_000);
+    batcher.hold(['1', '9'], LIVE_MS);
+    sent[1].answer({ ok: true, body: { prd: [{ stpid: '1', vid: 'new' }] } });
+    sent[0].answer({ ok: false, error: 'HTTP 502' });
+    expect(view(['1']).error).toBeUndefined();
+    expect(stopsIn(view(['1']))).toEqual(['new']);
+  });
+
+  it('still takes an older request\'s answer when nothing newer has landed', () => {
+    const { batcher, sent, view, advance } = setup();
+    batcher.hold(['1'], LIVE_MS);
+    advance(2_000);
+    batcher.hold(['1', '9'], LIVE_MS);
+    sent[0].answer({ ok: true, body: { prd: [{ stpid: '1', vid: 'old' }] } });
+    expect(stopsIn(view(['1']))).toEqual(['old']);
+  });
+});
+
+describe('mergeStopStates', () => {
+  const merge = (shares: readonly unknown[]) => mergeBusShares(shares as BustimeResponse[]);
+  const answer = (stpid: string, receivedAt: number): FeedState =>
+    ({ value: { prd: [{ stpid }] }, error: undefined, loading: false, receivedAt });
+
+  it('reports the screen\'s own stop failing even when the destination answered', () => {
+    const failed: FeedState = { value: undefined, error: 'HTTP 502', loading: false, receivedAt: NaN };
+    const state = mergeStopStates([failed, answer('9', 1_000)], merge);
+    expect(state.value).toBeUndefined();
+    expect(state.error).toBe('HTTP 502');
+  });
+
+  it('waits for the screen\'s own stop rather than showing the destination alone', () => {
+    const loading: FeedState = { value: undefined, error: undefined, loading: true, receivedAt: NaN };
+    const state = mergeStopStates([loading, answer('9', 1_000)], merge);
+    expect(state.value).toBeUndefined();
+    expect(state.loading).toBe(true);
+  });
+
+  it('drops only the destination when it fails', () => {
+    const failed: FeedState = { value: undefined, error: 'HTTP 502', loading: false, receivedAt: NaN };
+    const state = mergeStopStates([answer('1', 1_000), failed], merge);
+    expect(state.error).toBeUndefined();
+    expect((state.value as BustimeResponse).prd?.map(p => p.stpid)).toEqual(['1']);
+  });
+
+  it('times the answer by when the screen\'s own stop answered', () => {
+    expect(mergeStopStates([answer('1', 61_000), answer('9', 1_000)], merge).receivedAt).toBe(61_000);
   });
 });
 

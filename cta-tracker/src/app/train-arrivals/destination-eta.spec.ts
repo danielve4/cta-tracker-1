@@ -138,8 +138,19 @@ describe('train stations asked for together', () => {
     const merged = mergeTrainShares([answer([here]), undefined, answer([there])]);
     expect(merged?.ctatt.eta).toEqual([here, there]);
     expect(merged?.ctatt.errCd).toBe('0');
-    expect(mergeTrainShares([answer([], '102', 'Invalid parameter'), answer([here])])?.ctatt.eta).toEqual([here]);
     expect(mergeTrainShares([undefined])).toBeUndefined();
+  });
+
+  it('lets the screen\'s own station speak for the merged answer', () => {
+    const here = eta();
+    const failed = answer([], '102', 'Invalid parameter');
+    // The destination failing only drops its trains.
+    expect(mergeTrainShares([answer([here]), failed])?.ctatt.eta).toEqual([here]);
+    // The station on screen failing is the answer, whatever the destination got.
+    expect(mergeTrainShares([failed, answer([eta({ staId: BELMONT })])])).toBe(failed);
+    // Its clock is the one countdowns are worked out against.
+    const own = { ctatt: { ...answer([here]).ctatt, tmst: '2026-10-12T18:21:00' } };
+    expect(mergeTrainShares([own, answer([eta({ staId: BELMONT })])])?.ctatt.tmst).toBe('2026-10-12T18:21:00');
   });
 
   it('reads the stations an arrivals request names', () => {

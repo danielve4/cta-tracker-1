@@ -265,8 +265,8 @@ wants the same address (the follow screen, a trip and its pill on the same bus; 
 a trip waiting there) shares one request and one answer. Things to know:
 - **When it asks** is decided in `live-feed.ts` (`FeedBook`, Angular-free, unit-tested): one 5 s
   tick (`TICK_MS`) fetches each held URL once its cadence is up, the shortest any holder asked for,
-  never with a request already out, and not at all while the app is hidden; when it comes back,
-  everything due is asked at once. `everyMs: Infinity` asks once per URL (timetable lookups that
+  never with a request already out, and not at all while the app is hidden (a URL first held
+  while hidden waits too, through `setVisible`); when it comes back, everything due is asked at once. `everyMs: Infinity` asks once per URL (timetable lookups that
   change only with their address). Cadences: live arrivals and following 30 s (`LIVE_MS`), alerts
   90 s and detours 5 min (what the Workers keep), the timetable line 10 min, the GTFS feeds 3 min,
   the holiday card 1 min.
@@ -297,6 +297,13 @@ a trip waiting there) shares one request and one answer. Things to know:
   every screen following the same vehicle already shares its URL.
 - Since each stop and station keeps its own answer, picking a destination never blanks the list:
   the stop on screen stays shown while the destination's first answer loads.
+- **A screen's first stop speaks for its merged answer** (`mergeStopStates`, and `mergeTrainShares`
+  for a CTA error): its error is the screen's error even when the destination answered, its
+  `receivedAt` is the one countdowns use (a train's `tmst` comes from the same share), and a
+  destination's failure only drops the destination's times.
+- **A stop keeps the answer of its newest request.** Regrouping can leave two batches out for one
+  stop; an answer to a request sent before the one already taken for that stop is ignored, success
+  or failure (`StopBatcher`'s `sentAt`).
 - The follow-a-bus fallback is `everyMs: Infinity`, moved along by each answer from following by id,
   so it keeps step with it rather than running a clock of its own.
 - `npm run requests:count` (`scripts/request-count/`, not part of `npm test`) builds the main

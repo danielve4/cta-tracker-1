@@ -117,8 +117,8 @@ export class LiveFeedService {
       untracked(() => {
         const batched = this.batchable(next, everyMs);
         if (batched) {
-          const id = batched.kind.batcher.hold(batched.stops, everyMs);
           this.start();
+          const id = batched.kind.batcher.hold(batched.stops, everyMs);
           current.set(next);
           onCleanup(() => batched.kind.batcher.release(id));
           return;
@@ -213,19 +213,21 @@ export class LiveFeedService {
     if (!this.cells.has(url)) {
       this.cells.set(url, signal(this.book.state(url)));
     }
-    const id = this.book.acquire(url, everyMs);
     this.start();
-    return id;
+    return this.book.acquire(url, everyMs);
   }
 
   private visible(): boolean {
     return this.document.visibilityState !== 'hidden';
   }
 
+  /** Starts the clock if it is stopped, and tells the book whether the app is on the screen. */
   private start(): void {
+    this.book.setVisible(this.visible());
     if (!this.listening) {
       this.listening = true;
       this.document.addEventListener('visibilitychange', () => {
+        this.book.setVisible(this.visible());
         if (this.visible()) {
           this.kinds.forEach(kind => kind.batcher.tick());
           this.book.tick(true);

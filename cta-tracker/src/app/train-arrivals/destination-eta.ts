@@ -94,15 +94,17 @@ export function trainStationShare(response: TrainApiResponse | undefined, statio
 
 /**
  * Several stations' shares as one answer, as Train Tracker gives for a request naming all of them.
- * The first share that answered speaks for the request; an error is kept only when none did.
+ * The first share is the screen's own station and speaks for the answer: its clock (`tmst`) is the
+ * one countdowns are worked out against, and its error is the answer's error. The others only add
+ * their trains, and are left out when they failed.
  */
 export function mergeTrainShares(shares: readonly (TrainApiResponse | undefined)[]): TrainApiResponse | undefined {
-  const answered = shares.filter((share): share is TrainApiResponse => !!share?.ctatt);
-  const ok = answered.filter(share => share.ctatt.errCd === '0');
-  if (!ok.length) {
-    return answered[0];
+  const [own, ...rest] = shares;
+  if (!own?.ctatt || own.ctatt.errCd !== '0') {
+    return own;
   }
-  return { ctatt: { ...ok[0].ctatt, eta: ok.flatMap(share => share.ctatt.eta ?? []) } };
+  const others = rest.filter((share): share is TrainApiResponse => share?.ctatt?.errCd === '0');
+  return { ctatt: { ...own.ctatt, eta: [own, ...others].flatMap(share => share.ctatt.eta ?? []) } };
 }
 
 /** The stations a `/trainstoparrivals?stopId=` request names, or null for any other URL. */

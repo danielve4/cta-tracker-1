@@ -108,6 +108,23 @@ describe('FeedBook', () => {
     expect(sent.length).toBe(2);
   });
 
+  it('asks nothing for a URL first held while the app is hidden, until it comes back', () => {
+    const { book, sent } = setup();
+    book.tick(false);
+    book.acquire('/a', LIVE_MS);
+    expect(sent.length).toBe(0);
+    book.tick(true);
+    expect(sent.length).toBe(1);
+  });
+
+  it('asks at once for a new URL held while the app is on the screen', () => {
+    const { book, sent } = setup();
+    book.setVisible(false);
+    book.setVisible(true);
+    book.acquire('/a', LIVE_MS);
+    expect(sent.length).toBe(1);
+  });
+
   it('lets the next screen use a fresh answer nobody holds', () => {
     const { book, sent, answerAll, advance } = setup();
     const id = book.acquire('/a', LIVE_MS);

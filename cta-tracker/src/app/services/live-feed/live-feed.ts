@@ -60,6 +60,8 @@ interface Entry {
 export class FeedBook {
   private readonly entries = new Map<string, Entry>();
   private nextId = 1;
+  /** Whether the app is on the screen; while it is not, nothing is asked, new URLs included. */
+  private visible = true;
 
   constructor(
     private readonly transport: FeedTransport,
@@ -87,9 +89,15 @@ export class FeedBook {
     return this.entries.get(url)?.startedAt ?? NaN;
   }
 
+  /** Says whether the app is on the screen. While hidden nothing is asked, not even a new URL. */
+  setVisible(visible: boolean): void {
+    this.visible = visible;
+  }
+
   /**
    * Starts holding `url` at `everyMs` (Infinity for once, while held). Fetches it now unless an
-   * answer still fresh enough, or a request already out, can serve it. Returns the holder id.
+   * answer still fresh enough, or a request already out, can serve it, or the app is hidden (then
+   * the first tick after it comes back asks). Returns the holder id.
    * `askedAt`, for a URL the book does not know yet, says its answers are already in hand from a
    * request sent then (the stop batches regrouping stops they already asked for), so it is first
    * asked when that request's cadence is up rather than now.
@@ -107,7 +115,7 @@ export class FeedBook {
     }
     entry.holders.set(id, everyMs);
     entry.everyMs = shortest(entry);
-    if (Number.isNaN(entry.startedAt) && !entry.cancel) {
+    if (this.visible && Number.isNaN(entry.startedAt) && !entry.cancel) {
       this.fetch(entry);
     }
     return id;
@@ -137,6 +145,7 @@ export class FeedBook {
    * Call every `TICK_MS`, and once more when the app comes back to the screen.
    */
   tick(visible: boolean): void {
+    this.visible = visible;
     const now = this.now();
     for (const entry of [...this.entries.values()]) {
       if (!entry.holders.size) {
