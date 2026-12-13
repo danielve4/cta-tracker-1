@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Prd } from '../busResponse';
-import { busDestinationEta, busDestinationStops, busStopShare, matchBusDestination } from './bus-destination';
+import { busArrivalsStops, busDestinationEta, busDestinationStops, busStopShare, matchBusDestination } from './bus-destination';
 
 function prd(fields: Partial<Prd>): Prd {
   return {
@@ -101,5 +101,13 @@ describe('busStopShare', () => {
 
   it('passes nothing through as nothing', () => {
     expect(busStopShare(undefined, 1917)).toBeUndefined();
+  });
+});
+
+describe('busArrivalsStops', () => {
+  it('reads the stops a bus stop arrivals request names', () => {
+    expect(busArrivalsStops('https://x.dev/busstoparrivals?stopId=1,22,333')).toEqual(['1', '22', '333']);
+    expect(busArrivalsStops('https://x.dev/busfollow?vehicleId=1')).toBeNull();
+    expect(busArrivalsStops('https://x.dev/busstoparrivals?stopId=1&top=3')).toBeNull();
   });
 });

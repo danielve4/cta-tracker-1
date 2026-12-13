@@ -82,15 +82,23 @@ export class FeedBook {
     return this.entries.get(url)?.holders.size ?? 0;
   }
 
+  /** When `url` was last asked for (epoch ms), NaN before it was. */
+  askedAt(url: string): number {
+    return this.entries.get(url)?.startedAt ?? NaN;
+  }
+
   /**
    * Starts holding `url` at `everyMs` (Infinity for once, while held). Fetches it now unless an
    * answer still fresh enough, or a request already out, can serve it. Returns the holder id.
+   * `askedAt`, for a URL the book does not know yet, says its answers are already in hand from a
+   * request sent then (the stop batches regrouping stops they already asked for), so it is first
+   * asked when that request's cadence is up rather than now.
    */
-  acquire(url: string, everyMs: number): number {
+  acquire(url: string, everyMs: number, askedAt = NaN): number {
     const id = this.nextId++;
     let entry = this.entries.get(url);
     if (!entry) {
-      entry = { url, holders: new Map(), startedAt: NaN, everyMs, cancel: undefined, state: EMPTY_FEED };
+      entry = { url, holders: new Map(), startedAt: askedAt, everyMs, cancel: undefined, state: EMPTY_FEED };
       this.entries.set(url, entry);
     } else if (!entry.holders.size && !entry.cancel && !this.fresh(entry)) {
       // Nobody held it and its answer is older than anyone would keep it: start over.

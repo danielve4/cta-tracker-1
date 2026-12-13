@@ -7,6 +7,7 @@ sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 ## 1.25.0 (2026-12-13)
 - The app asks CTA for much less. Screens that show the same thing now share one answer: following a bus while your trip is on it, or a stop's arrivals while your trip waits there, asks CTA once instead of twice.
 - Picking a destination on bus arrivals no longer costs a second request: the stop and the destination come in one answer, and the buses stay on screen while it loads.
+- Every bus stop the app is watching is now asked for in one request of up to ten stops. A trip with two buses, and the arrivals screen at a stop on it, share one request every 30 seconds instead of three.
 - Nothing is asked while the app is in the background. When you come back, everything on screen is brought up to date at once.
 - Service alerts are checked every 90 seconds and bus detours every 5 minutes, as often as they can change, instead of every 30 seconds. Arrivals and following still refresh every 30 seconds.
 

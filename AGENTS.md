@@ -278,8 +278,20 @@ a trip waiting there) shares one request and one answer. Things to know:
 - The handle reads like `httpResource` (`value`, `hasValue`, `error`, `status`, `isLoading`,
   `reload`), but `hasValue()` is not a type guard and `value()` is undefined after an error.
   `reload()` asks now unless a request is already out; the refresh buttons use it.
+- **Bus stops are asked for together** (`stop-batch.ts`, `StopBatcher`, Angular-free, unit-tested):
+  a `/busstoparrivals?stopId=` URL watched on a clock is not fetched as it is. Its stops join every
+  other stop any screen holds, and one request names them all, ten at most (`MAX_BUS_STOPS`, Bus
+  Tracker's limit), sorted so the same stops always make the same URL. Each screen reads its own
+  stops' share (`busStopShare`, merged with `mergeBusShares`), as if it had asked alone, so a trip
+  with two buses and the arrivals screen at its first stop make one request between them. A stop
+  nobody asked for yet starts a request at once (holds in the same turn are gathered by a
+  microtask, so screens that open together start one); letting stops go regroups the rest on the
+  next tick and keeps their place on the clock (`FeedBook.acquire`'s `askedAt`), so it costs no
+  request. A stop's answer stays shown after its screen lets go only as long as any other entry
+  (`IDLE_KEEP_MS`). The follow-a-bus fallback (`everyMs: Infinity`) is not batched.
 - `hold` keeps the last URL's answer on screen while a new URL's first answer loads, when the two
-  ask the same thing: both arrivals screens use it so picking a destination never blanks the list.
+  ask the same thing: train arrivals use it so picking a destination never blanks the list. Bus
+  arrivals need none, since each stop keeps its own answer.
 - The follow-a-bus fallback is `everyMs: Infinity`, moved along by each answer from following by id,
   so it keeps step with it rather than running a clock of its own.
 - `npm run requests:count` (`scripts/request-count/`, not part of `npm test`) builds the main
@@ -975,7 +987,7 @@ Things to know before changing any of it:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/live-feed/live-feed.ts`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/eta-swing.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/follow-number.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/live-feed/live-feed.ts` and `stop-batch.ts`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/eta-swing.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/follow-number.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and

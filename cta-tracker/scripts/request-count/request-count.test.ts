@@ -318,6 +318,15 @@ const trip = {
   ],
   transferFeet: [800]
 };
+// Two buses: the 22 from stop 1 to stop 2, then on from stop 3 to stop 4 a short walk away.
+const twoBusTrip = {
+  type: 'trip', id: 'two-buses', name: 'Two buses',
+  legs: [
+    { mode: 'bus', route: '22', direction: 'Northbound', boardId: '1', boardName: 'Clark & Diversey', alightId: '2', alightName: 'Clark & Belmont' },
+    { mode: 'bus', route: '22', direction: 'Northbound', boardId: '3', boardName: 'Clark & Addison', alightId: '4', alightName: 'Stop 4' }
+  ],
+  transferFeet: [300]
+};
 // On bus #1233, which left stop 1 at 1:55 PM and reaches stop 2 at 2:10 PM.
 const riding = { tripId: 'commute', legIndex: 0, vehicleId: '1233', startedAt: START - 5 * 60_000 };
 // Waiting at stop 1 for bus #1235, due there at 2:11 PM.
@@ -361,6 +370,12 @@ const FLOWS: Flow[] = [
     storage: { ...savedLists } },
   { name: 'Trip screen, riding the bus', url: '/trip/commute', screens: [{ component: TripComponent, params: { id: 'commute' } }],
     storage: { ...savedLists, favorites: [trip], 'trip-active-ride': riding } },
+  { name: 'Trip screen, two buses', url: '/trip/two-buses', screens: [{ component: TripComponent, params: { id: 'two-buses' } }],
+    storage: { ...savedLists, favorites: [twoBusTrip] } },
+  { name: 'Trip screen, two buses, and arrivals at its first stop', url: '/arrivals/22',
+    screens: [{ component: TripComponent, params: { id: 'two-buses' } }, { component: ArrivalsComponent, params: busParams }],
+    storage: { ...savedLists, favorites: [favoriteBus(), twoBusTrip] },
+    check: ([, arrivals]) => expect(busesListed(arrivals).length).toBeGreaterThan(0) },
   { name: 'Trip pill, following the bus being ridden', url: '/follow/1233', screens: [{ component: OngoingTripComponent }, followBus],
     storage: { ...savedLists, favorites: [trip], 'trip-active-ride': riding },
     check: ([pill, follow]) => {

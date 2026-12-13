@@ -122,17 +122,17 @@ export class ArrivalsComponent {
   });
   paint = computed(() => busPaint(this.art()?.work, this.theme.resolvedTheme()));
 
-  // This stop's arrivals, and the picked destination's in the same request (Bus Tracker takes up
-  // to ten stops), so a destination costs nothing extra. Any other screen asking the same stops,
-  // like a trip waiting here, shares the answer. Picking a destination keeps the buses on screen
-  // while the first answer with it loads.
+  // This stop's arrivals, and the picked destination's. The live feed asks for every bus stop any
+  // screen holds in one request (Bus Tracker takes up to ten), so a destination costs nothing
+  // extra, and a trip waiting here or headed past here shares the answer. This stop's buses stay
+  // on screen while the first answer with a new destination loads.
   private readonly answer = this.feed.watch<BustimeResponse>(() => {
     const stopId = this.forStopId();
     const destination = this.destination();
     return !stopId ? undefined
       : destination ? this.busService.stopsArrivalsUrl([String(stopId), destination.id])
         : this.busService.arrivalsUrl(stopId);
-  }, { hold: (previous, next) => firstStop(previous) === firstStop(next) });
+  });
   /** This stop's share of the answer, read as if it had been asked alone. */
   private readonly arrivals = computed(() =>
     this.answer.hasValue() ? busStopShare(this.answer.value(), this.forStopId()) : undefined);
@@ -467,9 +467,4 @@ export class ArrivalsComponent {
         }, 300);
       });
   }
-}
-
-/** The stop an arrivals address asks for first: the one the screen is open at. */
-function firstStop(url: string): string {
-  return /[?&]stopId=([^,&]*)/.exec(url)?.[1] ?? url;
 }
