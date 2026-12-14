@@ -2,21 +2,17 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 import { DisplayPreferencesService } from '../services/display-preferences.service';
 import { formatClockTime } from '../services/arrival-time';
-import { swingLabel } from '../services/eta-swing';
 import {
-  StripGap, StripTick, WIDE_GAP_MIN, assignLanes, hasMixedDestinations, headwayStrip
+  StripGap, StripTick, assignLanes, headwayStrip
 } from '../train-arrivals/arrival-visuals';
 import {
-  HeadwayArrival, HeadwayPanelGroup, countdownDigits, gapBeforeLater, heroDistance, labelParts, usualDestination
+  HeadwayArrival, HeadwayPanelGroup, arrivalFigure, arrivalReason, heroMeta, labelParts, usualDestination
 } from './stacked-headway';
 
 interface StackedPanel {
   group: HeadwayPanelGroup;
-  hero: HeadwayArrival | null;
-  later: HeadwayArrival[];
   ticks: Array<StripTick<HeadwayArrival> & { lane: number }>;
   gaps: Array<StripGap & { labelled: boolean }>;
-  mixed: boolean;
   /** Where this panel's arrivals normally go; one going elsewhere is marked. Null marks none. */
   usual: string | null;
 }
@@ -30,12 +26,14 @@ const STRIP_WIDTH_PX = 300;
 const labelPercent = (text: string) => (text.length * 6 + 4) / STRIP_WIDTH_PX * 100;
 
 /**
- * The Stacked layout, for bus and train arrivals: the Headway column style's look (an inverted
- * header band, a T– countdown, one strip per direction showing how the next half hour is spaced,
- * then a table of the rest), with each direction full width, one above the other.
+ * The Stacked layout, for bus and train arrivals: the Headway column style's header band and
+ * strip (how the next half hour is spaced), then every arrival in one shape, the first bigger:
+ * minutes, the time here and the status on the left; where it goes, the rider's destination, why it
+ * may not come as shown, and how far it is on the right. Each direction is full width, one above the
+ * other.
  *
- * It reuses the Headway style's stylesheet as it is, so the two always look alike; only the
- * stacking and the bigger countdown are its own. The screens build the panels with
+ * It reuses the Headway style's stylesheet for the band, the strip and the footnotes; the arrivals
+ * are its own. The screens build the panels with
  * `trainHeadwayGroups` / `busHeadwayGroups`, so this component knows nothing of either API.
  */
 @Component({
@@ -63,13 +61,11 @@ export class StackedHeadwayComponent {
   protected readonly prefs = inject(DisplayPreferencesService);
 
   readonly skeletonPanels = [[0, 1, 2], [0, 1]];
-  readonly wideGapMin = WIDE_GAP_MIN;
   /** Clock times read the way riders say them: 11:19 PM. */
   readonly clock = formatClockTime;
-  readonly countdownDigits = countdownDigits;
+  readonly arrivalFigure = arrivalFigure;
+  readonly reason = arrivalReason;
   readonly labelParts = labelParts;
-  /** `+4` later, `−3` sooner, beside the clock time of an arrival whose time has moved. */
-  readonly swingLabel = swingLabel;
 
   readonly panels = computed<StackedPanel[]>(() =>
     (this.groups() ?? []).map(group => {
@@ -80,11 +76,8 @@ export class StackedHeadwayComponent {
       })), [], 2);
       return {
         group,
-        hero: group.arrivals[0] ?? null,
-        later: group.arrivals.slice(1),
         ticks: ticks.map((tick, i) => ({ ...tick, lane: lanes[i] })),
         gaps: gaps.map(gap => ({ ...gap, labelled: gap.width >= labelPercent(this.gapLabel(gap)) })),
-        mixed: hasMixedDestinations([...group.arrivals, ...group.canceled]),
         usual: usualDestination(group.label, [...group.arrivals, ...group.canceled])
       };
     }));
@@ -93,22 +86,18 @@ export class StackedHeadwayComponent {
   readonly hasService = computed(() => (this.groups() ?? []).some(group =>
     group.service || group.arrivals.some(arrival => arrival.schedule)));
 
-  /** Whether any arrival is marked as moved, which the footnote then explains. */
+  /** Whether any arrival shows the time it was first shown crossed out, which the footnote explains. */
   readonly hasSwing = computed(() => (this.groups() ?? []).some(group =>
-    group.arrivals.some(arrival => arrival.swing !== undefined)));
+    group.arrivals.some(arrival => arrival.firstShownEpochMs !== undefined)));
 
-  heroDistance(arrival: HeadwayArrival): string {
-    return heroDistance(arrival, this.prefs.showDistance());
+  /** "1.4 mi away, 17 min ride" under the first arrival; empty when neither is known or shown. */
+  heroMeta(arrival: HeadwayArrival): string {
+    return heroMeta(arrival, this.prefs.showDistance());
   }
 
   /** Going somewhere other than where this panel's arrivals normally go. */
   isOffRoute(panel: StackedPanel, arrival: HeadwayArrival): boolean {
     return panel.usual !== null && arrival.destNm !== panel.usual;
-  }
-
-  /** A later row names its destination when it differs, or when the panel has no usual one. */
-  showsDestination(panel: StackedPanel, arrival: HeadwayArrival): boolean {
-    return panel.mixed && (panel.usual === null || arrival.destNm !== panel.usual);
   }
 
   tickLabel(tick: StripTick<HeadwayArrival>): string {
@@ -117,9 +106,5 @@ export class StackedHeadwayComponent {
 
   gapLabel(gap: StripGap): string {
     return `${gap.wide ? 'GAP ' : ''}+${gap.minutes}`;
-  }
-
-  gapBefore(panel: StackedPanel, index: number): number | null {
-    return gapBeforeLater(panel.group.arrivals, index);
   }
 }

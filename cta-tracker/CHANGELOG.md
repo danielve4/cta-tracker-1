@@ -4,6 +4,14 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.26.0 (2026-12-14)
+- Arrivals in the Stacked layout have a new look, with every bus or train laid out the same way and the next one just bigger. On the left: the minutes, the time it reaches your stop under them, then its status.
+- Where it is headed is now the largest words on each arrival, and every arrival names it.
+- With a destination picked, "At" your destination and the time it gets there sit under that, quieter than the time at your stop.
+- When an arrival's time has moved since it was first shown, the first time is crossed out above the new one, in place of the "+4" mark.
+- How far it runs behind schedule and any change from CTA, such as a short trip, now read as one line.
+- The Δ column is gone. The strip at the top of each direction still shows the gaps between arrivals.
+
 ## 1.25.0 (2026-12-13)
 - The app asks CTA for much less. Screens that show the same thing now share one answer: following a bus while your trip is on it, or a stop's arrivals while your trip waits there, asks CTA once instead of twice.
 - Picking a destination on bus arrivals no longer costs a second request: the stop and the destination come in one answer, and the buses stay on screen while it loads.

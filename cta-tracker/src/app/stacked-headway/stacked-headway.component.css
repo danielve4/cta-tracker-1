@@ -1,16 +1,10 @@
-/* Only what stacking adds to the Headway style's own stylesheet (listed before this one). */
+/* What the Stacked layout adds to the Headway style's stylesheet (listed before this one): the
+   stacking, and the arrivals, which are its own. */
 
 /* Directions one above the other, each full width. */
 .stack { display: flex; flex-direction: column; gap: 28px; transition: opacity var(--duration-medium) var(--ease-standard); }
 .stack.refreshing { opacity: 0.72; }
 
-/* A full-width panel has room for the larger countdown the single-direction column uses. */
-.hw-big { font-size: 96px; }
-/* A timetable departure hours away shows its clock time instead, which is wider than two digits. */
-.hw-big-clock { display: block; font-size: clamp(40px, 11vw, 56px); white-space: nowrap; }
-
-.hw-note { margin-top: 4px; color: var(--status-scheduled); font-weight: 700; }
-.hw-hero[data-status="delayed"] .hw-note { color: var(--pink); }
 .hw-none {
   margin-top: 14px;
   font-family: var(--mono-font);
@@ -19,117 +13,91 @@
   color: var(--text-secondary);
 }
 
-/* A canceled bus is listed, crossed out, and counts toward nothing. */
-.hw-row[data-status="canceled"] .hw-row-eta,
-.hw-row[data-status="canceled"] .hw-row-arr { text-decoration: line-through; color: var(--text-tertiary); }
-.hw-row[data-status="canceled"] .hw-row-gap { color: var(--pink); font-weight: 800; }
-
 .hw-foot-src { margin-top: 2px; }
+.hw-service { margin: 10px 0 0; font-size: 0.85rem; line-height: 1.35; color: var(--text-secondary); }
 
-/* The first arrival is one band: the countdown with when it reaches this stop and how far it is on
-   the left, where it is headed and its status on the right. */
-.hw-hero {
+/* ── The arrivals ──
+   Every arrival has one shape, the first just bigger. The left column answers "when": the minutes,
+   the time it reaches this stop under them (the time first shown crossed out above it when it has
+   moved), then its status. The right column answers "where and why", every line from one left edge:
+   where it is headed, the rider's destination and when it gets there (quieter, since the time here
+   matters more), why it may not come as shown, and, on the first, how far it is. */
+.sh-list { margin-top: 6px; border-top: 1px solid var(--card-border); }
+.sh-item {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 20px;
-  align-items: center;
+  grid-template-columns: 84px minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--card-border);
 }
-.hw-hero-main { display: block; }
-.hw-hero-side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.hw-hero-side .hw-dest { margin-top: 0; }
-.hw-hero-side .hw-box { margin-top: 2px; }
+.sh-item.sh-hero { grid-template-columns: 100px minmax(0, 1fr); padding-top: 16px; }
 
-/* A later row keeps its time, ARR and Δ on the left and puts its notes in the space beside them. */
-.hw-table-head,
-.hw-row { grid-template-columns: 44px 64px 40px minmax(0, 1fr); }
-.hw-row { align-items: center; }
-.hw-row-gap { align-self: baseline; }
-.hw-row-notes { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-left: 8px; }
-.hw-row-notes .hw-row-alt { margin-top: 0; }
+.sh-when { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.sh-n {
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+.sh-hero .sh-n { font-size: 72px; font-weight: 500; letter-spacing: -0.06em; }
+/* A word in place of the minutes (DUE, a day such as Tomorrow) is set small enough for the column. */
+.sh-n.sh-n-word { font-size: 20px; letter-spacing: 0; line-height: 1.1; }
+.sh-hero .sh-n.sh-n-word { font-size: 24px; }
+.sh-u { margin-top: 2px; font-family: var(--mono-font); font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+.sh-here { display: flex; flex-direction: column; align-items: flex-start; margin-top: 6px; }
+.sh-here b {
+  font-family: var(--mono-font);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sh-hero .sh-here b { font-size: 19px; }
+.sh-was {
+  font-family: var(--mono-font);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  text-decoration-thickness: 1.5px;
+  white-space: nowrap;
+}
+.sh-when .sh-tag { margin: 6px 0 0; font-size: 9.5px; white-space: nowrap; color: var(--text-secondary); }
+.sh-hero .sh-when .sh-tag { font-size: 11px; }
+.sh-item[data-status="due"] :is(.sh-n, .sh-tag) { color: var(--bus-due); }
+.sh-item[data-status="delayed"] :is(.sh-n, .sh-tag) { color: var(--pink); }
+.sh-item[data-status="scheduled"] :is(.sh-n, .sh-tag) { color: var(--note-scheduled, var(--status-scheduled)); }
+/* A canceled bus is listed, crossed out, and counts toward nothing. */
+.sh-item[data-status="canceled"] :is(.sh-n, .sh-here b) { text-decoration: line-through; color: var(--text-tertiary); }
+
+.sh-main { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.sh-to { font-size: 17px; font-weight: 700; line-height: 1.2; color: var(--text-primary); overflow-wrap: anywhere; }
+.sh-hero .sh-to { font-size: 24px; line-height: 1.15; }
+.sh-item[data-status="canceled"] .sh-to { font-size: 15px; font-weight: 600; color: var(--text-secondary); }
+.sh-there { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.sh-at { font-family: var(--mono-font); font-size: 11px; font-weight: 600; color: var(--text-secondary); overflow-wrap: anywhere; }
+.sh-at-name { text-transform: uppercase; }
+.sh-there b {
+  font-family: var(--mono-font);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sh-hero .sh-there b { font-size: 16px; }
+.sh-why { font-family: var(--serif-font); font-style: italic; font-size: 15px; line-height: 1.3; color: var(--note-scheduled, var(--status-scheduled)); }
+.sh-item[data-status="delayed"] .sh-why { color: var(--note-delayed, var(--pink)); }
+.sh-meta { font-family: var(--mono-font); font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); }
 
 /* A vehicle headed somewhere other than where this direction's normally go: underlined in the
    panel's colour, so it is plain without shouting. */
 .off-route {
   color: var(--text-primary);
-  font-weight: 700;
   text-decoration: underline;
   text-decoration-color: var(--col-color);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
 }
-
-/* Arrival times are read at a glance, so they are large and in AM/PM. The first arrival's time
-   sits under its countdown, a size down from it; a later row's minutes and time grow with it, and
-   the row grows taller rather than shrink them. */
-.hw-hero-clock {
-  display: block;
-  margin-top: 10px;
-  font-family: var(--mono-font);
-  font-size: 24px;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.hw-hero-main .hw-hero-meta { margin-top: 4px; font-size: 12px; }
-.hw-table-head,
-.hw-row { grid-template-columns: 68px 100px 36px minmax(0, 1fr); }
-.hw-row { padding: 14px 0; }
-.hw-row-eta { font-size: 38px; }
-/* A day in place of minutes (TMRW) is a word, so it is set small enough for the column. */
-.hw-row-eta.hw-row-day { font-size: 17px; letter-spacing: 0; }
-.hw-row-arr {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-.hw-row-flag { font-size: 11px; font-weight: 600; color: var(--status-scheduled); }
-.hw-row-gap { font-size: 14px; align-self: center; }
-.hw-row[data-status="delayed"] .hw-row-flag { color: var(--pink); }
-
-/* With a destination picked, the time it gets there is what the rider plans around, so it gets
-   its own line in the same large AM/PM type, under the destination's name. */
-.hw-dest-block { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.hw-dest-block .hw-dest-eta { margin-top: 0; }
-.hw-dest-clock {
-  display: block;
-  font-family: var(--mono-font);
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.15;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-.hw-dest-ride { display: block; font-family: var(--mono-font); font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); }
-.hw-row-dest-clock {
-  font-family: var(--mono-font);
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.15;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.hw-row-dest { font-weight: 600; color: var(--text-secondary); }
-
-/* The Δ heading sits over its figures, which are right-aligned in their column. */
-.hw-table-head > :nth-child(3) { text-align: right; }
-.hw-service { margin: 10px 0 0; font-size: 0.85rem; line-height: 1.35; color: var(--text-secondary); }
-
-/* An arrival whose time here has moved since it was first shown: "+4" later, "−3" sooner, set
-   beside its clock time in the row's own type, with later in the delayed colour. The footnote says
-   what the number means. */
-.hw-swing {
-  font-family: var(--mono-font);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-.hw-hero-clock .hw-swing { margin-left: 8px; font-size: 16px; vertical-align: 2px; }
-.hw-swing[data-swing="later"] { color: var(--pink); }
+.sh-hero .off-route { text-decoration-thickness: 3px; text-underline-offset: 4px; }

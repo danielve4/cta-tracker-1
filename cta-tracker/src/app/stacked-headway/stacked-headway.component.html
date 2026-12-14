@@ -24,50 +24,6 @@
           <span class="hw-code">{{ panel.group.code }}</span>
         </h3>
         <div class="column-body">
-          @if (panel.hero; as hero) {
-            <a class="arrival-link hw-hero"
-               [attr.data-status]="hero.status"
-               [attr.aria-label]="hero.ariaLabel"
-               [routerLink]="hero.link?.commands ?? null"
-               [queryParams]="hero.link?.queryParams">
-              <span class="hw-hero-main">
-                @if (hero.day; as day) {
-                  <span class="hw-big hw-big-clock">{{ clock(hero.arrivalEpochMs) }}</span>
-                  <span class="hw-hero-clock">{{ day }}</span>
-                } @else {
-                  <span class="hw-big">{{ countdownDigits(hero.countdown) }}</span><span class="hw-unit">MIN</span>
-                  <span class="hw-hero-clock">{{ clock(hero.arrivalEpochMs) }}@if (hero.swing; as swing) {<span class="hw-swing" [attr.data-swing]="swing > 0 ? 'later' : 'sooner'">{{ swingLabel(swing) }}</span>}</span>
-                }
-                @if (heroDistance(hero); as distance) {
-                  <span class="hw-dest hw-hero-meta">{{ distance }}</span>
-                }
-              </span>
-              <span class="hw-hero-side">
-                <span class="hw-dest" [class.off-route]="isOffRoute(panel, hero)">To {{ hero.destNm }}</span>
-                @if (hero.destination; as destination) {
-                  <span class="hw-dest-block">
-                    <span class="hw-dest hw-dest-eta">{{ destination.name }}</span>
-                    <span class="hw-dest-clock">{{ clock(destination.epochMs) }}</span>
-                    <span class="hw-dest-ride">{{ destination.rideMinutes }} min ride</span>
-                  </span>
-                }
-                @if (hero.note; as note) {
-                  <span class="hw-dest hw-note">{{ note }}</span>
-                }
-                @if (hero.schedule; as schedule) {
-                  <span class="hw-dest hw-note">{{ schedule }}</span>
-                }
-                @switch (hero.status) {
-                  @case ('due') { <span class="hw-box">[ ARRIVING ]</span> }
-                  @case ('delayed') { <span class="hw-box">[ DELAYED ]</span> }
-                  @case ('scheduled') { <span class="hw-box">[ SCHEDULED ]</span> }
-                }
-              </span>
-            </a>
-          } @else {
-            <p class="hw-none">No {{ vehicle() === 'bus' ? 'buses' : 'trains' }} coming</p>
-          }
-
           @if (panel.ticks.length) {
             <div class="hw-strip" aria-hidden="true">
               @for (gap of panel.gaps; track $index) {
@@ -87,55 +43,74 @@
             </div>
           }
 
-          @if (panel.later.length || panel.group.canceled.length) {
-            <div class="hw-table-head" aria-hidden="true"><span>ETA</span><span>ARR</span><span>Δ</span></div>
-            <ol>
-              @for (arrival of panel.later; track arrival.id; let j = $index) {
-                @let gap = gapBefore(panel, j);
+          @if (panel.group.arrivals.length || panel.group.canceled.length) {
+            <!-- Every arrival has one shape, the first just bigger: when on the left (minutes, the
+                 time here, status), where on the right (To, your destination, why, how far). -->
+            <ol class="sh-list">
+              @for (arrival of panel.group.arrivals; track arrival.id; let first = $first) {
+                @let figure = arrivalFigure(arrival, first);
                 <li>
-                  <a class="arrival-link hw-row"
+                  <a class="arrival-link sh-item"
+                     [class.sh-hero]="first"
                      [attr.data-status]="arrival.status"
                      [attr.aria-label]="arrival.ariaLabel"
                      [routerLink]="arrival.link?.commands ?? null"
                      [queryParams]="arrival.link?.queryParams">
-                    <span class="hw-row-eta" [class.hw-row-day]="arrival.day">{{ arrival.countdown }}</span>
-                    <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}@if (arrival.flag) {<span class="hw-row-flag">{{ arrival.flag }}</span>}@if (arrival.swing; as swing) {<span class="hw-swing" [attr.data-swing]="swing > 0 ? 'later' : 'sooner'">{{ swingLabel(swing) }}</span>}</span>
-                    <span class="hw-row-gap" [class.wide]="gap !== null && gap >= wideGapMin">{{ gap === null ? '' : '+' + gap }}</span>
-                    @if (showsDestination(panel, arrival) || arrival.destination || arrival.note || arrival.schedule) {
-                      <span class="hw-row-notes">
-                        @if (showsDestination(panel, arrival)) {
-                          <span class="hw-row-alt" [class.off-route]="isOffRoute(panel, arrival)">To {{ arrival.destNm }}</span>
+                    <span class="sh-when">
+                      <span class="sh-n" [class.sh-n-word]="!figure.unit">{{ figure.value }}</span>
+                      @if (figure.unit) {
+                        <span class="sh-u">min</span>
+                      }
+                      <span class="sh-here">
+                        @if (arrival.firstShownEpochMs !== undefined) {
+                          <s class="sh-was">{{ clock(arrival.firstShownEpochMs) }}</s>
                         }
-                        @if (arrival.destination; as destination) {
-                          <span class="hw-row-alt hw-row-dest">{{ destination.name }}</span>
-                          <span class="hw-row-dest-clock">{{ clock(destination.epochMs) }}</span>
-                        }
-                        @if (arrival.note; as note) {
-                          <span class="hw-row-alt">{{ note }}</span>
-                        }
-                        @if (arrival.schedule; as schedule) {
-                          <span class="hw-row-alt">{{ schedule }}</span>
-                        }
+                        <b>{{ clock(arrival.arrivalEpochMs) }}</b>
                       </span>
-                    }
+                      @switch (arrival.status) {
+                        @case ('due') { <span class="hw-box sh-tag">[ ARRIVING ]</span> }
+                        @case ('delayed') { <span class="hw-box sh-tag">[ DELAYED ]</span> }
+                        @case ('scheduled') { <span class="hw-box sh-tag">[ SCHEDULED ]</span> }
+                      }
+                    </span>
+                    <span class="sh-main">
+                      <span class="sh-to" [class.off-route]="isOffRoute(panel, arrival)">To {{ arrival.destNm }}</span>
+                      @if (arrival.destination; as destination) {
+                        <span class="sh-there">
+                          <span class="sh-at">At <span class="sh-at-name">{{ destination.name }}</span></span>
+                          <b>{{ clock(destination.epochMs) }}</b>
+                        </span>
+                      }
+                      @if (reason(arrival); as why) {
+                        <span class="sh-why">{{ why }}</span>
+                      }
+                      @if (first && heroMeta(arrival); as meta) {
+                        <span class="sh-meta">{{ meta }}</span>
+                      }
+                    </span>
                   </a>
                 </li>
               }
               @for (arrival of panel.group.canceled; track arrival.id) {
                 <li>
-                  <a class="arrival-link hw-row"
+                  <a class="arrival-link sh-item"
                      data-status="canceled"
                      [attr.aria-label]="arrival.ariaLabel"
                      [routerLink]="arrival.link?.commands ?? null"
                      [queryParams]="arrival.link?.queryParams">
-                    <span class="hw-row-eta">{{ arrival.countdown }}</span>
-                    <span class="hw-row-arr">{{ clock(arrival.arrivalEpochMs) }}</span>
-                    <span class="hw-row-gap">CXL</span>
-                    <span class="hw-row-notes"><span class="hw-row-alt">Canceled, to {{ arrival.destNm }}</span></span>
+                    <span class="sh-when">
+                      <span class="sh-n">{{ arrival.countdown }}</span>
+                      <span class="sh-here"><b>{{ clock(arrival.arrivalEpochMs) }}</b></span>
+                    </span>
+                    <span class="sh-main">
+                      <span class="sh-to">Canceled, was to {{ arrival.destNm }}</span>
+                    </span>
                   </a>
                 </li>
               }
             </ol>
+          } @else {
+            <p class="hw-none">No {{ vehicle() === 'bus' ? 'buses' : 'trains' }} coming</p>
           }
           @if (panel.group.service; as service) {
             <p class="hw-service">{{ service }}</p>
@@ -144,9 +119,8 @@
       </section>
     }
   </div>
-  <p class="hw-foot">* Δ = minutes after the {{ vehicle() }} before</p>
   @if (hasSwing()) {
-    <p class="hw-foot">* +N by a time = arriving N min later than first shown, −N = N min sooner</p>
+    <p class="hw-foot">* Crossed-out time = when it was first shown</p>
   }
   @if (hasService()) {
     <p class="hw-foot">* Frequency, last trips and schedule notes: CTA timetable</p>

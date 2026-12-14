@@ -8,7 +8,7 @@ import { formatClockTime } from '../services/arrival-time';
 import { ArrivalGroup, TrainArrivalDisplay, directionSortKey } from '../train-arrivals/train-arrival-groups';
 import { headwayBefore, minutesAway, snakeLabel } from '../train-arrivals/arrival-visuals';
 import { busTripKey } from '../services/timetable';
-import { SwingBaselines, markedSwing, swingSpoken } from '../services/eta-swing';
+import { SwingBaselines, firstShownEpochMs, markedSwing, swingSpoken } from '../services/eta-swing';
 
 /** Bound as `data-status`. `canceled` is a bus CTA has called off: listed, never counted. */
 export type HeadwayStatus = 'due' | 'delayed' | 'scheduled' | 'canceled' | '';
@@ -46,9 +46,11 @@ export interface HeadwayArrival {
   day?: string;
   /**
    * Whole minutes its time here has moved since the app first showed it, when that is at least the
-   * rider's threshold: positive is later, negative sooner. Shown as "+4" beside the clock time.
+   * rider's threshold: positive is later, negative sooner.
    */
   swing?: number;
+  /** With `swing`: the arrival time first shown, epoch ms, crossed out above the time now. */
+  firstShownEpochMs?: number;
 }
 
 export interface HeadwayPanelGroup {
@@ -258,7 +260,11 @@ export function withSwings(
 ): HeadwayPanelGroup[] {
   const arrival = (a: HeadwayArrival): HeadwayArrival => {
     const swing = markedSwing(baselines, stopKey, a, threshold);
-    return swing === null ? a : { ...a, swing, ariaLabel: `${a.ariaLabel}, ${swingSpoken(swing)}` };
+    const first = swing === null ? null : firstShownEpochMs(baselines, stopKey, a.id);
+    return swing === null ? a : {
+      ...a, swing, ariaLabel: `${a.ariaLabel}, ${swingSpoken(swing)}`,
+      ...(first !== null && { firstShownEpochMs: first })
+    };
   };
   return groups.map(group => ({ ...group, arrivals: group.arrivals.map(arrival) }));
 }
@@ -291,6 +297,46 @@ export function countdownDigits(countdown: string): string {
 /** How far the first arrival is, shown under its arrival time; empty when hidden or unknown. */
 export function heroDistance(arrival: HeadwayArrival, showDistance: boolean): string {
   return showDistance ? arrival.distance : '';
+}
+
+/**
+ * The big figure on an arrival's left: the minutes (two digits on the first arrival, as a countdown
+ * clock shows them), or, for a timetable departure hours away, its day. `unit` says whether "min"
+ * goes under it: not under a day, and not under something CTA sent that is not a count ("DLY").
+ */
+export function arrivalFigure(arrival: HeadwayArrival, first: boolean): { value: string; unit: boolean } {
+  if (arrival.day) {
+    return { value: first ? arrival.day : arrival.countdown, unit: false };
+  }
+  const minutes = minutesAway(arrival.countdown);
+  if (minutes === null) {
+    return { value: arrival.countdown, unit: false };
+  }
+  if (arrival.countdown === 'DUE' && !first) {
+    return { value: 'DUE', unit: false };
+  }
+  return { value: first ? countdownDigits(arrival.countdown) : String(minutes), unit: true };
+}
+
+/**
+ * Why an arrival may not come as shown, in one sentence: how far it runs from CTA's timetable and
+ * what dispatch changed. A scheduled train's "Scheduled time, not live" is left out, since its
+ * [ SCHEDULED ] tag already says it. Empty when there is nothing to say.
+ */
+export function arrivalReason(arrival: HeadwayArrival): string {
+  const parts = [arrival.schedule ?? '', arrival.note === 'Scheduled time, not live' ? '' : arrival.note ?? '']
+    .map(part => part.trim().replace(/\.$/, ''))
+    .filter(Boolean);
+  return parts.length ? `${parts.join('. ')}.` : '';
+}
+
+/** The first arrival's last line: how far away it is and how long the ride to the destination takes. */
+export function heroMeta(arrival: HeadwayArrival, showDistance: boolean): string {
+  const distance = heroDistance(arrival, showDistance);
+  return [
+    distance ? `${distance} away` : '',
+    arrival.destination ? `${arrival.destination.rideMinutes} min ride` : ''
+  ].filter(Boolean).join(', ');
 }
 
 /**
