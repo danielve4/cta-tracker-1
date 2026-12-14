@@ -209,21 +209,24 @@ cta-tracker-1/
     `trDr`; the side-by-side layouts use `trDr` and the per-line swap, so a direction keeps the
     same side at every station on a line).
 - **Stacked Headway** (`stacked-headway/`): the Stacked layout on train arrivals and the only
-  layout on bus arrivals. It is the Headway column style's look (header band, T– countdown, the
-  NOW to +30 strip, the ETA/ARR/Δ table) with each panel full width, one above the other.
+  layout on bus arrivals. It keeps the Headway column style's header band and NOW to +30 strip, then
+  lists every arrival in one shape, the first just bigger (owner's pick, "C3", from a page of
+  worst-case mock-ups in December 2026). The left column answers "when": the minutes (two digits on the
+  first; a word such as DUE or a day in their place), the clock time it reaches this stop under them,
+  and its status tag (`[ ARRIVING ]`, `[ DELAYED ]`, `[ SCHEDULED ]`). The right column, every line
+  from one left edge, answers "where and why": "To" its destination (the largest words), then with a
+  destination picked "At" that stop and the time it gets there in grey and a size smaller than the
+  time here (the owner: the time at this stop matters more), then one italic line of why it may not
+  come as shown (`arrivalReason`: timetable lateness and the dispatch note), and on the first how far
+  it is and the ride (`heroMeta`). There is no Δ column; the strip shows the gaps.
   `stacked-headway.ts` (Angular-free, unit-tested) builds the panels: `trainHeadwayGroups` (one
   per direction, ordered by `stackedTrainOrder`) and `busHeadwayGroups` (one per route and
-  `rtdir`, canceled buses listed crossed out after the rest and kept off the strip and the hero).
-  The component lists `columns/columns-shared.css` and `columns/headway.component.css` before its
-  own stylesheet, so a change to the Headway style shows in both. Its own CSS stacks the panels and
-  lays them out wider than a column: the first arrival is one band (countdown, then its arrival
-  time at this stop, large and in AM/PM like every clock time on these panels, and distance under it, on the left; destination, destination ETA, note and
-  status box on the right), and a later row puts its notes in a fourth column beside ETA/ARR/Δ
-  instead of under them. `usualDestination` picks where a panel's arrivals normally go (the
-  terminal the header names, else the one most share); a vehicle headed elsewhere is underlined
-  in the panel's colour (`.off-route`). A bus
-  panel's ticks and code chip use the artwork's paint (`--paint`) with the wall as their ink. The
-  stop header, art plate and gallery wall above it are unchanged, and the `.arrival-card` rows in
+  `rtdir`, canceled buses listed crossed out after the rest and kept off the strip). The component
+  lists `columns/columns-shared.css` and `columns/headway.component.css` before its own stylesheet for
+  the band, strip and footnotes; the arrivals' classes (`sh-*`) are its own. `usualDestination` picks
+  where a panel's arrivals normally go (the terminal the header names, else the one most share); a
+  vehicle headed elsewhere is underlined in the panel's colour (`.off-route`). The stop header, art
+  plate and gallery wall above it are unchanged, and the `.arrival-card` rows in
   `arrivals-gallery.css` now only draw the loading placeholder.
 - **API time**: CTA's raw predicted time (`apiArrivalTime`) shows only on the two follow screens,
   behind Settings' "API Time on Follow Screens" (`show-api-timestamp`, on by default). The arrivals
@@ -396,8 +399,9 @@ Angular-free and unit-tested in `services/ambient/ambient.ts`.
 Both arrivals screens remember the arrival time each live bus or train was first shown with at the
 stop (`EtaSwingService`, localStorage `eta-swing-baselines`, keyed `bus:<stpid>|vid:tatripid` or
 `train:<mapid>|rn:stpId`), and the Stacked layout marks a row whose time has since moved by the
-rider's threshold or more with `+4` (later) or `−3` (sooner) beside its clock time, with a footnote
-saying what the number means (`withSwings` in `stacked-headway.ts`). Things to know:
+rider's threshold or more by printing the time first shown crossed out above the time now, with a
+footnote saying what the crossed-out time is (`withSwings` in `stacked-headway.ts` sets `swing` and
+`firstShownEpochMs`). Things to know:
 - The threshold is Settings → Arrivals → Arrival Time Changes (`eta-swing-minutes`, in
   `PRESERVED_KEYS`): 0 (off), 2, 3, 5 or 10, default 3 (owner's pick; Bus Tracker times to the
   minute, so 1 or 2 is mostly noise). Whole minutes, rounded.

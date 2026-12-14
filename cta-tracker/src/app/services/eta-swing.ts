@@ -145,6 +145,11 @@ export function swingMinutes(baselines: SwingBaselines, stopKey: string, arrival
   return known ? Math.round((arrival.arrivalEpochMs - known.f) / 60_000) : null;
 }
 
+/** The arrival time first shown for this arrival at this stop, epoch ms, or null when never seen. */
+export function firstShownEpochMs(baselines: SwingBaselines, stopKey: string, arrivalId: string): number | null {
+  return baselines[entryKey(stopKey, arrivalId)]?.f ?? null;
+}
+
 /** The swing worth marking: at least `threshold` minutes either way, and never with the setting off. */
 export function markedSwing(
   baselines: SwingBaselines,

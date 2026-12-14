@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ArrivalGroup, TrainArrivalDisplay } from '../train-arrivals/train-arrival-groups';
 import {
-  BusHeadwayInput, busHeadwayGroups, busStatus, countdownDigits, gapBeforeLater, heroDistance, labelParts,
+  BusHeadwayInput, arrivalFigure, arrivalReason, busHeadwayGroups, busStatus, countdownDigits, heroMeta, gapBeforeLater, heroDistance, labelParts,
   stackedTrainOrder, trainHeadwayGroups, trainStatus, usualDestination, withSwings, withTimetable, type HeadwayArrival
 } from './stacked-headway';
 
@@ -221,6 +221,7 @@ describe('withSwings', () => {
     const groups = busHeadwayGroups([bus(), bus({ vid: '4155', tatripid: '1002' })], '1917', '#000', '#fff');
     const [panel] = withSwings(groups, baselines, 'bus:1917', 3);
     expect(panel.arrivals.map(a => a.swing)).toEqual([4, undefined]);
+    expect(panel.arrivals.map(a => a.firstShownEpochMs)).toEqual([first - 4 * 60_000, undefined]);
     expect(panel.arrivals[0].ariaLabel).toMatch(/, 4 min later than first shown$/);
     expect(withSwings(groups, baselines, 'bus:1917', 5)[0].arrivals[0].swing).toBeUndefined();
     expect(withSwings(groups, baselines, 'bus:1917', 0)[0].arrivals[0].swing).toBeUndefined();
@@ -232,5 +233,41 @@ describe('withSwings', () => {
     const [panel] = withSwings(trainHeadwayGroups([group('1', [train()])], '40570', () => '#fff'),
       baselines, 'train:40570', 3);
     expect(panel.arrivals[0].swing).toBe(-3);
+  });
+});
+
+describe('the arrival shape', () => {
+  const base = (): HeadwayArrival => ({
+    id: 'a', countdown: '7', arrivalEpochMs: 0, destNm: 'Harrison', status: '', flag: '', note: null,
+    distance: '1.4 mi', link: null, ariaLabel: ''
+  });
+
+  it('shows two digits on the first arrival and the plain count on later ones', () => {
+    expect(arrivalFigure(base(), true)).toEqual({ value: '07', unit: true });
+    expect(arrivalFigure(base(), false)).toEqual({ value: '7', unit: true });
+  });
+
+  it('writes a word with no unit where there is no count', () => {
+    expect(arrivalFigure({ ...base(), countdown: 'DUE' }, false)).toEqual({ value: 'DUE', unit: false });
+    expect(arrivalFigure({ ...base(), countdown: 'DUE' }, true)).toEqual({ value: '00', unit: true });
+    expect(arrivalFigure({ ...base(), countdown: 'DLY' }, false)).toEqual({ value: 'DLY', unit: false });
+    expect(arrivalFigure({ ...base(), countdown: 'TMRW', day: 'Tomorrow' }, true)).toEqual({ value: 'Tomorrow', unit: false });
+    expect(arrivalFigure({ ...base(), countdown: 'TMRW', day: 'Tomorrow' }, false)).toEqual({ value: 'TMRW', unit: false });
+  });
+
+  it('says why in one sentence, leaving out what the scheduled tag already says', () => {
+    expect(arrivalReason({ ...base(), schedule: '6 min behind schedule', note: 'Short trip, may end early' }))
+      .toBe('6 min behind schedule. Short trip, may end early.');
+    expect(arrivalReason({ ...base(), note: 'Scheduled time, not live' })).toBe('');
+    expect(arrivalReason({ ...base(), note: 'Tracking fault, may not be running' })).toBe('Tracking fault, may not be running.');
+    expect(arrivalReason(base())).toBe('');
+  });
+
+  it('puts the distance and the ride under the first arrival, each only when there is one', () => {
+    const reaching = { ...base(), destination: { name: 'Clark & Chicago', epochMs: 0, rideMinutes: 17 } };
+    expect(heroMeta(reaching, true)).toBe('1.4 mi away, 17 min ride');
+    expect(heroMeta(reaching, false)).toBe('17 min ride');
+    expect(heroMeta(base(), true)).toBe('1.4 mi away');
+    expect(heroMeta({ ...base(), distance: '' }, true)).toBe('');
   });
 });
