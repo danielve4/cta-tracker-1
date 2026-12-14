@@ -4,6 +4,9 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.26.1 (2026-12-14)
+- A train shown from CTA's timetable, not tracked live, now keeps the line "Scheduled time, not live" once it is due or delayed, when the [ SCHEDULED ] tag gives way to ARRIVING or DELAYED. Screen readers say "scheduled" for it too.
+
 ## 1.26.0 (2026-12-14)
 - Arrivals in the Stacked layout have a new look, with every bus or train laid out the same way and the next one just bigger. On the left: the minutes, the time it reaches your stop under them, then its status.
 - Where it is headed is now the largest words on each arrival, and every arrival names it.
