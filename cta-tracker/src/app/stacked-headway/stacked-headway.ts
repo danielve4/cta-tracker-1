@@ -8,6 +8,7 @@ import { formatClockTime } from '../services/arrival-time';
 import { ArrivalGroup, TrainArrivalDisplay, directionSortKey } from '../train-arrivals/train-arrival-groups';
 import { headwayBefore, minutesAway, snakeLabel } from '../train-arrivals/arrival-visuals';
 import { busTripKey } from '../services/timetable';
+import { SCHEDULED_NOTE } from '../services/bus-schedule';
 import { SwingBaselines, firstShownEpochMs, markedSwing, swingSpoken } from '../services/eta-swing';
 
 /** Bound as `data-status`. `canceled` is a bus CTA has called off: listed, never counted. */
@@ -119,7 +120,7 @@ export function trainHeadwayGroups(
 function trainArrival(group: ArrivalGroup, arrival: TrainArrivalDisplay, stationId: string): HeadwayArrival {
   const status = trainStatus(arrival);
   const note = arrival.isFlt === '1' ? 'Tracking fault, may not be running'
-    : arrival.isSch === '1' ? 'Scheduled time, not live'
+    : arrival.isSch === '1' ? SCHEDULED_NOTE
     : null;
   return {
     id: `${arrival.rn}:${arrival.stpId}`,
@@ -132,7 +133,7 @@ function trainArrival(group: ArrivalGroup, arrival: TrainArrivalDisplay, station
     note,
     distance: arrival.distance,
     link: { commands: ['/train-follow', arrival.rn], queryParams: { from: stationId, rt: arrival.rt } },
-    ariaLabel: spoken(group.directionLabel, arrival.countdown, arrival.destNm, status, arrival.destination),
+    ariaLabel: spoken(group.directionLabel, arrival.countdown, arrival.destNm, status, arrival.destination, arrival.isSch === '1'),
     ...(arrival.destination && { destination: arrival.destination })
   };
 }
@@ -276,14 +277,16 @@ function spoken(
   countdown: string,
   destination: string,
   status: HeadwayStatus,
-  reaches?: { name: string; epochMs: number }
+  reaches?: { name: string; epochMs: number },
+  notLive = false
 ): string {
   const minutes = minutesAway(countdown);
   const when = status === 'canceled' ? 'canceled'
     : countdown === 'DUE' ? 'due now'
     : minutes === null ? 'time unknown'
     : `${minutes} min`;
-  const extra = status === 'delayed' ? ', delayed' : status === 'scheduled' ? ', scheduled' : '';
+  const extra = (status === 'delayed' ? ', delayed' : '')
+    + (status === 'scheduled' || notLive ? ', scheduled' : '');
   const arrives = reaches ? `, reaches ${reaches.name} at ${formatClockTime(reaches.epochMs)}` : '';
   return `${label}: ${when} to ${destination}${extra}${arrives}`;
 }
@@ -320,11 +323,13 @@ export function arrivalFigure(arrival: HeadwayArrival, first: boolean): { value:
 
 /**
  * Why an arrival may not come as shown, in one sentence: how far it runs from CTA's timetable and
- * what dispatch changed. A scheduled train's "Scheduled time, not live" is left out, since its
- * [ SCHEDULED ] tag already says it. Empty when there is nothing to say.
+ * what dispatch changed. "Scheduled time, not live" is left out only while the [ SCHEDULED ] tag is
+ * showing it; a scheduled train that is due (tagged ARRIVING) or delayed keeps it, or nothing on the
+ * row would say CTA is not tracking it live. Empty when there is nothing to say.
  */
 export function arrivalReason(arrival: HeadwayArrival): string {
-  const parts = [arrival.schedule ?? '', arrival.note === 'Scheduled time, not live' ? '' : arrival.note ?? '']
+  const tagSaysIt = arrival.note === SCHEDULED_NOTE && arrival.status === 'scheduled';
+  const parts = [arrival.schedule ?? '', tagSaysIt ? '' : arrival.note ?? '']
     .map(part => part.trim().replace(/\.$/, ''))
     .filter(Boolean);
   return parts.length ? `${parts.join('. ')}.` : '';

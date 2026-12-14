@@ -73,6 +73,29 @@ describe('trainHeadwayGroups', () => {
     ]);
   });
 
+  it('keeps a timetable-only train marked as not live as its countdown runs down to DUE', () => {
+    const at = (countdown: string) => {
+      const [panel] = trainHeadwayGroups([group('1', [train({ isSch: '1', countdown })], "O'Hare-bound")], '40570', () => '#FFFFFF');
+      return panel.arrivals[0];
+    };
+    const twoOut = at('2');
+    expect(twoOut.status).toBe('scheduled');
+    expect(arrivalReason(twoOut)).toBe('');
+    expect(twoOut.ariaLabel).toBe("O'Hare-bound: 2 min to O'Hare, scheduled");
+
+    const due = at('DUE');
+    expect(due.status).toBe('due');
+    expect(arrivalReason(due)).toBe('Scheduled time, not live.');
+    expect(due.ariaLabel).toBe("O'Hare-bound: due now to O'Hare, scheduled");
+  });
+
+  it('keeps the not-live warning on a scheduled train that is also delayed', () => {
+    const [panel] = trainHeadwayGroups([group('1', [train({ isSch: '1', isDly: '1' })], "O'Hare-bound")], '40570', () => '#FFFFFF');
+    expect(panel.arrivals[0].status).toBe('delayed');
+    expect(arrivalReason(panel.arrivals[0])).toBe('Scheduled time, not live.');
+    expect(panel.arrivals[0].ariaLabel).toBe("O'Hare-bound: 4 min to O'Hare, delayed, scheduled");
+  });
+
   it('names the destination time for a screen reader', () => {
     const reaching = train({ destination: { name: 'Clark/Lake', epochMs: new Date(2026, 11, 6, 16, 16).getTime(), rideMinutes: 12 } });
     const [panel] = trainHeadwayGroups([group('1', [reaching], "O'Hare-bound")], '40570', () => '#FFFFFF');
@@ -258,7 +281,7 @@ describe('the arrival shape', () => {
   it('says why in one sentence, leaving out what the scheduled tag already says', () => {
     expect(arrivalReason({ ...base(), schedule: '6 min behind schedule', note: 'Short trip, may end early' }))
       .toBe('6 min behind schedule. Short trip, may end early.');
-    expect(arrivalReason({ ...base(), note: 'Scheduled time, not live' })).toBe('');
+    expect(arrivalReason({ ...base(), status: 'scheduled', note: 'Scheduled time, not live' })).toBe('');
     expect(arrivalReason({ ...base(), note: 'Tracking fault, may not be running' })).toBe('Tracking fault, may not be running.');
     expect(arrivalReason(base())).toBe('');
   });
