@@ -16,12 +16,12 @@
       <p class="gallery-next" role="status">{{ nextLine() }}</p>
       @if (open()) {
         <figure class="gallery-figure">
-          <div class="gallery-mat">
+          <app-gallery-frame [workWidth]="work.width" [workHeight]="work.height">
             <img class="gallery-image" [src]="fullUrl()" [alt]="work.alt"
                  [attr.width]="work.width" [attr.height]="work.height"
                  [style.background-image]="'url(' + work.lqip + ')'"
                  decoding="async" crossorigin="anonymous" referrerpolicy="no-referrer">
-          </div>
+          </app-gallery-frame>
           <figcaption class="gallery-caption">
             <h3 id="art-gallery-title" class="gallery-title">{{ work.title }}</h3>
             @if (byline()) {

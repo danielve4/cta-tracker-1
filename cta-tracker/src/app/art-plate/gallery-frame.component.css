@@ -1,0 +1,96 @@
+/*
+ * A frame like the hung picture's, in 3D: a black moulding mitred at the corners, a white mat
+ * with a bevel, and four sides that show as it turns. It stays black and white in both themes,
+ * since it is an object in the room, like the LED sign. Sizes come in from galleryFrame:
+ * --fw/--fh the frame, --w the moulding, --m the mat, --bev the bevel, --d the depth.
+ */
+:host { display: block; }
+
+.stage {
+  perspective: 1100px;
+  perspective-origin: 50% 35%;
+  padding: 22px 10px 34px;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.tilt {
+  transform-style: preserve-3d;
+  transform: rotateY(var(--ty, 0deg)) rotateX(var(--tx, 0deg));
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.tilt.drag { transition: none; }
+
+.frame {
+  position: relative;
+  width: var(--fw);
+  height: var(--fh);
+  margin: auto;
+  transform-style: preserve-3d;
+  will-change: transform;
+  /* Slow, so the edges come and go without drawing the eye from the countdown. */
+  animation: sway 9s ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from { transform: rotateY(-10deg) rotateX(2.5deg); }
+  to { transform: rotateY(10deg) rotateX(-1.5deg); }
+}
+
+.face { position: absolute; inset: 0; overflow: hidden; }
+/* One strip per side, outer edge first, cut on the mitre; the other three are it turned round. */
+.strip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: var(--w);
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--w)) 100%, var(--w) 100%);
+  background: linear-gradient(180deg, #000 0, #3b3b3b 14%, #1a1a1a 34%, #0d0d0d 72%, #000 100%);
+}
+.s-top { width: var(--fw); filter: brightness(1.12); }
+.s-bottom { width: var(--fw); transform: translateY(calc(var(--fh) - var(--w))) rotate(180deg); filter: brightness(0.72); }
+.s-left { width: var(--fh); transform-origin: 0 0; transform: translateY(var(--fh)) rotate(-90deg); }
+.s-right { width: var(--fh); transform-origin: 0 0; transform: translateX(var(--fw)) rotate(90deg); filter: brightness(0.82); }
+
+.mat {
+  position: absolute;
+  inset: var(--w);
+  padding: var(--m);
+  background: #fbfaf7;
+  box-shadow: inset 3px 4px 7px rgb(0 0 0 / 0.3), inset -1px -1px 2px rgb(0 0 0 / 0.2);
+}
+.bevel { height: 100%; border: var(--bev) solid; border-color: #e9e7e2 #f6f5f1 #fff #efede8; }
+.picture { position: relative; height: 100%; overflow: hidden; box-shadow: inset 1px 1px 3px rgb(0 0 0 / 0.35); }
+
+/* The frame's depth, seen as it turns. */
+.edge { position: absolute; }
+.right {
+  left: 100%; top: 0; width: var(--d); height: 100%;
+  transform-origin: left; transform: rotateY(90deg);
+  background: linear-gradient(90deg, #0e0e0e, #000);
+}
+.left {
+  right: 100%; top: 0; width: var(--d); height: 100%;
+  transform-origin: right; transform: rotateY(-90deg);
+  background: linear-gradient(270deg, #1c1c1c, #0e0e0e);
+}
+.top {
+  bottom: 100%; left: 0; width: 100%; height: var(--d);
+  transform-origin: bottom; transform: rotateX(90deg);
+  background: linear-gradient(0deg, #2e2e2e, #0e0e0e);
+}
+.bottom {
+  top: 100%; left: 0; width: 100%; height: var(--d);
+  transform-origin: top; transform: rotateX(-90deg);
+  background: #000;
+}
+.shadow {
+  position: absolute;
+  inset: 6px;
+  transform: translateZ(calc(var(--d) * -1 - 2px));
+  box-shadow: 0 26px 40px -6px rgb(0 0 0 / 0.6), 0 6px 10px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame { animation: none; transform: rotateY(-8deg) rotateX(1.5deg); }
+  .tilt { transition: none; }
+}

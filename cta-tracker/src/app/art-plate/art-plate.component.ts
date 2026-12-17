@@ -5,6 +5,7 @@ import { ArtService } from '../services/art.service';
 import { ArtImageWidth, artworkByline, artworkImageUrl, artworkPageUrl } from '../services/art/art-catalog';
 import { ArtPick } from '../services/art/art-picker';
 import { ArtVehicle, NextArrival, hungSize, nextArrivalLine, reasonLine } from '../services/art/art-moment';
+import { GalleryFrameComponent } from './gallery-frame.component';
 
 /**
  * The stop's artwork, hung beside the stop's name: a small framed picture at the work's own
@@ -19,6 +20,9 @@ import { ArtVehicle, NextArrival, hungSize, nextArrivalLine, reasonLine } from '
  * a native `<dialog>` with the next arrival pinned at its top, and it does not close itself: a
  * rider who chose to look keeps looking, with the countdown still in view.
  *
+ * In the gallery view the work hangs in a 3D version of the same frame (`GalleryFrameComponent`),
+ * which exists only while the gallery is open.
+ *
  * The small image loads with the screen; the large one only when the gallery opens. If an image
  * fails, the frame keeps the work's placeholder as its background.
  *
@@ -31,6 +35,7 @@ import { ArtVehicle, NextArrival, hungSize, nextArrivalLine, reasonLine } from '
   selector: 'app-art-plate',
   templateUrl: './art-plate.component.html',
   styleUrls: ['./art-plate.component.css'],
+  imports: [GalleryFrameComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.hung]': 'work() !== null' }
 })

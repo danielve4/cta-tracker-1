@@ -4,6 +4,10 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.27.0 (2026-12-16)
+- Tapping the artwork at a stop now shows it in a 3D frame, the same thin black frame and white mat as the small picture beside the stop's name. It turns slowly from side to side so you can see its depth, and you can drag it to turn it further.
+- With Reduce Motion on, the frame holds still at a slight angle.
+
 ## 1.26.1 (2026-12-14)
 - A train shown from CTA's timetable, not tracked live, now keeps the line "Scheduled time, not live" once it is due or delayed, when the [ SCHEDULED ] tag gives way to ARRIVING or DELAYED. Screen readers say "scheduled" for it too.
 
