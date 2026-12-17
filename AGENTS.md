@@ -75,7 +75,7 @@ cta-tracker-1/
 │   │   │   ├── alerts/           # All active CTA alerts, Trains | Buses, with search
 │   │   │   ├── alerts-banner/    # Route alerts in the stop header, in one of six styles (styles/)
 │   │   │   ├── alert-item/       # One alert, expanding in place; shared by the two above
-│   │   │   ├── art-plate/        # The stop's artwork: a framed picture hung beside the stop's name, and its gallery view
+│   │   │   ├── art-plate/        # The stop's artwork: a framed picture hung beside the stop's name, and its gallery view in a 3D frame
 │   │   │   ├── arrivals-gallery.css # The gallery look both arrivals screens share: painted wall, stop lettering, linen sheets
 │   │   │   ├── follow-vehicle/   # Individual vehicle tracking
 │   │   │   ├── follow-number/    # Follow by Number on Routes: a bus or train by the number on it
@@ -787,7 +787,8 @@ default on).
 | `services/texture/brush-stroke.ts` | Brushstrokes and pencil hatching, drawn from a seed and a load |
 | `services/texture/surface-texture.ts` | Plaster and linen, as seeded SVG noise |
 | `services/art.service.ts` | Fetches the catalog once; the only Angular piece besides the picture |
-| `art-plate/` | The framed picture in the stop header and its `<dialog>` gallery view |
+| `services/art/art-frame.ts` | Sizes the gallery view's 3D frame from the work and the screen |
+| `art-plate/` | The framed picture in the stop header and its `<dialog>` gallery view; `gallery-frame.component` is the 3D frame |
 | `arrivals-gallery.css` | The whole shared look (wall, stop lettering, arrival sheets), listed first in both arrivals components' `styleUrls` |
 
 Things to know before changing any of it:
@@ -875,6 +876,14 @@ Things to know before changing any of it:
   picture on the left, where a label would sit beside it. With no work the picture's host is
   `display: none` and the name takes the full width. The header is not `overflow: hidden` because
   Capsule and Counter open panels that hang below it.
+- **The gallery view hangs the work in a 3D frame** (`gallery-frame.component`, owner's pick from
+  a page of prototypes, December 2026): the hung picture's black moulding and white mat with depth,
+  swaying 10 degrees each way over 9 seconds, and turned further by a drag. It is CSS alone (a
+  three.js version cost about 136 KB gzipped and was not picked), exists only while the dialog is
+  open, holds still under `prefers-reduced-motion`, and adds its drag listeners by hand so a pointer
+  move never runs change detection. It stays black and white in both themes. `galleryFrame` in
+  `services/art/art-frame.ts` sizes it: moulding and mat are shares of the picture's long side, so
+  the picture is about 89% of the frame's width on a phone.
 - **The gallery view never closes itself.** It is a native `<dialog>` with the next arrival pinned
   at its top, so a rider who chose to look keeps the countdown in view. The large image is only in
   the DOM while it is open.
