@@ -1,0 +1,30 @@
+name = "cta-arrivals-log"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+# Every minute: ask CTA for the watched stops and save each bus or train that came.
+[triggers]
+crons = ["* * * * *"]
+
+# CTA is asked through the API proxy, so its keys stay there and this Worker holds no secrets.
+[[services]]
+binding = "CTA"
+service = "cta-api-proxy"
+
+# Create it once with `npx wrangler d1 create cta-arrivals-db`, then paste the id it prints here.
+[[d1_databases]]
+binding = "DB"
+database_name = "cta-arrivals-db"
+database_id = "PASTE-THE-ID-HERE"
+migrations_dir = "migrations"
+
+# What to watch. Lines use Train Tracker's codes (Red, Blue, Brn, G, Org, P, Pink, Y) and are watched
+# at every station; bus routes are watched at this many stops each way, spread along the route.
+[vars]
+TRAIN_LINES = "Blue"
+BUS_ROUTES = "77,50"
+BUS_STOPS_PER_DIRECTION = "10"
+KEEP_DAYS = "120"
+
+[observability]
+enabled = true
