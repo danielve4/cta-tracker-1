@@ -271,6 +271,8 @@ html {
   background-color: var(--page-ground, var(--background));
   background-image: var(--page-texture, none);
   background-repeat: var(--page-repeat, repeat);
+  background-position: var(--page-position, 0 0);
+  background-size: var(--page-size, auto);
   font-family: -apple-system, "SF Pro Display", "SF Pro Text", ".SFNSText-Regular", system-ui, Helvetica, sans-serif;
   font-size: 1.125em;
   line-height: 1.35em;
@@ -291,6 +293,22 @@ html[data-ambient][data-theme="dark"] {
   --surface-card: color-mix(in oklab, var(--ambient-ground), white 5%);
   --surface-card-hover: color-mix(in oklab, var(--ambient-ground), white 8%);
   --surface: color-mix(in oklab, var(--ambient-ground), white 7%);
+}
+
+/*
+ * The arrivals wall in the installed app, which runs without viewport-fit=cover (see index.html): a
+ * fixed element that fills its whole screen with what <html> wears. In a browser it is an empty div.
+ */
+html.standalone .gallery-wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--page-ground);
+  background-image: var(--page-texture, none);
+  background-repeat: var(--page-repeat, repeat);
+  background-position: var(--page-position, 0 0);
+  background-size: var(--page-size, auto);
 }
 
 body {

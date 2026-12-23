@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AmbientTheme, LIGHT_ALPHA, MONTH_COLOURS, ambientGround, ambientPage, chicagoDay, daylight, daylightWords,
-  hexToRgb, lineGroundStyle, monthBlend, monthWeights, monthWords, oklabToRgb, rgbToOklch, sunPosition, washColour, washedLuminance, yearPosition
+  hexToRgb, layerCss, lineGroundStyle, monthBlend, monthWeights, monthWords, oklabToRgb, rgbToOklch, sunPosition, washColour, washedLuminance, yearPosition
 } from './ambient';
 import { DARK_GROUND_MAX_LUMINANCE, LIGHT_GROUND_MIN_LUMINANCE, LINE_COLOURS, relativeLuminance } from '../art/art-paint';
 import { MONTH_MOTIFS_STYLE } from './month-motifs';
@@ -138,9 +138,10 @@ describe('daylight', () => {
 describe('ambientPage', () => {
   it('gives one repeat per layer', () => {
     for (const ms of [Date.parse('2026-12-07T18:00:00Z'), Date.parse('2026-12-08T04:00:00Z')]) {
-      const page = ambientPage(ms, 'light', BOTH);
-      const layers = page.texture.split(/,\s*(?=url\(|linear-gradient\(|radial-gradient\()/).length;
-      expect(page.repeat.split(',').length).toBe(layers);
+      const { layers } = ambientPage(ms, 'light', BOTH);
+      const css = layerCss(layers);
+      expect(css.texture.split(/,\s*(?=url\(|linear-gradient\(|radial-gradient\()/).length).toBe(layers.length);
+      for (const list of [css.repeat, css.position, css.size]) expect(list.split(',').length).toBe(layers.length);
     }
   });
 });
@@ -183,7 +184,7 @@ describe('lineGroundStyle', () => {
   it('keeps the base style\'s pattern', () => {
     const page = ambientPage(ms, 'dark', { months: true, daylight: false }, lineGroundStyle(LINE_COLOURS['G'], MONTH_MOTIFS_STYLE));
     const plain = ambientPage(ms, 'dark', { months: true, daylight: false }, MONTH_MOTIFS_STYLE);
-    expect(page.repeat).toBe(plain.repeat);
+    expect(layerCss(page.layers).repeat).toBe(layerCss(plain.layers).repeat);
     expect(page.ground).not.toBe(plain.ground);
   });
 });

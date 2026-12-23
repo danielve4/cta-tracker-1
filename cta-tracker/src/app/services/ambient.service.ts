@@ -1,9 +1,11 @@
 import { DestroyRef, Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { ThemeService } from './theme.service';
-import { AmbientPage, ambientGround, ambientPage, lineGroundStyle } from './ambient/ambient';
+import { AmbientPage, AmbientStyle, ambientGround, ambientPage, lineGroundStyle } from './ambient/ambient';
 import { MONTH_MOTIFS_STYLE } from './ambient/month-motifs';
 import { Rgb } from './art/art-paint';
+import type { Weather } from './weather/weather';
+import { WeatherService } from './weather.service';
 
 /** Whether the page drifts through a colour and a pattern for each month. On unless the rider turned it off. */
 export const AMBIENT_MONTHS_KEY = 'ambient-months';
@@ -22,12 +24,16 @@ const TICK_MS = 10 * 60_000;
 export class AmbientService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly theme = inject(ThemeService);
+  readonly weather = inject(WeatherService);
 
   readonly months = signal<boolean>(this.load(AMBIENT_MONTHS_KEY));
   readonly daylight = signal<boolean>(this.load(AMBIENT_DAYLIGHT_KEY));
 
   /** An instant to show instead of now, from Settings' preview; not saved. */
   readonly previewAt = signal<number | null>(null);
+
+  /** Weather to show instead of what is outside, from the same preview; not saved either. */
+  readonly previewWeather = signal<Weather | null>(null);
 
   private readonly now = signal(Date.now());
   readonly at = computed(() => this.previewAt() ?? this.now());
@@ -37,6 +43,25 @@ export class AmbientService {
     ambientGround(this.at(), this.theme.resolvedTheme(), { months: this.months(), daylight: this.daylight() }));
 
   /**
+   * The weather the page wears. Trying another day or hour shows it without today's, unless the
+   * preview names a weather of its own. The weather is drawn on the ambient page, so with both the
+   * other switches off there is nothing to wear it.
+   */
+  private readonly wearing = computed<Weather | null>(() => {
+    if (!this.weather.on() || !(this.months() || this.daylight())) {
+      return null;
+    }
+    return this.previewWeather() ?? (this.previewAt() === null ? this.weather.current() : null);
+  });
+
+  /** The month's pattern, over `base`'s ground, under the weather. */
+  private styled(base: AmbientStyle): AmbientStyle {
+    const weather = this.wearing();
+    const tools = this.weather.tools();
+    return weather && tools ? tools.weatherStyle(weather, base) : base;
+  }
+
+  /**
    * What the screens without a wall of their own wear, or null with both switches off. Bus arrivals
    * wear it too, so a bus stop's room is painted like the rest of the app.
    */
@@ -44,7 +69,7 @@ export class AmbientService {
     const months = this.months();
     const daylight = this.daylight();
     return months || daylight
-      ? ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, MONTH_MOTIFS_STYLE)
+      ? ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, this.styled(MONTH_MOTIFS_STYLE))
       : null;
   });
 
@@ -57,7 +82,7 @@ export class AmbientService {
     const months = this.months();
     const daylight = this.daylight();
     return line && (months || daylight)
-      ? ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, lineGroundStyle(line, MONTH_MOTIFS_STYLE))
+      ? ambientPage(this.at(), this.theme.resolvedTheme(), { months, daylight }, this.styled(lineGroundStyle(line, MONTH_MOTIFS_STYLE)))
       : null;
   }
 
@@ -65,6 +90,11 @@ export class AmbientService {
   private readonly running = signal(false);
 
   constructor() {
+    effect(() => {
+      const weather = this.wearing();
+      const tools = this.weather.tools();
+      this.theme.air.set(weather && tools ? { key: tools.airKey(weather), motion: tools.airMotion(weather) } : null);
+    });
     effect(() => this.theme.ambient.set(this.running() ? this.page() : null));
   }
 
@@ -74,6 +104,7 @@ export class AmbientService {
       return;
     }
     this.running.set(true);
+    this.weather.start(destroyRef);
 
     const tick = () => this.now.set(Date.now());
     const timer = setInterval(tick, TICK_MS);

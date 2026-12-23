@@ -115,10 +115,10 @@ export class ArrivalsComponent {
   room = computed(() => {
     const page = this.ambient.page();
     if (page) {
-      return { wall: page.ground, wallSeen: page.colour, texture: page.texture, repeat: page.repeat };
+      return { wall: page.ground, wallSeen: page.colour, layers: page.layers };
     }
     const { wall, wallSeen, plaster } = this.ground();
-    return { wall, wallSeen, texture: `${plaster}, linear-gradient(${wall}, ${wall})`, repeat: 'repeat' };
+    return { wall, wallSeen, layers: [{ image: plaster }, { image: `linear-gradient(${wall}, ${wall})` }] };
   });
   paint = computed(() => busPaint(this.art()?.work, this.theme.resolvedTheme()));
 
@@ -399,8 +399,8 @@ export class ArrivalsComponent {
     // Safari fills those strips with the flat background colour, so that is the wall as seen
     // through its plaster, and the paint itself goes under the plaster as an image layer.
     effect(() => {
-      const { wallSeen, texture, repeat } = this.room();
-      this.theme.pageGround.set({ colour: wallSeen, texture, repeat });
+      const { wallSeen, layers } = this.room();
+      this.theme.pageGround.set({ colour: wallSeen, layers });
     });
     this.destroyRef.onDestroy(() => this.theme.pageGround.set(null));
 

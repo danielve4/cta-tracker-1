@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AmbientTheme, ambientMoment, ambientPage } from './ambient';
+import { AmbientTheme, ambientMoment, ambientPage, layerCss } from './ambient';
 import { MONTH_MOTIFS_STYLE, motifLayers } from './month-motifs';
 
 const BOTH = { months: true, daylight: true };
@@ -34,8 +34,8 @@ describe('Month Motifs', () => {
   it('gives the page one repeat per layer', () => {
     for (const ms of [Date.parse('2026-12-07T18:00:00Z'), Date.parse('2026-06-08T04:00:00Z')]) {
       for (const theme of THEMES) {
-        const page = ambientPage(ms, theme, BOTH, MONTH_MOTIFS_STYLE);
-        expect(page.repeat.split(',').length).toBe(layerCount(page.texture));
+        const css = layerCss(ambientPage(ms, theme, BOTH, MONTH_MOTIFS_STYLE).layers);
+        expect(css.repeat.split(',').length).toBe(layerCount(css.texture));
       }
     }
   });

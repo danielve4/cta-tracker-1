@@ -4,6 +4,14 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.28.0 (2026-12-23)
+- The background now shows the weather outside, drawn the way old Japanese prints drew it: rain as fine slanted lines, snow as small dots, fog as flat bands, wind as long strokes. It leans the way the wind blows, with the lake on the right.
+- The month's own pattern takes part. It bends with the wind, holds snow, runs in the rain and goes soft in fog. Clouds take the sun's light off the page, and once it feels like 23°F or less, frost grows in from the top corners.
+- When the weather changes it moves in for up to four seconds, then stays still. With Reduce Motion on it is simply there.
+- The weather comes from the National Weather Service station at Midway, or O'Hare when Midway has nothing recent. Stations usually report once an hour, so it can trail what you see out the window.
+- Settings, under Look, has a Weather switch, with what the station last reported and when. Try Another Day has a new Sky menu to see the page in any weather.
+- Each background pattern is now drawn once and reused, so the page takes less work to show than before.
+
 ## 1.27.0 (2026-12-16)
 - Tapping the artwork at a stop now shows it in a 3D frame, the same thin black frame and white mat as the small picture beside the stop's name. It turns slowly from side to side so you can see its depth, and you can drag it to turn it further.
 - With Reduce Motion on, the frame holds still at a slight angle.
