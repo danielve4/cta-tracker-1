@@ -47,7 +47,7 @@ only: nothing about riders, favorites or which stops anyone opened.
 
 ```bash
 cd workers/arrivals-log
-npm install
+npm ci
 npx wrangler d1 create cta-arrivals-db   # once; paste the id it prints into wrangler.toml
 npm run migrate                          # creates the tables
 npm run deploy
