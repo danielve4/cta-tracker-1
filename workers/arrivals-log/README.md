@@ -30,17 +30,21 @@ Worker is silent for more than three minutes, whatever was on its way is dropped
 
 ## What it watches
 
-Set in `wrangler.toml`, and worked out from CTA's own lists once a day:
+`TRAIN_LINES` and `BUS_ROUTES` are set in `wrangler.toml` and worked out from CTA's own lists once a day:
 
 - `TRAIN_LINES`: every station of each line.
 - `BUS_ROUTES`: `BUS_STOPS_PER_DIRECTION` stops each way, spread along the route.
-- `KEEP_DAYS`: older rows are deleted.
+- `BUS_STOPS`: single bus stops, by the number on the sign, with every route that serves them. It's a
+  secret because this repo is public and the stops may be somebody's own. Set it with
+  `npx wrangler secret put BUS_STOPS` and a list such as `1001,1002`.
+- `KEEP_DAYS`: older rows are deleted, at the stops it still watches. A stop taken off the list keeps
+  the rows it has.
 
-The Blue Line, the 77 and the 50 take about 13 calls a minute (some 13,000 Train Tracker and 6,000 Bus
-Tracker calls a day, out of the daily limits the app's keys share) and about 20,000 rows and 2 MB a day.
-Adding lines raises all of it. More than 24 calls a minute are not made, and `/status` says so.
+The Blue Line and up to ten bus stops take 10 calls a minute (some 13,000 Train Tracker and 1,440 Bus
+Tracker calls a day, out of the daily limits the app's keys share). Adding lines raises it. More than 24
+calls a minute are not made, and `/status` says so.
 
-It asks through `cta-api-proxy` with a service binding, so it holds no keys. It saves public CTA data
+It asks through `cta-api-proxy` with a service binding, so it holds no CTA keys. It saves public CTA data
 only: nothing about riders, favorites or which stops anyone opened.
 
 ## Deploy
@@ -55,11 +59,12 @@ npm run deploy
 The database, `cta-arrivals-db`, already exists. For another account, make one with
 `npx wrangler d1 create cta-arrivals-db` and put its id in `wrangler.toml`.
 
-Then open `/status` on the address it prints. After a few minutes `watching` lists the lines and
-routes, and `saved` starts to count. To stop saving, delete the Worker or empty `crons`; the data stays.
+Then open `/status` on the address it prints. After a few minutes `watching` lists the lines, the
+routes and how many single stops, and `saved` starts to count. To stop saving, delete the Worker or empty
+`crons`; the data stays.
 
 On Cloudflare's free plan a run may use 10 ms of CPU, and an account may have five cron triggers. If the
-logs show runs over the CPU limit, watch less.
+logs show runs over the CPU limit, watch less: a train line costs far more than a bus stop.
 
 ## Look at the data
 

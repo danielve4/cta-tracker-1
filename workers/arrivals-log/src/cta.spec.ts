@@ -62,6 +62,11 @@ describe('buses', () => {
     }]);
   });
 
+  it('reads every route when none is named', () => {
+    const answer = readBuses({ prd: [prd, { ...prd, rt: '50', tatripid: '17' }] }, ['8389'], null, WINTER);
+    expect(answer?.sightings.map(sighting => [sighting.route, sighting.trip])).toEqual([['77', '901'], ['50', '17']]);
+  });
+
   it('keeps a cancellation and leaves out what CTA says not to show', () => {
     const answer = read({ prd: [{ ...prd, dyn: 1 }, { ...prd, tatripid: '902', dyn: 16 }] });
     expect(answer?.sightings.map(sighting => [sighting.trip, sighting.canceled])).toEqual([['901', true]]);

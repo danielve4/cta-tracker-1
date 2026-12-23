@@ -43,10 +43,11 @@ describe('one run a minute', () => {
   let asked: string[];
   /** What the API proxy does this minute. */
   let cta: { down: boolean; train: number | null; bus: number | null };
+  let watch: Parameters<typeof settingsFrom>[0];
 
   const deps = (): RunDeps => ({
     store,
-    settings: settingsFrom({ TRAIN_LINES: 'Blue', BUS_ROUTES: '77', BUS_STOPS_PER_DIRECTION: '10' }),
+    settings: settingsFrom(watch),
     keepDays: 120,
     now: () => clock,
     ask: async path => {
@@ -94,6 +95,7 @@ describe('one run a minute', () => {
     clock = START;
     asked = [];
     cta = { down: false, train: null, bus: null };
+    watch = { TRAIN_LINES: 'Blue', BUS_ROUTES: '77', BUS_STOPS_PER_DIRECTION: '10' };
   });
 
   it('saves a train and a bus that came, with what CTA had said', async () => {
@@ -147,6 +149,30 @@ describe('one run a minute', () => {
     cta.down = false;
     await minutes(1);
     expect(await status()).toMatchObject({ watching: { Blue: 2, 77: 1 } });
+  });
+
+  it('watches named bus stops in one call, without asking for a route', async () => {
+    watch = { BUS_STOPS: '8389, 8390' };
+    await minutes(5, minute => { cta.bus = minute < 2 ? START + 60 : null; });
+    expect(new Set(asked)).toEqual(new Set(['/busstoparrivals?stopId=8389,8390']));
+    expect(rows()).toMatchObject([{ stop: '8389', route: '77', outcome: 'arrived' }]);
+    expect(await status()).toMatchObject({ watching: { 'Bus stops': 2 } });
+  });
+
+  it('keeps what it saved when the stops change, and guesses nothing about a bus on its way', async () => {
+    cta.bus = START + 60;
+    await minutes(2);
+    cta.bus = null;
+    await minutes(2);
+    cta.bus = START + 10 * 60;
+    await minutes(2);
+    watch = { TRAIN_LINES: 'Blue', BUS_STOPS: '1001' };
+    cta.bus = null;
+    await minutes(8);
+    expect(rows()).toHaveLength(1);
+    expect(await status()).toMatchObject({
+      watching: { Blue: 2, 'Bus stops': 1 }, onTheWay: 0, saved: { arrived: 1, vanished: 0 }, missedMinutes: 0
+    });
   });
 
   it('deletes what is older than it keeps', async () => {
