@@ -285,6 +285,10 @@ export interface AmbientLayer {
   repeat?: string;
   /** Defaults to the top left. */
   position?: string;
+  /** Left out, the image's own size; a baked tile says how big it was drawn. */
+  size?: string;
+  /** Weather in the air, which moves in when it changes (see ThemeService). */
+  air?: boolean;
 }
 
 /**
@@ -392,12 +396,19 @@ export interface AmbientPage {
   colour: string;
   /** The ground itself, for the surfaces that are tinted to match it. */
   ground: string;
-  /** CSS images, top first: the sun's wash, the style's layers, the plaster, then the ground's own paint. */
-  texture: string;
-  /** One background-repeat per layer in `texture`. */
-  repeat: string;
-  /** One background-position per layer. */
-  position: string;
+  /** Top first: the sun's wash, the style's layers, the plaster, then the ground's own paint. */
+  layers: AmbientLayer[];
+}
+
+/** Layers as the four lists CSS takes them in, one entry per layer in each. */
+export function layerCss(layers: readonly AmbientLayer[]) {
+  const list = (of: (layer: AmbientLayer) => string) => layers.map(of).join(', ') || 'none';
+  return {
+    texture: list(l => l.image),
+    repeat: list(l => l.repeat ?? 'repeat'),
+    position: list(l => l.position ?? '0 0'),
+    size: list(l => l.size ?? 'auto')
+  };
 }
 
 /**
@@ -426,9 +437,7 @@ export function ambientPage(ms: number, theme: AmbientTheme, options: AmbientOpt
   return {
     colour: cssRgb(wallThroughPlaster(rgb, theme, PLASTER_STRENGTH)),
     ground: colour,
-    texture: layers.map(l => l.image).join(', '),
-    repeat: layers.map(l => l.repeat ?? 'repeat').join(', '),
-    position: layers.map(l => l.position ?? '0 0').join(', ')
+    layers
   };
 }
 

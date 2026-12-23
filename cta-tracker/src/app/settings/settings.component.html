@@ -92,7 +92,7 @@
 <details class="cols-4 settings-section settings-group">
   <summary class="group-summary">
     <h2 class="section-title">Look</h2>
-    <span class="section-description">A colour and faint pattern for each month in Chicago, the day's light, and a work of art at every stop.</span>
+    <span class="section-description">A colour and faint pattern for each month in Chicago, the day's light, the weather outside, and a work of art at every stop.</span>
   </summary>
   <div class="settings-row">
     <div class="settings-row-label">
@@ -120,6 +120,16 @@
       [checked]="ambient.daylight()"
       label="Daylight"
       (toggled)="ambient.toggleDaylight()" />
+  </div>
+  <div class="settings-row">
+    <div class="settings-row-label">
+      <span class="settings-row-title">Weather</span>
+      <span class="settings-row-subtitle">{{ weatherLine() }}</span>
+    </div>
+    <app-toggle-switch
+      [checked]="weather.on()"
+      label="Weather"
+      (toggled)="weather.toggle()" />
   </div>
   <div class="settings-row">
     <div class="settings-row-label">
@@ -156,7 +166,17 @@
       <input type="range" min="0" max="1425" step="15" [value]="previewMinute()"
              (input)="setPreviewMinute($any($event.target).value)" aria-label="Time of day" />
     </label>
-    @if (ambient.previewAt() !== null) {
+    <label class="preview-slider">
+      <span>Sky</span>
+      <select class="preview-select" (change)="setPreviewWeather($any($event.target).value)" aria-label="Weather to try"
+              [disabled]="!weather.on()">
+        <option value="" [selected]="ambient.previewWeather() === null">{{ ambient.previewAt() === null ? 'As it is now' : 'No weather' }}</option>
+        @for (sample of weatherSamples; track sample.name; let i = $index) {
+          <option [value]="i" [selected]="ambient.previewWeather() === sample.weather">{{ sample.name }}</option>
+        }
+      </select>
+    </label>
+    @if (ambient.previewAt() !== null || ambient.previewWeather() !== null) {
       <button type="button" class="settings-btn" (click)="backToNow()">Back to Now</button>
     }
   </details>

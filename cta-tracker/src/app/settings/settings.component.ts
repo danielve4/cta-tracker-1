@@ -24,6 +24,9 @@ import changelogText from '../../../CHANGELOG.md';
 import { formatReleaseDate, parseChangelog } from '../services/changelog/changelog';
 import { AppUpdateService } from '../services/app-update.service';
 import { AMBIENT_DAYLIGHT_KEY, AMBIENT_MONTHS_KEY, AmbientService } from '../services/ambient.service';
+import { AMBIENT_WEATHER_KEY, WeatherService } from '../services/weather.service';
+import { formatClockTime } from '../services/arrival-time';
+import { WEATHER_SAMPLES, weatherWords } from '../services/weather/weather';
 import { daylightWords, monthSwatches, monthWords, yearPosition } from '../services/ambient/ambient';
 import { ACTIVE_RIDE_KEY } from '../services/trip/trip';
 
@@ -62,7 +65,7 @@ function suppressionText(reason: SuppressionReason, mode: SuggestionMode): strin
 const PRESERVED_KEYS = [
   'favorites', 'theme-preference', SHOW_API_TIMESTAMP_KEY, SHOW_DISTANCE_KEY, SHOW_ART_KEY, SHOW_LINE_STATUS_KEY,
   TRAIN_ARRIVALS_LAYOUT_KEY, TRAIN_ARRIVALS_COLUMN_STYLE_KEY, TRAIN_ARRIVALS_SWAPPED_LINES_KEY, ARRIVALS_ALERT_STYLE_KEY, STOP_LIST_ORDER_KEY, ETA_SWING_MINUTES_KEY, COLLECT_STOP_HISTORY_KEY,
-  AMBIENT_MONTHS_KEY, AMBIENT_DAYLIGHT_KEY,
+  AMBIENT_MONTHS_KEY, AMBIENT_DAYLIGHT_KEY, AMBIENT_WEATHER_KEY,
   USE_LOCATION_KEY, SUGGESTION_MODE_KEY, DID_YOU_MEAN_KEY, DID_YOU_MEAN_SESSION_KEY, LAST_ACTIVITY_KEY, SESSION_KEY,
   ACTIVE_RIDE_KEY
 ];
@@ -82,6 +85,20 @@ export class SettingsComponent {
   // ---- Background: the month's colour and the day's light ----
   protected readonly monthLine = computed(() => monthWords(this.ambient.state().weights));
   protected readonly daylightLine = computed(() => daylightWords(this.ambient.state().sun));
+  protected readonly weather = inject(WeatherService);
+  /** The weather on the page in words, and when Midway or O'Hare read it. */
+  protected readonly weatherLine = computed(() => {
+    if (!this.weather.on()) {
+      return 'Off';
+    }
+    if (!this.ambient.months() && !this.ambient.daylight()) {
+      return 'Shows with Months or Daylight on';
+    }
+    const now = this.weather.current();
+    const at = this.weather.takenAt();
+    return now && at !== null ? `${weatherWords(now)}. Read at ${formatClockTime(at)}` : 'No reading right now';
+  });
+  protected readonly weatherSamples = WEATHER_SAMPLES;
   protected readonly swatches = computed(() => monthSwatches(this.theme.resolvedTheme()));
   /** The marker over the strip: each swatch is centred on its month's 15th, so the strip starts at January's 1st. */
   protected readonly yearMarker = computed(() =>
@@ -97,7 +114,10 @@ export class SettingsComponent {
   private readonly location = inject(LocationService);
   private readonly predictor = inject(PredictorService);
   private readonly appUpdate = inject(AppUpdateService);
-  private readonly ambientCleanup = inject(DestroyRef).onDestroy(() => this.ambient.previewAt.set(null));
+  private readonly ambientCleanup = inject(DestroyRef).onDestroy(() => {
+    this.ambient.previewAt.set(null);
+    this.ambient.previewWeather.set(null);
+  });
   /** True from the press until the reload takes the page away. */
   protected readonly refreshing = signal(false);
   private readonly loadFavoritesService = injectAsync(
@@ -298,6 +318,12 @@ export class SettingsComponent {
     this.previewDay.set(0);
     this.previewMinute.set(this.minuteOfDay());
     this.ambient.previewAt.set(null);
+    this.ambient.previewWeather.set(null);
+  }
+
+  /** One of the samples by its place in the list, or '' for the weather outside. */
+  protected setPreviewWeather(value: string): void {
+    this.ambient.previewWeather.set(value === '' ? null : WEATHER_SAMPLES[Number(value)]?.weather ?? null);
   }
 
   /** Today's midnight on this device, moved on by the two sliders. Not saved, and gone on leaving Settings. */

@@ -292,6 +292,18 @@
   accent-color: var(--text-primary);
 }
 
+/* The phone's own menu, in the size of the words beside it. */
+.preview-select {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+}
+.preview-select:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+
 /* A section's smaller parts: a block's own heading, and what folds away behind a tap. */
 .block-head { margin-bottom: 12px; }
 /* .settings-btn's flex: 1 is for a row of buttons; down a column it would squash one flat. */

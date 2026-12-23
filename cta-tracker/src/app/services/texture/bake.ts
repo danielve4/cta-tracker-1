@@ -1,49 +1,61 @@
-// Turns a page's drawn tiles into bitmaps, once each. Browser-only; everything it is handed comes
-// from the Angular-free modules beside it.
+// Turns a page's drawn tiles into bitmaps, once each. Browser-only.
 //
-// A drawn tile is an SVG, some of it noise the browser computes. Used as a repeating background it
-// is worked out again for every repeat, each time any part of the page is painted. As a bitmap it is
-// worked out once and then only copied, so a page can wear more and still scroll cheaper.
+// A drawn tile is an SVG, some of it noise the browser computes. As a repeating background it can be
+// worked out again for every repeat, each time any part of the page is painted. As a bitmap it is
+// worked out once and then only copied, so the page can wear weather and still paint cheaper than it
+// did without. The bitmaps live in memory only and go with the page.
 
-/** Data URLs to their bitmaps' blob URLs, oldest first. */
-const baked = new Map<string, Promise<string>>();
-/** Enough for both arrivals screens and the rest of the app on both themes. */
-const KEEP = 16;
+import type { AmbientLayer } from '../ambient/ambient';
 
-const scaleOf = () => Math.min(3, Math.max(1, Math.ceil(devicePixelRatio || 1)));
+interface Baked { image: string; size: string }
 
-async function bakeTile(url: string, scale: number): Promise<string> {
+/** Drawn images to their bitmaps, least recently used first. */
+const baked = new Map<string, Promise<Baked | null>>();
+/** Room for the pages of both themes and a few screens. */
+const KEEP = 24;
+
+/** The drawn image inside `url("data:...")`, or null for a gradient. */
+const drawnUrl = (image: string) => /^url\("(data:[^"]+)"\)$/.exec(image)?.[1] ?? null;
+
+async function bakeTile(url: string): Promise<Baked> {
   const image = new Image();
   image.src = url;
   await image.decode();
+  const { naturalWidth: w, naturalHeight: h } = image;
+  // Whole steps only, so a tile's bitmap is never a fraction of a pixel off its size.
+  const scale = Math.min(3, Math.max(1, Math.ceil(devicePixelRatio || 1)));
   const canvas = document.createElement('canvas');
-  canvas.width = image.naturalWidth * scale;
-  canvas.height = image.naturalHeight * scale;
+  canvas.width = w * scale;
+  canvas.height = h * scale;
   canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>(done => canvas.toBlob(done));
+  // Safari counts a canvas's memory until it is collected; an empty one costs nothing.
+  canvas.width = canvas.height = 0;
   if (!blob) {
     throw new Error('No bitmap');
   }
-  return `image-set(url("${URL.createObjectURL(blob)}") ${scale}x)`;
+  return { image: `url("${URL.createObjectURL(blob)}")`, size: `${w}px ${h}px` };
 }
 
-/** A background-image list with every drawn tile replaced by its bitmap. A tile that fails stays drawn. */
-export async function bakeTexture(texture: string): Promise<string> {
-  const scale = scaleOf();
-  const urls = [...new Set(texture.match(/url\("data:[^"]+"\)/g) ?? [])];
-  const images = await Promise.all(urls.map(css => {
-    let image = baked.get(css);
-    baked.delete(css);
-    image ??= bakeTile(css.slice(5, -2), scale).catch(() => css);
-    baked.set(css, image);
-    return image;
+/** The same layers with every drawn tile as its bitmap. One that cannot be baked stays drawn. */
+export async function bakeLayers(layers: readonly AmbientLayer[]): Promise<AmbientLayer[]> {
+  const done = await Promise.all(layers.map(async layer => {
+    const url = drawnUrl(layer.image);
+    if (!url) {
+      return layer;
+    }
+    const known = baked.get(layer.image) ?? bakeTile(url).catch(() => null);
+    baked.delete(layer.image);
+    baked.set(layer.image, known);
+    const tile = await known;
+    return tile ? { ...layer, ...tile } : layer;
   }));
-  for (const [css, image] of baked) {
+  for (const [image, old] of baked) {
     if (baked.size <= KEEP) {
       break;
     }
-    baked.delete(css);
-    void image.then(old => /"(blob:[^"]+)"/.exec(old)).then(match => match && URL.revokeObjectURL(match[1]));
+    baked.delete(image);
+    void old.then(tile => tile && URL.revokeObjectURL(tile.image.slice(5, -2)));
   }
-  return urls.reduce((text, css, i) => text.split(css).join(images[i]), texture);
+  return done;
 }

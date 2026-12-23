@@ -3,6 +3,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, Event, NavigationEnd, RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { DidYouMeanComponent } from './did-you-mean/did-you-mean.component';
+import { WeatherAirComponent } from './weather-air/weather-air.component';
 import { OngoingTripComponent } from './ongoing-trip/ongoing-trip.component';
 import { EntrySource } from './services/prediction/stop-view-event';
 import { PredictorService, Suggestion } from './services/prediction/predictor.service';
@@ -18,7 +19,7 @@ import { AmbientService } from './services/ambient.service';
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, DidYouMeanComponent, OngoingTripComponent]
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, DidYouMeanComponent, OngoingTripComponent, WeatherAirComponent]
 })
 export class AppComponent {
   /**

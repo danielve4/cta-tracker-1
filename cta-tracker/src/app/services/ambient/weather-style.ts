@@ -1,22 +1,17 @@
-// The weather on the page: a way of wearing it over any ambient style. Angular-free.
+// The weather on the page: a way of wearing it over any ambient style (owner's pick, "Print", from a
+// page of three, December 2026). Angular-free.
 //
-// Three things change in every look. The light: cloud takes the sun's wash away and greys the
-// ground. The month's own pattern: it leans with the wind, carries snow, runs in the rain and goes
-// soft in fog. And the cold: below about 23°F of feel, frost grows in from the top corners.
-// What falls is then drawn, or not, depending on the look.
+// The light: cloud takes the sun's wash away and greys the ground. The month's own pattern: it leans
+// with the wind, carries snow, runs in the rain and goes soft in fog. What is in the air is drawn over
+// both the way woodblock printmakers did it: rain as fine slanted lines, snow as bare dots, mist as
+// flat round-ended bands, wind as long strokes. And the cold: once it feels like 23°F or less, frost
+// grows in from the top corners.
 
 import { AmbientLayer, AmbientMoment, AmbientStyle, AmbientTheme, LIGHT_ALPHA, daylight, oklabToRgb, washColour } from './ambient';
 import { MotifMood, leanStep, motifLayers } from './month-motifs';
 import { n } from './marks';
 import { seedFrom, seededRandom, svgImage } from '../texture/seeded-random';
 import { Weather, frost, windLean } from '../weather/weather';
-
-/**
- * pattern: only the month's own marks take the weather.
- * print: rain, snow, wind and mist are also drawn over the page, the way woodblock printmakers did.
- * sky: they are drawn only behind the top of the page, stronger, and fade out by the first arrival.
- */
-export type WeatherLook = 'pattern' | 'print' | 'sky';
 
 type Random = () => number;
 
@@ -37,35 +32,34 @@ const GROUND_SHIFT = {
 /** The palest and deepest a page may go, so every ink on it keeps its contrast (see art-paint's bounds). */
 const GROUND_LIMIT: Record<AmbientTheme, [number, number]> = { dark: [0.14, 0.25], light: [0.938, 0.97] };
 
-/** Tall enough that the eye does not find the repeat on a phone. */
-const TILE = { w: 300, h: 460 };
-/** How far down the page the sky look reaches. */
-const SKY_H = 330;
+/** What is in the air is drawn on tiles of one size, tall enough that the eye does not find the repeat on a phone. */
+export const AIR_TILE = { w: 300, h: 460 } as const;
+const { w: W, h: H } = AIR_TILE;
 
 // ---- Marks ----
 
 /** Rain: straight fine lines, all one slope. Hiroshige cut two blocks of them, one a hair steeper. */
-function rainMarks(r: Random, heavy: number, lean: number, h: number): string {
+function rainMarks(r: Random, heavy: number, lean: number): string {
   let out = '';
-  const count = Math.round((26 + heavy * 74) * (h / TILE.h));
+  const count = Math.round((26 + heavy * 74));
   for (let k = 0; k < count; k++) {
     const len = 34 + r() * 70 * (0.6 + heavy * 0.6);
     const slope = lean * 0.75 + 0.05 + (k % 2 ? 0.045 : 0);
-    const [x, y] = [r() * TILE.w, r() * h];
+    const [x, y] = [r() * W, r() * H];
     out += `<path stroke-width='${n(0.5 + r() * 0.5)}' d='M${n(x)},${n(y)}l${n(len * slope)},${n(len)}'/>`;
   }
   return out;
 }
 
 /** Snow: bare paper showing through as round dots, mostly small, drawn out a little only in a gale. */
-function snowMarks(r: Random, heavy: number, lean: number, h: number): string {
+function snowMarks(r: Random, heavy: number, lean: number): string {
   let out = '';
-  const count = Math.round((60 + heavy * 170) * (h / TILE.h));
+  const count = Math.round((60 + heavy * 170));
   const tilt = n(90 - lean * 62);
   const drawn = Math.max(0, Math.abs(lean) - 0.35);
   for (let k = 0; k < count; k++) {
     const rad = (k % 8 === 0 ? 1.9 : k % 3 === 0 ? 1.25 : 0.75) * (0.85 + r() * 0.3) * (1 - drawn * 0.5);
-    const [x, y] = [n(r() * TILE.w), n(r() * h)];
+    const [x, y] = [n(r() * W), n(r() * H)];
     const shape = drawn
       ? `<ellipse cx='${x}' cy='${y}' rx='${(rad * (1 + drawn * 3.2)).toFixed(2)}' ry='${rad.toFixed(2)}' transform='rotate(${tilt} ${x} ${y})'`
       : `<circle cx='${x}' cy='${y}' r='${rad.toFixed(2)}'`;
@@ -75,13 +69,13 @@ function snowMarks(r: Random, heavy: number, lean: number, h: number): string {
 }
 
 /** Wind with nothing falling: long strokes that lift and settle. */
-function windMarks(r: Random, lean: number, h: number): string {
+function windMarks(r: Random, lean: number): string {
   let out = '';
-  const count = Math.round((4 + Math.abs(lean) * 12) * (h / TILE.h));
+  const count = Math.round((4 + Math.abs(lean) * 12));
   for (let k = 0; k < count; k++) {
     const len = (90 + r() * 130) * Math.sign(lean);
     const rise = 5 + r() * 10;
-    const [x, y] = [r() * TILE.w, r() * h];
+    const [x, y] = [r() * W, r() * H];
     const d = `M${n(x)},${n(y)}c${n(len * 0.3)},${n(-rise)} ${n(len * 0.55)},${n(rise * 0.7)} ${n(len)},${n(-rise * 0.35)}`;
     out += `<path stroke-width='${n(0.7 + r() * 0.6)}' d='${d}'/>`;
     if (k % 2) {
@@ -92,12 +86,12 @@ function windMarks(r: Random, lean: number, h: number): string {
 }
 
 /** Fog: the flat, round-ended bands of mist printmakers laid across a view. */
-function mistMarks(r: Random, fog: number, h: number): string {
+function mistMarks(r: Random, fog: number): string {
   let out = '';
-  const count = Math.round((5 + fog * 9) * (h / TILE.h));
+  const count = Math.round((5 + fog * 9));
   for (let k = 0; k < count; k++) {
-    const y = ((k + 0.2 + r() * 0.6) * h) / count;
-    const x = r() * TILE.w;
+    const y = ((k + 0.2 + r() * 0.6) * H) / count;
+    const x = r() * W;
     const tall = 12 + r() * 16;
     for (let band = 0; band < 3; band++) {
       const w = 90 + r() * 150;
@@ -107,25 +101,16 @@ function mistMarks(r: Random, fog: number, h: number): string {
   return out;
 }
 
-/** Marks as a tile that meets itself at the edges, or as a strip along the top that fades out downwards. */
-function tile(marks: string, h: number, { colour, alpha }: Paint, strip: boolean): AmbientLayer {
-  const uses: string[] = [];
-  for (const dx of [-TILE.w, 0, TILE.w]) {
-    for (const dy of strip ? [0] : [-h, 0, h]) {
-      uses.push(`<use href='#m' x='${dx}' y='${dy}'/>`);
-    }
-  }
-  const fade = strip
-    ? `<linearGradient id='g' x2='0' y2='1'><stop offset='.35' stop-color='#fff'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></linearGradient>`
-      + `<mask id='k'><rect width='${TILE.w}' height='${h}' fill='url(#g)'/></mask>`
-    : '';
+/** Marks as a tile that meets itself at the edges: drawn once, placed nine times. */
+function airTile(marks: string, { colour, alpha }: Paint): AmbientLayer {
+  const uses = [-W, 0, W].flatMap(x => [-H, 0, H].map(y => `<use href='#m' x='${x}' y='${y}'/>`)).join('');
   return {
+    air: true,
     image: svgImage(
-      `<svg xmlns='http://www.w3.org/2000/svg' width='${TILE.w}' height='${h}' color='${colour}'><defs>${fade}`
-      + `<g id='m' fill='none' stroke='currentColor' stroke-linecap='round'>${marks}</g></defs>`
-      + `<g opacity='${alpha.toFixed(3)}'${strip ? ` mask='url(#k)'` : ''}>${uses.join('')}</g></svg>`
-    ),
-    repeat: strip ? 'repeat-x' : 'repeat'
+      `<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}' color='${colour}'>`
+      + `<defs><g id='m' fill='none' stroke='currentColor' stroke-linecap='round'>${marks}</g></defs>`
+      + `<g opacity='${alpha.toFixed(3)}'>${uses}</g></svg>`
+    )
   };
 }
 
@@ -190,39 +175,36 @@ function frostLayers(amount: number, theme: AmbientTheme): AmbientLayer[] {
 
 // ---- The style ----
 
-/** Everything drawn for what is in the air, in the look's own reach. */
-function airLayers(weather: Weather, look: WeatherLook, theme: AmbientTheme): AmbientLayer[] {
-  if (look === 'pattern') {
-    return [];
-  }
-  const strip = look === 'sky';
-  const h = strip ? SKY_H : TILE.h;
+/** Everything drawn for what is in the air. */
+function airLayers(weather: Weather, theme: AmbientTheme): AmbientLayer[] {
   const lean = leanStep(windLean(weather));
   const { falling, heavy, fog } = weather;
   const at = (name: string) => seededRandom(seedFrom(`weather-${name}`));
-  const paint = ({ colour, alpha }: Paint): Paint => ({ colour, alpha: Math.min(1, alpha * (strip ? 1.6 : 1)) });
   const layers: AmbientLayer[] = [];
   if (falling === 'snow') {
-    layers.push(tile(snowMarks(at('snow'), heavy, lean, h), h, paint(SNOW[theme]), strip));
+    layers.push(airTile(snowMarks(at('snow'), heavy, lean), SNOW[theme]));
   } else if (falling === 'rain') {
-    layers.push(tile(rainMarks(at('rain'), heavy, lean, h), h, paint(RAIN[theme]), strip));
-  } else if (Math.abs(lean) >= 0.2) {
-    layers.push(tile(windMarks(at('wind'), lean, h), h, paint(WIND[theme]), strip));
+    layers.push(airTile(rainMarks(at('rain'), heavy, lean), RAIN[theme]));
+  } else if (Math.abs(lean) >= WIND_SEEN) {
+    layers.push(airTile(windMarks(at('wind'), lean), WIND[theme]));
   }
   if (fog > 0) {
-    layers.push(tile(mistMarks(at('mist'), fog, h), h, paint(MIST[theme]), strip));
+    layers.push(airTile(mistMarks(at('mist'), fog), MIST[theme]));
   }
   return layers;
 }
 
+/** The lean from which the wind itself is drawn; below it only the month's pattern gives way. */
+const WIND_SEEN = 0.2;
+
 /** The month's marks under this weather. */
-export function moodOf(weather: Weather, look: WeatherLook): MotifMood {
+export function moodOf(weather: Weather): MotifMood {
   const { falling, heavy, fog } = weather;
   return {
     lean: windLean(weather),
     // Where the weather is drawn over them, the month's marks step back a little.
-    strength: (1 - fog * 0.55) * (look === 'print' && falling ? 1 - heavy * 0.45 : 1),
-    snow: falling === 'snow' ? 0.4 + heavy * (look === 'print' ? 0.2 : 0.4) : 0,
+    strength: (1 - fog * 0.55) * (falling ? 1 - heavy * 0.45 : 1),
+    snow: falling === 'snow' ? 0.4 + heavy * 0.2 : 0,
     wet: falling === 'rain' ? 0.3 + heavy * 0.7 : 0,
     soft: fog
   };
@@ -236,17 +218,18 @@ function wash(weather: Weather, moment: AmbientMoment): string | null {
   }
   const light = daylight(sun);
   const heat = weather.feels === null ? 0 : Math.min(1, Math.max(0, (weather.feels - 29) / 9));
-  const alpha = LIGHT_ALPHA[theme] * light.strength * (1 - weather.cloud * 0.9) * (1 - weather.fog * 0.8) * (1 + heat * 0.4);
-  if (alpha <= 0.002) {
+  const strength = light.strength * (1 - weather.cloud * 0.9) * (1 - weather.fog * 0.8) * (1 + heat * 0.4);
+  if (strength <= 0.01) {
     return null;
   }
+  const alpha = LIGHT_ALPHA[theme] * strength;
   const { r, g, b } = oklabToRgb(washColour({ ...light, chroma: light.chroma + heat * 0.05 }, theme));
   return `radial-gradient(ellipse ${130 + heat * 60}% ${light.reach + heat * 40}% at ${light.x}% 0%, `
     + `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)}), rgba(${r}, ${g}, ${b}, 0) 100%)`;
 }
 
 /** A style that wears the weather over `base` (a train line's ground, or the month's). */
-export function weatherStyle(weather: Weather, look: WeatherLook, base: AmbientStyle = {}): AmbientStyle {
+export function weatherStyle(weather: Weather, base: AmbientStyle = {}): AmbientStyle {
   return {
     ground(moment) {
       const from = base.ground?.(moment) ?? moment.ground;
@@ -260,8 +243,32 @@ export function weatherStyle(weather: Weather, look: WeatherLook, base: AmbientS
     wash: moment => wash(weather, moment),
     layers: moment => [
       ...frostLayers(frost(weather), moment.theme),
-      ...airLayers(weather, look, moment.theme),
-      ...motifLayers(moment, moodOf(weather, look))
+      ...airLayers(weather, moment.theme),
+      ...motifLayers(moment, moodOf(weather))
     ]
   };
+}
+
+// ---- Moving in ----
+
+export interface AirMotion {
+  /** Where the tiles start from, in CSS pixels: whole tiles, so they come to rest exactly where they are drawn. */
+  dx: number;
+  dy: number;
+  seconds: number;
+}
+
+/** What is in the air as a word or two, or '' for nothing: a change of it is what moves in. */
+export function airKey(weather: Weather): string {
+  const { falling, fog } = weather;
+  return [falling ?? (Math.abs(leanStep(windLean(weather))) >= WIND_SEEN ? 'wind' : ''), fog > 0 ? 'fog' : ''].filter(Boolean).join('+');
+}
+
+/** How the weather arrives: snow and rain fall two tiles along their own slant, wind and mist blow in by one. */
+export function airMotion(weather: Weather): AirMotion {
+  const lean = windLean(weather);
+  if (!weather.falling) {
+    return { dx: lean < 0 ? W : -W, dy: 0, seconds: 4 };
+  }
+  return { dx: -Math.round((lean * 0.75 * H * 2) / W) * W || 0, dy: -H * 2, seconds: weather.falling === 'rain' ? 1.8 : 4 };
 }

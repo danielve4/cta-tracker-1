@@ -32,6 +32,12 @@ const ramp = (lo: number, hi: number, v: number) => clamp((v - lo) / (hi - lo));
 
 // ---- Reading the station's answer ----
 
+/** Midway, then O'Hare for when Midway has nothing usable. The lakefront station reports no sky or precipitation. */
+export const STATIONS = ['KMDW', 'KORD'] as const;
+
+/** A station's newest observation. The service sends CORS headers and asks browsers for no key. */
+export const observationUrl = (station: string) => `https://api.weather.gov/stations/${station}/observations/latest`;
+
 /** METAR sky cover, in eighths of the sky turned into a share. */
 const COVER: Record<string, number> = { SKC: 0, CLR: 0, FEW: 0.2, SCT: 0.45, BKN: 0.8, OVC: 1, VV: 1 };
 const HEAVY: Record<string, number> = { light: 0.35, heavy: 1 };
@@ -43,6 +49,20 @@ const FOG = new Set(['fog', 'fog_mist', 'freezing_fog', 'haze', 'smoke']);
 export const STALE_AFTER_MS = 2 * 60 * 60_000;
 
 interface Quantity { value?: number | null }
+
+/** The station's own words for the sky ("Light Snow and Windy"), for the readings that leave the codes out. */
+function readWords(text: string) {
+  const near = /in vicinity|nearby/i.test(text);
+  const heavy = /heavy/i.test(text) ? 1 : /light|flurries|drizzle/i.test(text) ? 0.35 : 0.65;
+  return {
+    cloud: /mostly cloudy/i.test(text) ? 0.8 : /partly/i.test(text) ? 0.45 : /few|mostly clear/i.test(text) ? 0.2
+      : /cloudy|overcast/i.test(text) ? 1 : 0,
+    snow: !near && /snow|flurries|blizzard/i.test(text) ? heavy : 0,
+    rain: !near && /rain|drizzle|showers|sleet|ice pellets|thunderstorm/i.test(text) && !/snow/i.test(text) ? heavy : 0,
+    fog: /fog|mist|haze|smoke/i.test(text),
+    thunder: !near && /thunderstorm/i.test(text)
+  };
+}
 
 /** One observation as weather, or null when it is missing, malformed or too old. */
 export function readObservation(raw: unknown, now: number): { weather: Weather; at: number } | null {
@@ -57,15 +77,22 @@ export function readObservation(raw: unknown, now: number): { weather: Weather; 
   };
   const list = <T>(key: string) => (Array.isArray(p[key]) ? p[key] as T[] : []);
 
-  const cloud = Math.max(0, ...list<{ amount?: string }>('cloudLayers').map(l => COVER[l.amount ?? ''] ?? 0));
+  const words = readWords(String(p['textDescription'] ?? ''));
+  const layers = list<{ amount?: string }>('cloudLayers');
+  if (!layers.length && !p['textDescription'] && num('temperature') === null) {
+    return null; // The station is up but its instruments are not.
+  }
   const here = list<{ intensity?: string | null; weather?: string; inVicinity?: boolean }>('presentWeather')
     .filter(w => !w.inVicinity);
   const strength = (set: Set<string>) =>
     Math.max(0, ...here.filter(w => set.has(w.weather ?? '')).map(w => HEAVY[w.intensity ?? ''] ?? 0.65));
-  const snow = strength(SNOW);
-  const rain = strength(RAIN);
+  const snow = strength(SNOW) || words.snow;
+  const rain = strength(RAIN) || words.rain;
+  // Nothing falls out of a clear sky, whatever the cloud reading missed.
+  const cloud = Math.max(snow + rain > 0 ? 0.8 : 0,
+    ...(layers.length ? layers.map(l => COVER[l.amount ?? ''] ?? 0) : [words.cloud]));
   const seen = num('visibility');
-  const foggy = here.some(w => FOG.has(w.weather ?? ''));
+  const foggy = here.some(w => FOG.has(w.weather ?? '')) || words.fog;
 
   return {
     at,
@@ -75,7 +102,7 @@ export function readObservation(raw: unknown, now: number): { weather: Weather; 
       heavy: snow > 0 ? snow : rain,
       // Falling snow and rain cut how far you can see too, so distance counts as fog only on its own.
       fog: foggy && snow + rain === 0 ? 1 - ramp(800, 9000, seen ?? 3000) * 0.7 : 0,
-      thunder: here.some(w => w.weather === 'thunderstorms'),
+      thunder: here.some(w => w.weather === 'thunderstorms') || words.thunder,
       wind: Math.max(num('windSpeed') ?? 0, (num('windGust') ?? 0) * 0.8),
       windFrom: num('windDirection'),
       feels: num('windChill') ?? num('heatIndex') ?? num('temperature')
@@ -103,19 +130,6 @@ export function windLean({ wind, windFrom }: Weather): number {
 /** How far the frost has crept in, 0 to 1: none until it feels like 23°F, all of it by -4°F. */
 export const frost = ({ feels }: Weather) => (feels === null ? 0 : ramp(-3, -20, feels));
 
-/** What a stop's artwork should show, or null to hang the stop's own piece. */
-export type WeatherScene = 'snow' | 'rain' | 'fog' | 'wind';
-
-export function sceneFor(weather: Weather): WeatherScene | null {
-  if (weather.falling) {
-    return weather.falling;
-  }
-  if (weather.fog > 0.4) {
-    return 'fog';
-  }
-  return weather.wind >= 40 ? 'wind' : null;
-}
-
 // ---- Words, for Settings and screen readers ----
 
 const FROM = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
@@ -140,3 +154,22 @@ export function weatherWords(weather: Weather): string {
   }
   return parts.join(', ');
 }
+
+// ---- Samples, for trying the page on in Settings ----
+
+const sample = (name: string, weather: Partial<Weather>) => ({ name, weather: { ...CALM, ...weather } });
+
+/** Days to try the page on, each at the strength Chicago really gets. */
+export const WEATHER_SAMPLES: readonly { name: string; weather: Weather }[] = [
+  sample('Clear', { feels: 18 }),
+  sample('Overcast', { cloud: 1, wind: 8, windFrom: 265, feels: 6 }),
+  sample('Windy', { cloud: 0.2, wind: 50, windFrom: 265, feels: 14 }),
+  sample('Wind off the lake', { cloud: 0.6, wind: 42, windFrom: 60, feels: 5 }),
+  sample('Rain', { cloud: 1, falling: 'rain', heavy: 0.5, wind: 18, windFrom: 70, feels: 9 }),
+  sample('Thunderstorm', { cloud: 1, falling: 'rain', heavy: 1, thunder: true, wind: 52, windFrom: 250, feels: 26 }),
+  sample('Snow', { cloud: 1, falling: 'snow', heavy: 0.5, wind: 24, windFrom: 60, feels: -5 }),
+  sample('Snowstorm', { cloud: 1, falling: 'snow', heavy: 1, wind: 58, windFrom: 300, feels: -14 }),
+  sample('Bitter cold', { wind: 20, windFrom: 290, feels: -24 }),
+  sample('Fog', { cloud: 1, fog: 0.9, wind: 5, windFrom: 90, feels: 4 }),
+  sample('Hot', { wind: 8, windFrom: 220, feels: 39 })
+];
