@@ -246,7 +246,7 @@ export class TrainArrivalsComponent {
     rt => TRAIN_LINE_TEXT_COLOR_MAP[rt] ?? '#FFFFFF'));
 
   // Each live train's arrival time here, noted on every answer, so one whose time has moved a lot
-  // since it was first shown gets a "+4" beside its clock time.
+  // since it was first shown on this trip has that first time crossed out above it.
   private readonly etaSwing = inject(EtaSwingService);
   private readonly swingStopKey = computed(() => `train:${this.stationId()}`);
   private readonly noteSwings = effect(() => {

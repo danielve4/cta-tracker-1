@@ -441,6 +441,12 @@ footnote saying what the crossed-out time is (`withSwings` in `stacked-headway.t
   train is never compared, and a train first seen scheduled starts from its first live time.
 - A vehicle is forgotten once the stop stops listing it and its last time has come (it passed); one
   further out that drops from a single answer is kept. Anything not listed for three hours goes.
+- **A first time belongs to one trip past the stop.** CTA uses a train's run number again on its later
+  trips, so a run listed more than `NEW_PASS_GAP_MS` (20 min) after the time it was last shown with has
+  been round and starts over (`samePass`, the trip screen's rule). It is measured from the last time
+  shown, not the first, so a train that slips a little at a time keeps its first time however late it
+  gets. The rows check it as well as `observeArrivals`, so an old time never shows, even for a moment.
+- What is saved carries a version (`SAVED_VERSION`); anything saved before 1.28.1 is left out.
 - The screens observe in an `effect` over the panels before marking (`liveGroups`), and mark in a
   `computed`, so noting a time never feeds back into the panels it came from. `observeArrivals`
   returns the same object when nothing worth saving changed, so a clock tick writes nothing.

@@ -250,6 +250,17 @@ describe('withSwings', () => {
     expect(withSwings(groups, baselines, 'bus:1917', 0)[0].arrivals[0].swing).toBeUndefined();
   });
 
+  it('crosses nothing out for a run remembered from an earlier trip', () => {
+    const at = new Date(2026, 11, 6, 16, 4).getTime();
+    const earlier = at - 279 * 60_000;
+    const baselines = { 'train:40570|101:30111': { f: earlier, l: earlier, s: earlier } };
+    const [panel] = withSwings(trainHeadwayGroups([group('1', [train()])], '40570', () => '#fff'),
+      baselines, 'train:40570', 3);
+    expect(panel.arrivals[0].swing).toBeUndefined();
+    expect(panel.arrivals[0].firstShownEpochMs).toBeUndefined();
+    expect(panel.arrivals[0].ariaLabel).not.toMatch(/first shown/);
+  });
+
   it('marks a train that got sooner', () => {
     const at = new Date(2026, 11, 6, 16, 4).getTime();
     const baselines = { 'train:40570|101:30111': { f: at + 3 * 60_000, l: at, s: at } };

@@ -4,6 +4,9 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.28.1 (2026-12-23)
+- A crossed-out time at a stop now always belongs to the bus or train you are looking at. CTA gives a train the same run number on its later trips, so a train could show the time from its trip hours earlier crossed out the moment you opened the stop. Times left over from before this fix are cleared on their own.
+
 ## 1.28.0 (2026-12-23)
 - The background now shows the weather outside, drawn the way old Japanese prints drew it: rain as fine slanted lines, snow as small dots, fog as flat bands, wind as long strokes. It leans the way the wind blows, with the lake on the right.
 - The month's own pattern takes part. It bends with the wind, holds snow, runs in the rain and goes soft in fog. Clouds take the sun's light off the page, and once it feels like 23°F or less, frost grows in from the top corners.
