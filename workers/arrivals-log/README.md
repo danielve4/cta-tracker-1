@@ -48,10 +48,12 @@ only: nothing about riders, favorites or which stops anyone opened.
 ```bash
 cd workers/arrivals-log
 npm ci
-npx wrangler d1 create cta-arrivals-db   # once; paste the id it prints into wrangler.toml
-npm run migrate                          # creates the tables
+npm run migrate   # applies any new file in migrations/
 npm run deploy
 ```
+
+The database, `cta-arrivals-db`, already exists. For another account, make one with
+`npx wrangler d1 create cta-arrivals-db` and put its id in `wrangler.toml`.
 
 Then open `/status` on the address it prints. After a few minutes `watching` lists the lines and
 routes, and `saved` starts to count. To stop saving, delete the Worker or empty `crons`; the data stays.

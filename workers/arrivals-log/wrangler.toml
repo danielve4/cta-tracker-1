@@ -11,11 +11,10 @@ crons = ["* * * * *"]
 binding = "CTA"
 service = "cta-api-proxy"
 
-# Create it once with `npx wrangler d1 create cta-arrivals-db`, then paste the id it prints here.
 [[d1_databases]]
 binding = "DB"
 database_name = "cta-arrivals-db"
-database_id = "PASTE-THE-ID-HERE"
+database_id = "754c1ba4-3dd8-4fd0-bf16-1b785988c555"
 migrations_dir = "migrations"
 
 # What to watch. Lines use Train Tracker's codes (Red, Blue, Brn, G, Org, P, Pink, Y) and are watched
