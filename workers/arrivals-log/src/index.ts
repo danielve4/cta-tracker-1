@@ -2,7 +2,7 @@
 // off a prediction usually is. Nothing here is shown to riders as live data and nothing is cached:
 // it is a record of the past. The app does not call this Worker yet.
 
-import type { Plan, Settings } from './plan';
+import { labelOf, type Plan, type Settings } from './plan';
 import { run } from './run';
 import { D1Store, type Database, type LogState, type Store } from './store';
 
@@ -13,14 +13,17 @@ export interface Env {
   TRAIN_LINES?: string;
   BUS_ROUTES?: string;
   BUS_STOPS_PER_DIRECTION?: string;
+  /** A secret, not in wrangler.toml: this repo is public, and the stops may be somebody's own. */
+  BUS_STOPS?: string;
   KEEP_DAYS?: string;
 }
 
-export function settingsFrom(env: Pick<Env, 'TRAIN_LINES' | 'BUS_ROUTES' | 'BUS_STOPS_PER_DIRECTION'>): Settings {
+export function settingsFrom(env: Pick<Env, 'TRAIN_LINES' | 'BUS_ROUTES' | 'BUS_STOPS_PER_DIRECTION' | 'BUS_STOPS'>): Settings {
   return {
     trainLines: list(env.TRAIN_LINES),
     busRoutes: list(env.BUS_ROUTES),
-    busStopsPerDirection: positive(env.BUS_STOPS_PER_DIRECTION, 10)
+    busStopsPerDirection: positive(env.BUS_STOPS_PER_DIRECTION, 10),
+    busStops: list(env.BUS_STOPS)
   };
 }
 
@@ -49,7 +52,7 @@ function status(state: LogState, plan: Plan | null) {
   const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
   const watching: Record<string, number> = {};
   for (const batch of plan?.batches ?? []) {
-    watching[batch.route] = (watching[batch.route] ?? 0) + batch.stops.length;
+    watching[labelOf(batch)] = (watching[labelOf(batch)] ?? 0) + batch.stops.length;
   }
   return {
     running: true,

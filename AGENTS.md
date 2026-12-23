@@ -62,7 +62,7 @@ The frontend is built and its output is copied into the backend's `public/` dire
 - Alerts proxy: Cloudflare Workers (`cta-alerts-proxy.danve4.workers.dev`), configured in `workers/alerts-proxy/wrangler.toml`
 - API proxy: Cloudflare Workers (`cta-api-proxy.danve4.workers.dev`), configured in `workers/api-proxy/wrangler.toml`; needs the `CTA_BUS_KEY` and `CTA_TRAIN_KEY` secrets, and `CTA_GTFS_KEY` (optional) for GTFS Realtime
 - Device proxy: Cloudflare Workers (`cta-device-proxy.danve4.workers.dev`), configured in `workers/device-proxy/wrangler.toml`; needs the `CTA_TRAIN_KEY` secret
-- Arrivals log: Cloudflare Workers, configured in `workers/arrivals-log/wrangler.toml`; needs the D1 database `cta-arrivals-db`, and reaches CTA through the API proxy by service binding, so it has no secrets
+- Arrivals log: Cloudflare Workers, configured in `workers/arrivals-log/wrangler.toml`; needs the D1 database `cta-arrivals-db`, and reaches CTA through the API proxy by service binding, so it holds no CTA keys; its one secret, `BUS_STOPS` (optional), lists the bus stops to watch
 
 ## Project Structure
 
@@ -1025,7 +1025,9 @@ shown to a rider as live data. Things to know:
 - **An error is not an empty stop.** `src/cta.ts` returns null for a refused key, a spent daily limit or
   a failed call. Reading one as "nothing listed" would mark every vehicle on its way as arrived.
 - What it watches comes from `wrangler.toml` (`TRAIN_LINES`, `BUS_ROUTES`) and CTA's own station lists and
-  patterns, rebuilt once a day. No stop is written down in the repo, and nothing about riders is saved.
+  patterns, rebuilt once a day, plus single bus stops from the `BUS_STOPS` secret. No stop is written down
+  in the repo (it is public, and they may be somebody's own), and nothing about riders is saved.
+- It has little time a minute (10 ms of CPU on Cloudflare's free plan), and most of it goes to the trains.
 - `visits` is keyed by stop, then time: name the stops in a query, or it reads every row.
 - The run's state (vehicles on their way) and its visits are saved in one D1 batch, so a failed write
   never loses or doubles a visit.

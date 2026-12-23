@@ -1,12 +1,11 @@
-// Which stops the log watches, worked out from CTA's own lists rather than written down: every
-// station of each train line, and stops spread evenly along each bus route, both ways.
+// Which stops the log watches: every station of each train line, stops spread evenly along each bus
+// route, both ways, and any bus stops the settings name. The first two come from CTA's own lists.
 
 /** One call to the API proxy, and the stops its answer covers. */
-export interface Batch {
-  kind: 'train' | 'bus';
-  route: string;
-  stops: string[];
-}
+export type Batch =
+  | { kind: 'train'; route: string; stops: string[] }
+  /** A null route is for named bus stops, where every route is watched. */
+  | { kind: 'bus'; route: string | null; stops: string[] };
 
 export interface Plan {
   madeAt: number;
@@ -19,6 +18,8 @@ export interface Settings {
   trainLines: string[];
   busRoutes: string[];
   busStopsPerDirection: number;
+  /** Bus Tracker stop numbers, watched as they are. */
+  busStops: string[];
 }
 
 interface TrainData {
@@ -53,7 +54,14 @@ const LINE_NAMES: Record<string, string> = {
 };
 
 export function settingsKey(settings: Settings): string {
-  return `${settings.trainLines.join(',')}|${settings.busRoutes.join(',')}|${settings.busStopsPerDirection}`;
+  return [
+    settings.trainLines.join(','), settings.busRoutes.join(','), settings.busStopsPerDirection, settings.busStops.join(',')
+  ].join('|');
+}
+
+/** What /status and a problem call this call's stops. */
+export function labelOf(batch: Batch): string {
+  return batch.route ?? 'Bus stops';
 }
 
 export function trainBatches(data: unknown, line: string): Batch[] {
@@ -72,6 +80,11 @@ export function busBatches(data: unknown, route: string, perDirection: number): 
       .sort((a, b) => Number(a.detour) - Number(b.detour) || b.stops.length - a.stops.length)[0];
     return spread(longest?.stops ?? [], perDirection);
   });
+  return busCalls(stops, route);
+}
+
+/** Bus stops in as few calls as Bus Tracker allows, whatever routes serve them. */
+export function busCalls(stops: string[], route: string | null): Batch[] {
   return chunk([...new Set(stops)], STOPS_PER_CALL).map(part => ({ kind: 'bus', route, stops: part }));
 }
 
