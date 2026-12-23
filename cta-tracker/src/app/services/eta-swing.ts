@@ -4,8 +4,11 @@
 //
 // The first time the app sees a live vehicle headed for a stop, it notes that arrival time. On every
 // refresh after, the new time is compared with it, and a row whose time has moved by the rider's
-// threshold or more (Settings, 3 min unless changed) gets a "+4" or "−3" beside its clock time. The
-// note is dropped once the vehicle passes the stop.
+// threshold or more (Settings, 3 min unless changed) shows the first time crossed out above it. The
+// first time belongs to one trip past the stop: it is dropped once the vehicle passes, and a train's
+// run number that comes back on a later trip starts over, even when the app was closed in between.
+
+import { samePass } from './trip/trip';
 
 /** What one remembered vehicle carries. Short keys, since many sit in localStorage at once. */
 export interface SwingBaseline {
@@ -42,6 +45,11 @@ export const DEFAULT_ETA_SWING_MINUTES: EtaSwingMinutes = 3;
 export const PASSED_GRACE_MS = 2 * 60_000;
 /** Anything not listed for this long is forgotten, whatever its time said: a stop not opened since. */
 export const FORGET_AFTER_MS = 3 * 60 * 60_000;
+/**
+ * What localStorage holds is `{ v, times }`. Anything saved without this version is left out: until
+ * 1.28.1 a first time could carry over from an earlier trip, and those cannot be told from good ones.
+ */
+const SAVED_VERSION = 2;
 /** How stale `s` may get before it is written again, so a clock tick does not rewrite storage. */
 const SEEN_REFRESH_MS = 60_000;
 
@@ -63,12 +71,12 @@ export function parseSwingBaselines(value: string | null): SwingBaselines {
     return {};
   }
   try {
-    const parsed: unknown = JSON.parse(value);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    const saved = JSON.parse(value) as { v?: unknown; times?: unknown } | null;
+    if (saved?.v !== SAVED_VERSION || !saved.times || typeof saved.times !== 'object') {
       return {};
     }
     const out: Record<string, SwingBaseline> = {};
-    for (const [key, entry] of Object.entries(parsed as Record<string, unknown>)) {
+    for (const [key, entry] of Object.entries(saved.times)) {
       const { f, l, s } = (entry ?? {}) as Partial<SwingBaseline>;
       if (Number.isFinite(f) && Number.isFinite(l) && Number.isFinite(s)) {
         out[key] = { f: f!, l: l!, s: s! };
@@ -80,13 +88,24 @@ export function parseSwingBaselines(value: string | null): SwingBaselines {
   }
 }
 
+/** What `parseSwingBaselines` reads back. */
+export function serializeSwingBaselines(baselines: SwingBaselines): string {
+  return JSON.stringify({ v: SAVED_VERSION, times: baselines });
+}
+
 const entryKey = (stopKey: string, arrivalId: string) => `${stopKey}|${arrivalId}`;
 
 /**
  * Notes what this refresh at `stopKey` lists. A live vehicle seen for the first time keeps the time
- * it was first shown with; one seen before updates its last time. A vehicle this stop no longer
- * lists is forgotten once its last time has come (it passed), and anything at any stop not listed
- * for `FORGET_AFTER_MS` is forgotten too. Returns the same object when nothing worth saving changed.
+ * it was first shown with; one seen before updates its last time, as long as it is still on the same
+ * trip past this stop. That is `samePass`, the trip screen's rule, against the time last shown and
+ * not the first: a late train slips a little at a time while the app watches, and by up to 20
+ * minutes while it is closed, but a run back at the same platform has been to both ends of its line,
+ * which takes longer than that even on the Yellow Line (about nine minutes each way, plus the turns).
+ * A vehicle this stop no longer lists is forgotten once its last time has come (it passed), and
+ * anything not listed for `FORGET_AFTER_MS` is forgotten too. `arrivals` come soonest first, so a run
+ * listed twice in one answer is noted for the trip it is on now. Returns the same object when nothing
+ * worth saving changed.
  */
 export function observeArrivals(
   baselines: SwingBaselines,
@@ -99,13 +118,13 @@ export function observeArrivals(
   const listed = new Set<string>();
 
   for (const arrival of arrivals) {
-    if (!isTrackedLive(arrival)) {
+    const key = entryKey(stopKey, arrival.id);
+    if (!isTrackedLive(arrival) || listed.has(key)) {
       continue;
     }
-    const key = entryKey(stopKey, arrival.id);
     listed.add(key);
     const known = baselines[key];
-    if (!known) {
+    if (!known || !samePass(arrival.arrivalEpochMs, known.l)) {
       next[key] = { f: arrival.arrivalEpochMs, l: arrival.arrivalEpochMs, s: now };
       changed = true;
     } else if (known.l !== arrival.arrivalEpochMs || now - known.s >= SEEN_REFRESH_MS) {
@@ -134,20 +153,18 @@ export function observeArrivals(
 }
 
 /**
- * Whole minutes the vehicle's time here has moved since it was first shown: positive is later,
- * negative sooner. Null when it is not tracked live or was never seen.
+ * The arrival time this vehicle was first shown with on this trip past the stop, epoch ms. Null when
+ * it is not tracked live, was never seen, or what is remembered is from an earlier trip.
  */
-export function swingMinutes(baselines: SwingBaselines, stopKey: string, arrival: SwingArrival): number | null {
-  if (!isTrackedLive(arrival)) {
-    return null;
-  }
-  const known = baselines[entryKey(stopKey, arrival.id)];
-  return known ? Math.round((arrival.arrivalEpochMs - known.f) / 60_000) : null;
+export function firstShownEpochMs(baselines: SwingBaselines, stopKey: string, arrival: SwingArrival): number | null {
+  const known = isTrackedLive(arrival) ? baselines[entryKey(stopKey, arrival.id)] : undefined;
+  return known && samePass(arrival.arrivalEpochMs, known.l) ? known.f : null;
 }
 
-/** The arrival time first shown for this arrival at this stop, epoch ms, or null when never seen. */
-export function firstShownEpochMs(baselines: SwingBaselines, stopKey: string, arrivalId: string): number | null {
-  return baselines[entryKey(stopKey, arrivalId)]?.f ?? null;
+/** Whole minutes its time here has moved since it was first shown: positive is later, negative sooner. */
+export function swingMinutes(baselines: SwingBaselines, stopKey: string, arrival: SwingArrival): number | null {
+  const first = firstShownEpochMs(baselines, stopKey, arrival);
+  return first === null ? null : Math.round((arrival.arrivalEpochMs - first) / 60_000);
 }
 
 /** The swing worth marking: at least `threshold` minutes either way, and never with the setting off. */

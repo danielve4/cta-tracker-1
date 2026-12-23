@@ -291,7 +291,7 @@ export class ArrivalsComponent {
     this.etaSwing.baselines(), this.swingStopKey(), this.prefs.etaSwingMinutes())));
 
   // Each live bus's arrival time here, noted on every answer, so one whose time has moved a lot
-  // since it was first shown gets a "+4" beside its clock time.
+  // since it was first shown on this trip has that first time crossed out above it.
   private readonly etaSwing = inject(EtaSwingService);
   private readonly swingStopKey = computed(() => `bus:${this.forStopId()}`);
   private readonly noteSwings = effect(() => {

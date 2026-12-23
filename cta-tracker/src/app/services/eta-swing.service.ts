@@ -1,13 +1,13 @@
 import { Injectable, PLATFORM_ID, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { browserStorage, nullStorage } from './prediction/safe-storage';
-import { ETA_SWING_KEY, SwingArrival, SwingBaselines, observeArrivals, parseSwingBaselines } from './eta-swing';
+import { ETA_SWING_KEY, SwingArrival, SwingBaselines, observeArrivals, parseSwingBaselines, serializeSwingBaselines } from './eta-swing';
 
 /**
  * Remembers the arrival time each live bus or train was first shown with at a stop, so the arrivals
  * screens can mark one whose time has moved a lot since (see services/eta-swing.ts). Kept in
  * localStorage so it survives opening Follow and coming back, and iOS reloading the app; each
- * vehicle is forgotten once it passes the stop.
+ * vehicle is forgotten once it passes the stop, or when it is next listed on a later trip.
  */
 @Injectable({ providedIn: 'root' })
 export class EtaSwingService {
@@ -21,7 +21,7 @@ export class EtaSwingService {
     const next = observeArrivals(current, stopKey, arrivals, now);
     if (next !== current) {
       this.baselines.set(next);
-      this.storage.set(ETA_SWING_KEY, JSON.stringify(next));
+      this.storage.set(ETA_SWING_KEY, serializeSwingBaselines(next));
     }
   }
 }

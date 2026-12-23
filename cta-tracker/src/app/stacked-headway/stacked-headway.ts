@@ -261,7 +261,7 @@ export function withSwings(
 ): HeadwayPanelGroup[] {
   const arrival = (a: HeadwayArrival): HeadwayArrival => {
     const swing = markedSwing(baselines, stopKey, a, threshold);
-    const first = swing === null ? null : firstShownEpochMs(baselines, stopKey, a.id);
+    const first = swing === null ? null : firstShownEpochMs(baselines, stopKey, a);
     return swing === null ? a : {
       ...a, swing, ariaLabel: `${a.ariaLabel}, ${swingSpoken(swing)}`,
       ...(first !== null && { firstShownEpochMs: first })
