@@ -31,6 +31,7 @@ The project is split into two parts:
 - **API proxy** (`workers/api-proxy/`): A Cloudflare Worker that serves the app's bus (Bus Tracker v3) and train (Train Tracker 1.0) calls, with no caching
 - **Alerts proxy** (`workers/alerts-proxy/`): A Cloudflare Worker in front of the CTA Customer Alerts API, which sends no CORS headers
 - **Device proxy** (`workers/device-proxy/`): A Cloudflare Worker that serves compact train arrivals to the eLBus e-ink keychain (firmware lives in its own repo)
+- **Arrivals log** (`workers/arrivals-log/`): A Cloudflare Worker that saves what CTA predicted and when each bus and train really came, in D1. The app does not call it yet
 
 The frontend is built and its output is copied into the backend's `public/` directory for serving as static files in production.
 
@@ -61,6 +62,7 @@ The frontend is built and its output is copied into the backend's `public/` dire
 - Alerts proxy: Cloudflare Workers (`cta-alerts-proxy.danve4.workers.dev`), configured in `workers/alerts-proxy/wrangler.toml`
 - API proxy: Cloudflare Workers (`cta-api-proxy.danve4.workers.dev`), configured in `workers/api-proxy/wrangler.toml`; needs the `CTA_BUS_KEY` and `CTA_TRAIN_KEY` secrets, and `CTA_GTFS_KEY` (optional) for GTFS Realtime
 - Device proxy: Cloudflare Workers (`cta-device-proxy.danve4.workers.dev`), configured in `workers/device-proxy/wrangler.toml`; needs the `CTA_TRAIN_KEY` secret
+- Arrivals log: Cloudflare Workers, configured in `workers/arrivals-log/wrangler.toml`; needs the D1 database `cta-arrivals-db`, and reaches CTA through the API proxy by service binding, so it has no secrets
 
 ## Project Structure
 
@@ -128,7 +130,8 @@ cta-tracker-1/
 ├── workers/
 │   ├── api-proxy/                # Cloudflare Worker: the app's bus (v3) and train calls, no caching (own package, tests)
 │   ├── alerts-proxy/             # Cloudflare Worker: CORS + edge cache for CTA alerts (own package, tests)
-│   └── device-proxy/             # Cloudflare Worker: compact train arrivals for the eLBus keychain (own package, tests)
+│   ├── device-proxy/             # Cloudflare Worker: compact train arrivals for the eLBus keychain (own package, tests)
+│   └── arrivals-log/             # Cloudflare Worker: every minute, saves predictions and real arrivals to D1 (own package, tests)
 ├── build_and_move.sh             # Build script: compiles Angular, copies to node/public
 └── AGENTS.md                     # This file
 ```
@@ -1010,6 +1013,23 @@ Things to know before changing any of it:
   the app's entire initial bundle. The next step is a per-user online linear model (LinUCB or
   logistic regression) in plain TypeScript at the `baseline-scorer.ts` seam.
 
+### The arrivals log (`workers/arrivals-log/`)
+
+Every minute this Worker asks the API proxy (service binding) for the arrivals at the stops it watches
+and saves one row per bus or train per stop: what CTA said at about 20, 15, 10, 5 and 2 minutes out, and
+when it came. It is a record of the past for grading predictions, not a cache: nothing it saves may be
+shown to a rider as live data. Things to know:
+- **CTA never says "arrived"**, so `src/tracker.ts` (no I/O, unit-tested) infers it: a vehicle that drops
+  off a stop's list once its time has come arrived; one that drops off earlier `vanished`. A single
+  answer without it proves nothing, and after three blind minutes it is dropped, never guessed.
+- **An error is not an empty stop.** `src/cta.ts` returns null for a refused key, a spent daily limit or
+  a failed call. Reading one as "nothing listed" would mark every vehicle on its way as arrived.
+- What it watches comes from `wrangler.toml` (`TRAIN_LINES`, `BUS_ROUTES`) and CTA's own station lists and
+  patterns, rebuilt once a day. No stop is written down in the repo, and nothing about riders is saved.
+- `visits` is keyed by stop, then time: name the stops in a query, or it reads every row.
+- The run's state (vehicles on their way) and its visits are saved in one D1 batch, so a failed write
+  never loses or doubles a visit.
+
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
@@ -1025,7 +1045,8 @@ reads the arrivals stylesheet and `styles.css`, so a colour that breaks contrast
 reach the bundle.
 
 Each Worker has its own suite: `cd workers/<name> && npm test`. Its handler takes the upstream
-`fetch` as a parameter, so the tests run on plain Node with no Workers runtime.
+`fetch` as a parameter, so the tests run on plain Node with no Workers runtime. The arrivals log's also
+run its real schema and SQL on Node's own SQLite.
 
 There are no component or integration tests, apart from the request count (`npm run
 requests:count`, see "The live feed"), which also checks that the screens it builds show arrivals. Anything involving the router, IndexedDB or
