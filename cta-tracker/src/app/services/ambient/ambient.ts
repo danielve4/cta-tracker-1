@@ -283,6 +283,8 @@ export interface AmbientMoment {
 export interface AmbientLayer {
   image: string;
   repeat?: string;
+  /** Defaults to the top left. */
+  position?: string;
 }
 
 /**
@@ -394,6 +396,8 @@ export interface AmbientPage {
   texture: string;
   /** One background-repeat per layer in `texture`. */
   repeat: string;
+  /** One background-position per layer. */
+  position: string;
 }
 
 /**
@@ -423,7 +427,8 @@ export function ambientPage(ms: number, theme: AmbientTheme, options: AmbientOpt
     colour: cssRgb(wallThroughPlaster(rgb, theme, PLASTER_STRENGTH)),
     ground: colour,
     texture: layers.map(l => l.image).join(', '),
-    repeat: layers.map(l => l.repeat ?? 'repeat').join(', ')
+    repeat: layers.map(l => l.repeat ?? 'repeat').join(', '),
+    position: layers.map(l => l.position ?? '0 0').join(', ')
   };
 }
 
