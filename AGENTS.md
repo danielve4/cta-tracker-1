@@ -96,9 +96,11 @@ cta-tracker-1/
 │   │   │   │   ├── live-feed/    # The one place live data is asked for: shared, paced, paused while hidden
 │   │   │   │   ├── alerts/       # CTA alerts parsing, filtering and ordering (Angular-free)
 │   │   │   │   ├── art/          # Art catalog reading, per-stop picking, wall and paint colours (Angular-free)
-│   │   │   │   ├── texture/      # Generated textures: brushstrokes, pencil hatching, plaster and linen (Angular-free)
+│   │   │   │   ├── texture/      # Generated textures: brushstrokes, pencil hatching, plaster and linen (Angular-free); bake.ts turns tiles into bitmaps
+│   │   │   │   ├── weather/      # Reading a National Weather Service observation: sky, wind, cold, words (Angular-free)
 │   │   │   │   ├── trip/         # Trips: model, connections, CTA answers to leg options, nearby stops (Angular-free)
 │   │   │   │   └── prediction/   # On-device stop-view log and suggestion ranking
+│   │   │   ├── weather-air/      # New weather moving in behind the page, for a few seconds
 │   │   │   ├── suggested-stop/   # "Heading here?" chip, rendered on Routes and Favorites
 │   │   │   ├── did-you-mean/     # "Did you mean…?" chip, rendered once in AppComponent
 │   │   │   ├── app.component.ts  # Root component with nav
@@ -342,8 +344,8 @@ bar there that no page paint reached. So in the installed app the arrivals wall 
 everything below is for the browser. The installed app uses a `black-translucent` status bar
 either way. Things that keep the browser from looking cut off or covering anything:
 - The arrivals wall is painted on `<html>`, not on an element: `ThemeService.pageGround` carries
-  the wall's colour and plaster (`ground().wall`, `ground().plaster`) into `--page-ground` and
-  `--page-texture`, and the colour into the `theme-color` meta. The arrivals screens set it and
+  the wall's colour and its layers (the plaster among them) into `--page-ground`, `--page-texture`,
+  `--page-repeat`, `--page-position` and `--page-size`, and the colour into the `theme-color` meta. The arrivals screens set it and
   clear it when they close; elsewhere it is the theme's background. iOS Safari draws only the root
   background under its status bar and toolbar and in an overscroll; a `position: fixed` wall
   stopped at the bars and left a flat band at both ends.
@@ -357,13 +359,13 @@ either way. Things that keep the browser from looking cut off or covering anythi
   floating nav, the floating buttons and "Did you mean" sit on `--nav-inset`
   (`max(16px, env(safe-area-inset-bottom))`). Anything new pinned to an edge should do the same.
 
-### Ambient background (month colours, motifs and daylight)
+### Ambient background (month colours, motifs, daylight and weather)
 
 Every screen that has no ground of its own wears an ambient one on `<html>`, the same surface the
 arrivals wall uses, and the arrivals screens' `pageGround` still wins over it. `AmbientService`
 (started in `AppComponent`'s `afterNextRender`, so the prerender stays neutral) hands
-`ThemeService.ambient` a colour, layered images and a `background-repeat` list; the maths is
-Angular-free and unit-tested in `services/ambient/ambient.ts`.
+`ThemeService.ambient` a colour and its layers (`AmbientLayer`, top first; `layerCss` turns them into
+CSS lists); the maths is Angular-free and unit-tested in `services/ambient/ambient.ts`.
 - **Months**: `MONTH_COLOURS` gives each month a hue taken from Chicago that month. Each is truest
   on its 15th, and the page moves between two 15ths by an equal step per Chicago calendar day,
   turning the hue the short way round (OKLCH) at a lightness fixed per theme, so it never changes within a day and never jumps.
@@ -393,9 +395,36 @@ Angular-free and unit-tested in `services/ambient/ambient.ts`.
   (`lineGroundStyle` in `ambient.ts`: the line's OKLCH hue at the theme's ground lightness, its
   chroma share following how bold the line is, kept inside the wall's luminance bounds;
   `ambient.spec.ts` checks every line). Only with both switches off do they fall back to the
-  artwork's wall. Each screen binds the same images on the installed app's fixed `.gallery-wall`
-  (inline, as `arrivals-gallery.css` sits at its size budget) and hands them to
-  `ThemeService.pageGround`.
+  artwork's wall. Each screen hands its layers to `ThemeService.pageGround`, and the installed app's
+  fixed `.gallery-wall` wears the same `--page-*` values as `<html>`, through one rule in `styles.css`.
+- **Weather** (`services/ambient/weather-style.ts`, the owner's pick, "Print", from a page of three
+  looks, December 2026): `weatherStyle(weather, base)` wears the weather outside over any other style.
+  Cloud takes the sun's wash away and greys the ground; rain, snow, wind and mist are drawn as
+  woodblock printmakers cut them; frost grows from the top corners from 23°F feels-like down; and the
+  month's motif gets a `MotifMood` (it leans, holds snow, runs, goes soft). The page faces north, as
+  the sun's wash does, so a wind off the lake leans everything left (`windLean`). A clear, still day
+  draws exactly the page without weather, and `weather-style.spec.ts` checks that, along with the
+  luminance bounds for every line, month, hour and sample. The artwork at stops does not follow the
+  weather (owner's call).
+  - `WeatherService` reads one National Weather Service observation straight from the browser every ten
+    minutes through the live feed: Midway, then O'Hare when Midway has nothing usable. Nothing is
+    cached; the last reading is held in memory and dropped once it is two hours old. Stations report
+    about hourly, so Settings says when the reading was taken.
+  - It is a side channel, like the art and the alerts. The reader and the drawing are loaded after the
+    first render, no screen waits for them, and with no answer the page is the page without weather.
+  - Switch: `ambient-weather` (default on, in `PRESERVED_KEYS`). It needs Months or Daylight on, since
+    it is drawn on that page. Settings' Sky menu sets `previewWeather` from `WEATHER_SAMPLES`, never
+    saved. Trying another day shows no weather unless a sky is picked too.
+- **Tiles are baked** (`services/texture/bake.ts`): every SVG tile is drawn once onto a canvas and worn
+  as a bitmap, since a browser can work an SVG tile out again for each repeat on every repaint. So
+  `ThemeService.paint` is async: the colour goes on at once, the marks a moment later, and a paint that
+  a newer one overtook is dropped. A tile that cannot be baked stays drawn. A new layer needs nothing
+  for this beyond being an `svgImage`.
+- **Weather moves in, then stays still.** Only layers marked `air` move, only when `airKey` changes, for
+  at most four seconds, on a layer of its own that only slides (`weather-air/`). `airMotion` starts it
+  whole tiles away, so it stops exactly where `<html>` then draws it (`settle`). A scroll ends it, and
+  it is skipped under `prefers-reduced-motion` or while the app is hidden. Nothing on the page keeps
+  moving, by design: it costs battery and pulls the eye off the arrivals.
 
 ### Arrival times that moved (`services/eta-swing.ts`)
 
@@ -1033,7 +1062,7 @@ shown to a rider as live data. Things to know:
 ### Testing
 
 `npm test` runs Vitest (`vitest run`) over `src/app/**/*.spec.ts`. Scoped deliberately to the
-dependency-free logic — `services/prediction/`, `services/changelog/`, `services/live-feed/live-feed.ts` and `stop-batch.ts`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/eta-swing.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/follow-number.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
+dependency-free logic — `services/prediction/`, `services/changelog/`, `services/live-feed/live-feed.ts` and `stop-batch.ts`, `services/app-update/`, `services/destination-search.ts`, `services/stop-order.ts`, `services/line-sequence.ts`, `services/bus-destination.ts`, `stacked-headway/stacked-headway.ts`, `services/bus-change.ts`, `services/eta-swing.ts`, `services/bus-detours.ts`, `services/bus-schedule.ts`, `services/timetable.ts`, `services/bus-follow-fallback.ts`, `services/follow-number.ts`, `services/stop-list-notes.ts`, `services/line-status.ts`, `services/trip/`, `services/ambient/`, `services/weather/`, `services/alerts/`, `services/art/`, `services/texture/`, `services/arrivals-layout.ts`,
 `train-arrivals/train-arrival-groups.ts`, `train-arrivals/arrival-visuals.ts`,
 `train-arrivals/destination-eta.ts`, `holiday-train/holiday-train.ts`,
 `holiday-train/holiday-schedule.ts` and
@@ -1088,6 +1117,9 @@ Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); fav
 - `GET /alerts?routeid={ids}` — Active alerts for train lines / bus routes (comma list)
 - `GET /alerts?stationid={mapid}` — Active alerts for a train station
 - `GET /alerts` — Every active alert
+
+### Weather (National Weather Service, `api.weather.gov`)
+- `GET /stations/{KMDW|KORD}/observations/latest` — The station's newest reading; free, no key, asked straight from the browser
 
 ### Favorites
 - `POST /savefavorites` — Save favorites (body: `{ id: phone, favorites: [...] }`)
