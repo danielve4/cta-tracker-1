@@ -91,54 +91,46 @@ export function track(
   answers: Answer[],
   now: number
 ): { pending: PendingByKey; visits: Visit[] } {
-  const next: PendingByKey = { ...pending };
+  const next: PendingByKey = {};
   const visits: Visit[] = [];
   const answered = new Set(answers.flatMap(answer => answer.stops));
-  const listed = new Set<string>();
 
-  // Soonest first: a run listed twice at a station (around the Loop) is on its way to the first.
-  const sightings = answers.flatMap(answer => answer.sightings).sort((a, b) => a.eta - b.eta);
-  for (const sighting of sightings) {
-    const key = keyOf(sighting);
-    if (listed.has(key)) {
-      continue;
+  // A run listed twice at a station (around the Loop) is on its way to the first.
+  const listed = new Map<string, Sighting>();
+  for (const answer of answers) {
+    for (const sighting of answer.sightings) {
+      const key = keyOf(sighting);
+      const other = listed.get(key);
+      if (!other || sighting.eta < other.eta) {
+        listed.set(key, sighting);
+      }
     }
-    listed.add(key);
-    let known: Pending | undefined = next[key];
-    if (!known && sighting.eta - now > FOLLOW_FROM_S) {
-      continue;
-    }
+  }
+
+  for (const [key, sighting] of listed) {
+    let known: Pending | undefined = pending[key];
     if (known && isNextPass(known, sighting, now)) {
       const visit = close(known, known.missingSince ?? now);
       if (visit) {
         visits.push(visit);
       }
       known = undefined;
-      delete next[key];
-      if (sighting.eta - now > FOLLOW_FROM_S) {
-        continue;
-      }
     }
-    next[key] = observe(known, sighting, now);
+    if (known || sighting.eta - now <= FOLLOW_FROM_S) {
+      next[key] = observe(known, sighting, now);
+    }
   }
 
-  for (const [key, known] of Object.entries(pending)) {
+  for (const key in pending) {
     if (listed.has(key)) {
       continue;
     }
-    if (!answered.has(known.stop)) {
-      // CTA did not answer for this stop. Wait for it, but not for so long that it means nothing.
-      if (now - known.seenAt > BLIND_S) {
-        delete next[key];
-      }
-      continue;
-    }
-    if (known.missingSince === null) {
-      if (now - known.seenAt > BLIND_S) {
-        delete next[key];
-      } else {
-        // CTA drops a vehicle from a single answer now and then, so one miss proves nothing.
-        next[key] = { ...known, missingSince: now };
+    const known = pending[key];
+    // CTA did not answer for this stop, or drops the vehicle from a single answer, as it does now and
+    // then: one miss proves nothing. Wait for it, but not for so long that it means nothing.
+    if (!answered.has(known.stop) || known.missingSince === null) {
+      if (now - known.seenAt <= BLIND_S) {
+        next[key] = answered.has(known.stop) ? { ...known, missingSince: now } : known;
       }
       continue;
     }
@@ -146,7 +138,6 @@ export function track(
     if (visit) {
       visits.push(visit);
     }
-    delete next[key];
   }
   return { pending: next, visits };
 }

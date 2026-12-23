@@ -70,8 +70,8 @@ export function readTrains(body: unknown, stops: string[], line: string, chicago
   return { stops, sightings };
 }
 
-/** The buses of one route at these stops, or null when Bus Tracker did not answer. */
-export function readBuses(body: unknown, stops: string[], route: string, chicagoOffset: number): Answer | null {
+/** The buses of one route (or of every route, for null) at these stops, or null when Bus Tracker did not answer. */
+export function readBuses(body: unknown, stops: string[], route: string | null, chicagoOffset: number): Answer | null {
   const answer = body as BusAnswer | null;
   const predictions = Array.isArray(answer?.prd) ? answer.prd : null;
   const errors = Array.isArray(answer?.error) ? answer.error : null;
@@ -83,12 +83,12 @@ export function readBuses(body: unknown, stops: string[], route: string, chicago
   for (const prd of predictions ?? []) {
     const arrives = parseBusTime(prd.prdtm, chicagoOffset);
     const trip = prd.tatripid === undefined ? '' : String(prd.tatripid);
-    if (String(prd.rt) !== route || INVALIDATED.has(Number(prd.dyn)) || !trip || arrives === null) {
+    if ((route !== null && String(prd.rt) !== route) || INVALIDATED.has(Number(prd.dyn)) || !trip || arrives === null) {
       continue;
     }
     sightings.push({
       stop: String(prd.stpid),
-      route,
+      route: String(prd.rt),
       dir: prd.rtdir ?? '',
       vehicle: prd.vid === undefined ? '' : String(prd.vid),
       trip,
@@ -104,8 +104,8 @@ export function readBuses(body: unknown, stops: string[], route: string, chicago
 
 /** Train Tracker's "2026-12-22T18:45:00", Chicago wall clock, as epoch seconds. */
 export function parseTrainTime(text: string | undefined, chicagoOffset: number): number | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/.exec(text ?? '');
-  return match ? wallClock(match.slice(1).map(Number), chicagoOffset) : null;
+  const wall = Date.parse(`${text}Z`);
+  return Number.isNaN(wall) ? null : wall / 1000 - chicagoOffset;
 }
 
 /** Bus Tracker's "20261222 18:45", Chicago wall clock, as epoch seconds. */

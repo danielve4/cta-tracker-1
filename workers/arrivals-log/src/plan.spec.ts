@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { busBatches, spread, trainBatches } from './plan';
+import { busBatches, busCalls, spread, trainBatches } from './plan';
 
 const stop = (seq: number, stpid: string) => ({ seq, typ: 'S', stpid });
 const run = (rtdir: string, prefix: string, count: number, extra = {}) => ({
@@ -32,6 +32,15 @@ describe('a bus route', () => {
     const data = { ptr: [{ rtdir: 'Northbound', pt: [stop(3, 'c'), { seq: 2, typ: 'W' }, stop(1, 'a')] }] };
     expect(busBatches(data, '50', 10)).toEqual([{ kind: 'bus', route: '50', stops: ['a', 'c'] }]);
   });
+});
+
+it('asks for named stops ten to a call, each once', () => {
+  const stops = Array.from({ length: 12 }, (_, i) => String(i));
+  expect(busCalls([...stops, '3'], null)).toEqual([
+    { kind: 'bus', route: null, stops: stops.slice(0, 10) },
+    { kind: 'bus', route: null, stops: ['10', '11'] }
+  ]);
+  expect(busCalls([], null)).toEqual([]);
 });
 
 it('spreads evenly without repeating a stop', () => {

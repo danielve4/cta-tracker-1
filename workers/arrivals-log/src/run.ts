@@ -1,5 +1,5 @@
 import { chicagoOffsetSeconds, readBuses, readTrains } from './cta';
-import { busBatches, MAX_BATCHES, settingsKey, trainBatches, type Batch, type Plan, type Settings } from './plan';
+import { busBatches, busCalls, labelOf, MAX_BATCHES, settingsKey, trainBatches, type Batch, type Plan, type Settings } from './plan';
 import type { LogState, Store } from './store';
 import { BLIND_S, track, type Answer } from './tracker';
 
@@ -72,7 +72,8 @@ async function currentPlan(deps: RunDeps, saved: Plan | null, now: number, probl
   if (usable && now - usable.madeAt < DAY_S) {
     return usable;
   }
-  const batches: Batch[] = [];
+  // Named stops first: they are the ones asked for by number, so they are never the ones over the limit.
+  const batches: Batch[] = busCalls(deps.settings.busStops, null);
   try {
     if (deps.settings.trainLines.length) {
       const data = await askJson(deps.ask, '/traindata');
@@ -114,11 +115,11 @@ async function askBatch(ask: AskCta, batch: Batch, offset: number, problems: str
       ? readTrains(body, batch.stops, batch.route, offset)
       : readBuses(body, batch.stops, batch.route, offset);
     if (!answer) {
-      problems.push(`${batch.route}: ${ctaError(body)}`);
+      problems.push(`${labelOf(batch)}: ${ctaError(body)}`);
     }
     return answer;
   } catch (error) {
-    problems.push(`${batch.route}: ${message(error)}`);
+    problems.push(`${labelOf(batch)}: ${message(error)}`);
     return null;
   }
 }

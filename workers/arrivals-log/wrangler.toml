@@ -6,7 +6,7 @@ compatibility_date = "2026-10-01"
 [triggers]
 crons = ["* * * * *"]
 
-# CTA is asked through the API proxy, so its keys stay there and this Worker holds no secrets.
+# CTA is asked through the API proxy, so its keys stay there.
 [[services]]
 binding = "CTA"
 service = "cta-api-proxy"
@@ -18,10 +18,11 @@ database_id = "754c1ba4-3dd8-4fd0-bf16-1b785988c555"
 migrations_dir = "migrations"
 
 # What to watch. Lines use Train Tracker's codes (Red, Blue, Brn, G, Org, P, Pink, Y) and are watched
-# at every station; bus routes are watched at this many stops each way, spread along the route.
+# at every station; bus routes are watched at this many stops each way, spread along the route. Single
+# bus stops go in the BUS_STOPS secret instead (see the README), so nobody's own stops are in this file.
 [vars]
 TRAIN_LINES = "Blue"
-BUS_ROUTES = "77,50"
+BUS_ROUTES = ""
 BUS_STOPS_PER_DIRECTION = "10"
 KEEP_DAYS = "120"
 
