@@ -265,34 +265,12 @@
   </div>
 </details>
 
-<!-- Your Data: everything that backs up or wipes -->
+<!-- Your Data: everything that exports or wipes -->
 <details class="cols-4 settings-section settings-group">
   <summary class="group-summary">
     <h2 class="section-title">Your Data</h2>
-    <span class="section-description">Back up favorites, export or clear your stop history, and clear saved lists.</span>
+    <span class="section-description">Export or clear your stop history, and clear saved lists.</span>
   </summary>
-  <div class="settings-row-label block-head">
-    <span class="settings-row-title">Sync Favorites</span>
-    <span class="settings-row-subtitle">Back up or restore your favorites with your phone number.</span>
-  </div>
-  <div class="sync-input-row">
-    <svg class="sync-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-    </svg>
-    <input
-      type="tel"
-      class="sync-input"
-      placeholder="10-digit phone number"
-      maxlength="10"
-      #phone>
-  </div>
-  <div class="sync-buttons">
-    <button class="settings-btn" (click)="saveFavorites(phone.value)">Save</button>
-    <button class="settings-btn" (click)="syncFavorites(phone.value)">Sync</button>
-  </div>
-  @if (syncStatus(); as syncStatus) {
-    <p class="sync-status">{{ syncStatus }}</p>
-  }
   <div class="settings-subrow">
     <span class="settings-row-title">Stop History</span>
     <div class="sync-buttons">

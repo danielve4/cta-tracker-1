@@ -173,6 +173,8 @@ export class FavoritesService {
     this.storeFavorites(favorites);
   }
 
+  // Nothing calls saveFavorites or syncFavorites since 1.29.0: Settings no longer offers favorites sync
+  // (owner's call, December 2026). Kept in case it comes back; both need the server in node/.
   saveFavorites(phone: string, favorites: object): Observable<HttpResponse<string>> {
     // Trips ride along with the stops, so a phone that syncs gets them too.
     const payload = {
