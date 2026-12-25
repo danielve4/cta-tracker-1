@@ -50,65 +50,6 @@
   color: var(--text-tertiary);
 }
 
-/* ── Liquid Glass sync input ── */
-.sync-input-row {
-  margin-bottom: 12px;
-  position: relative;
-}
-
-.sync-input-icon {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 18px;
-  height: 18px;
-  color: var(--glass-input-icon);
-  pointer-events: none;
-  transition: color var(--duration-medium) var(--ease-standard);
-  z-index: 1;
-}
-
-.sync-input:focus ~ .sync-input-icon,
-.sync-input-row:focus-within .sync-input-icon {
-  color: var(--focus-color);
-}
-
-.sync-input {
-  width: 100%;
-  height: 48px;
-  padding: 0 16px 0 42px;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--text-primary);
-  background: var(--glass-input-bg);
-  border: 1px solid var(--glass-input-border);
-  border-radius: 16px;
-  box-shadow: var(--glass-input-shadow);
-  outline: none;
-  transition: border-color var(--duration-medium) var(--ease-standard),
-              box-shadow var(--duration-medium) var(--ease-standard),
-              background var(--duration-medium) var(--ease-standard);
-}
-
-@supports (backdrop-filter: blur(16px)) {
-  .sync-input {
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    background: var(--glass-input-bg-blur);
-  }
-}
-
-.sync-input:focus {
-  border-color: var(--glass-input-focus-border);
-  box-shadow: var(--glass-input-focus-shadow);
-}
-
-.sync-input::placeholder {
-  color: var(--glass-input-placeholder);
-  font-weight: 400;
-}
-
 /* ── Liquid Glass buttons ── */
 .sync-buttons {
   display: flex;
@@ -155,14 +96,6 @@
     0 0 0 0.5px rgba(250,17,79,0.08) inset;
 }
 
-/* Status message */
-.sync-status {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin-top: 8px;
-  text-align: center;
-}
-
 /* Footer / Version */
 .settings-footer {
   text-align: center;
@@ -184,6 +117,9 @@
   flex-direction: column;
   gap: 10px;
 }
+
+/* First in its group, the space under the heading is break enough. */
+.group-summary + .settings-subrow { margin-top: 0; padding-top: 0; border-top: 0; }
 
 /* A picker in the middle of a section, rather than closing it, needs the same break below it. */
 .settings-subrow + .settings-row {
@@ -304,8 +240,7 @@
 }
 .preview-select:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
 
-/* A section's smaller parts: a block's own heading, and what folds away behind a tap. */
-.block-head { margin-bottom: 12px; }
+/* A section's smaller parts: what folds away behind a tap. */
 /* .settings-btn's flex: 1 is for a row of buttons; down a column it would squash one flat. */
 .settings-subrow > .settings-btn { flex: none; }
 .settings-fold { display: block; }

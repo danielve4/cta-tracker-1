@@ -27,7 +27,7 @@ app does not show need no bump.
 The project is split into two parts:
 
 - **Frontend** (`cta-tracker/`): An Angular single-page application
-- **Backend** (`node/`): A Node.js Express API server that manages favorites persistence (its CTA proxy routes are superseded by the API proxy below)
+- **Backend** (`node/`): A Node.js Express API server that manages favorites persistence (its CTA proxy routes are superseded by the API proxy below). The app has not called it since 1.29.0, when Settings stopped offering favorites sync; `FavoritesService` keeps the two calls
 - **API proxy** (`workers/api-proxy/`): A Cloudflare Worker that serves the app's bus (Bus Tracker v3) and train (Train Tracker 1.0) calls, with no caching
 - **Alerts proxy** (`workers/alerts-proxy/`): A Cloudflare Worker in front of the CTA Customer Alerts API, which sends no CORS headers
 - **Device proxy** (`workers/device-proxy/`): A Cloudflare Worker that serves compact train arrivals to the eLBus e-ink keychain (firmware lives in its own repo)

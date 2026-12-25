@@ -1,4 +1,4 @@
-import { Component, inject, injectAsync, onIdle, afterNextRender, ChangeDetectionStrategy, DestroyRef, computed, signal } from '@angular/core';
+import { Component, inject, afterNextRender, ChangeDetectionStrategy, DestroyRef, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ThemeToggleComponent } from '../theme-toggle/theme-toggle.component';
 import { ToggleSwitchComponent } from '../toggle-switch/toggle-switch.component';
@@ -16,9 +16,6 @@ import { EventLogStore } from '../services/prediction/event-log.store';
 import { LocationService } from '../services/prediction/location.service';
 import { LAST_ACTIVITY_KEY, SESSION_KEY } from '../services/prediction/session.service';
 import { AccuracyStats, DID_YOU_MEAN_SESSION_KEY, PredictorService, SuppressionReason } from '../services/prediction/predictor.service';
-import type { FavoritesService } from '../services/favorites.service';
-import type { Favorite } from '../services/Favorite';
-import { HttpResponse, HttpErrorResponse } from '@angular/common/http';
 import { version as packageVersion } from '../../../package.json';
 import changelogText from '../../../CHANGELOG.md';
 import { formatReleaseDate, parseChangelog } from '../services/changelog/changelog';
@@ -120,12 +117,7 @@ export class SettingsComponent {
   });
   /** True from the press until the reload takes the page away. */
   protected readonly refreshing = signal(false);
-  private readonly loadFavoritesService = injectAsync(
-    () => import('../services/favorites.service').then(m => m.FavoritesService),
-    { prefetch: onIdle }
-  );
 
-  syncStatus = signal('');
   cacheCleared = signal(false);
   historyStatus = signal('');
   historyCleared = signal(false);
@@ -234,54 +226,6 @@ export class SettingsComponent {
     this.historyCleared.set(true);
     await this.refreshAccuracy();
     setTimeout(() => this.historyCleared.set(false), 3000);
-  }
-
-  async saveFavorites(phone: string): Promise<void> {
-    if (!/^[0-9]{10}$/.test(phone.trim())) {
-      this.syncStatus.set('Enter a valid 10-digit phone number');
-      return;
-    }
-    this.syncStatus.set('Saving...');
-    let favoritesService: FavoritesService;
-    try {
-      favoritesService = await this.loadFavoritesService();
-    } catch {
-      this.syncStatus.set('Error: could not load favorites');
-      return;
-    }
-    favoritesService.getFavorites().subscribe((favorites: Array<Favorite>) => {
-      favoritesService.saveFavorites(phone.trim(), favorites).subscribe({
-        next: (response: HttpResponse<string>) => {
-          this.syncStatus.set(response.status === 202 ? 'Favorites saved' : 'Error saving favorites');
-        },
-        error: (error: HttpErrorResponse) => {
-          this.syncStatus.set('Error: ' + (error.error || 'Could not save'));
-        }
-      });
-    });
-  }
-
-  async syncFavorites(phone: string): Promise<void> {
-    if (!/^[0-9]{10}$/.test(phone.trim())) {
-      this.syncStatus.set('Enter a valid 10-digit phone number');
-      return;
-    }
-    this.syncStatus.set('Syncing...');
-    let favoritesService: FavoritesService;
-    try {
-      favoritesService = await this.loadFavoritesService();
-    } catch {
-      this.syncStatus.set('Error: could not load favorites');
-      return;
-    }
-    favoritesService.syncFavorites(phone.trim()).subscribe({
-      next: (response: HttpResponse<string>) => {
-        this.syncStatus.set(response.status === 200 ? 'Favorites synced' : 'Error syncing favorites');
-      },
-      error: (error: HttpErrorResponse) => {
-        this.syncStatus.set('Error: ' + (error.error || 'Could not sync'));
-      }
-    });
   }
 
   forceRefresh(): void {
