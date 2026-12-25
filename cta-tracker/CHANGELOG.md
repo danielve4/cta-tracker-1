@@ -4,6 +4,9 @@ Every change that ships bumps `version` in `package.json` and adds an entry at t
 in this format. Settings lists these entries under What's New, so write them for a rider: plain
 sentences, no em dashes. See "Versions and the changelog" in AGENTS.md.
 
+## 1.29.1 (2026-12-25)
+- The app now runs on Angular 22.3, the newest version. Nothing should look or work differently, and its first download is a little smaller.
+
 ## 1.29.0 (2026-12-25)
 - Settings no longer offers to save or sync your favorites with a phone number. Your favorites and trips stay on this phone as they are.
 
