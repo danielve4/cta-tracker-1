@@ -55,7 +55,6 @@ const TIMETABLE_EVERY_MS = 10 * 60_000; // the timetable's line moves with the h
     '[style.--line]': 'lineColor()',
     '[style.--paint]': 'paint()',
     '[style.--wall]': 'room().wall',
-    '[style.--plaster]': 'ground().plaster',
     '[style.--linen]': 'ground().linen',
     '[style.--title-mark]': 'ground().titleMark'
   },

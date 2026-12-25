@@ -10,10 +10,8 @@ import { brushStroke } from '../texture/brush-stroke';
 import { seedFrom } from '../texture/seeded-random';
 import { PLASTER_COVER, surfacesFor } from '../texture/surface-texture';
 
-/** Width over height of the stroke under the stop's name... */
+/** Width over height of the stroke under the stop's name. */
 export const TITLE_MARK_ASPECT = 15;
-/** ...and of the one under a countdown. */
-export const ROW_MARK_ASPECT = 7;
 
 export interface GalleryGround {
   /** A CSS colour. */

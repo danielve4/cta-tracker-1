@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DRY_AT_MINUTES, MIN_LOAD, arrivalMark, brushStroke, hatchLines, pencilHatch, strokeLoad, strokePaths
-} from './brush-stroke';
+import { brushStroke, strokePaths } from './brush-stroke';
 import { seedFrom, seededRandom } from './seeded-random';
 
 const decode = (image: string) => decodeURIComponent(image.slice('url("data:image/svg+xml,'.length, -2));
@@ -33,33 +31,6 @@ describe('seeds', () => {
   it('spreads neighbouring ids apart', () => {
     expect(seedFrom('Red:912')).not.toBe(seedFrom('Red:913'));
     expect(Math.abs(seedFrom('Red:912') - seedFrom('Red:913'))).toBeGreaterThan(1000);
-  });
-});
-
-describe('strokeLoad', () => {
-  it('is fully loaded for a train that is due or a minute out', () => {
-    expect(strokeLoad(0)).toBe(1);
-    expect(strokeLoad(1)).toBe(1);
-  });
-
-  it('runs dry as the wait grows and never below the floor', () => {
-    const loads = [1, 3, 6, 10, 15, 20, DRY_AT_MINUTES, 40].map(strokeLoad);
-    for (let i = 1; i < loads.length; i++) {
-      expect(loads[i]).toBeLessThanOrEqual(loads[i - 1]);
-    }
-    expect(loads[loads.length - 1]).toBe(MIN_LOAD);
-    expect(strokeLoad(DRY_AT_MINUTES)).toBe(MIN_LOAD);
-  });
-
-  it('moves in steps, so the stroke is not redrawn on every tick', () => {
-    const levels = new Set(Array.from({ length: 60 }, (_, minutes) => strokeLoad(minutes)));
-    expect(levels.size).toBeLessThanOrEqual(9);
-    expect(levels.size).toBeGreaterThanOrEqual(5);
-  });
-
-  it('takes a middle load when nobody knows the wait', () => {
-    expect(strokeLoad(null)).toBe(0.5);
-    expect(strokeLoad(NaN)).toBe(0.5);
   });
 });
 
@@ -128,36 +99,5 @@ describe('marks as CSS images', () => {
     // Encoded whole: nothing is left that could end the quoted url() early.
     expect(image.slice(5, -2)).not.toMatch(/["\\\n<>#]/);
     expect(decode(image)).toContain("viewBox='0 0 168 24'");
-  });
-
-  it('hatches a scheduled run in separate pencil lines', () => {
-    const lines = hatchLines({ seed: 5, aspect: 7 });
-    expect(lines.length).toBeGreaterThan(20);
-    for (const line of lines) {
-      expect(line.d).toMatch(/^M[\d.]+ [\d.]+Q[\d.]+ [\d.]+ [\d.]+ [\d.]+$/);
-      expect(line.pressure).toBeGreaterThanOrEqual(0.7);
-      expect(line.pressure).toBeLessThanOrEqual(1);
-    }
-    expect(decode(pencilHatch({ seed: 5, aspect: 7 }))).toContain("fill='none'");
-  });
-});
-
-describe('arrivalMark', () => {
-  it('gives a train the same stroke while its load holds', () => {
-    expect(arrivalMark('Red:912', 'paint', 9, 7)).toBe(arrivalMark('Red:912', 'paint', 9, 7));
-  });
-
-  it('gives two trains different strokes', () => {
-    expect(arrivalMark('Red:912', 'paint', 9, 7)).not.toBe(arrivalMark('Red:913', 'paint', 9, 7));
-  });
-
-  it('redraws a train\'s stroke as it gets closer', () => {
-    expect(arrivalMark('Red:912', 'paint', 20, 7)).not.toBe(arrivalMark('Red:912', 'paint', 2, 7));
-  });
-
-  it('hatches a scheduled run the same way whatever its wait', () => {
-    const far = arrivalMark('Blue:101', 'pencil', 25, 7);
-    expect(far).toBe(arrivalMark('Blue:101', 'pencil', 4, 7));
-    expect(far).not.toBe(arrivalMark('Blue:101', 'paint', 4, 7));
   });
 });

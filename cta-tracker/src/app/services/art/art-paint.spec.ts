@@ -3,7 +3,7 @@ import { Artwork } from './art-catalog';
 import {
   BUS_SLATE, DARK_GROUND_MAX_LUMINANCE, LIGHT_GROUND_MIN_LUMINANCE, LINE_COLOURS, MIN_TINT_SATURATION,
   PAINT_CONTRAST, busPaint, contrastOf, contrastRatio, cssRgb, hslToRgb, linePaint, paintLuminanceLimit,
-  paintOn, relativeLuminance, rgbToHsl, wallColour, wallPaint
+  paintOn, relativeLuminance, rgbToHsl, wallColour
 } from './art-paint';
 
 function work(color: Artwork['color']): Artwork {
@@ -172,8 +172,7 @@ describe('wallColour', () => {
   });
 
   it('paints a bare wall when there is no work', () => {
-    expect(wallPaint(null, 'dark')).toMatch(/^rgb\(\d+ \d+ \d+\)$/);
-    expect(wallPaint(null, 'dark')).toBe(wallPaint(undefined, 'dark'));
-    expect(wallPaint(null, 'dark')).not.toBe(wallPaint(null, 'light'));
+    expect(wallColour(null, 'dark')).toEqual(wallColour(undefined, 'dark'));
+    expect(wallColour(null, 'dark')).not.toEqual(wallColour(null, 'light'));
   });
 });

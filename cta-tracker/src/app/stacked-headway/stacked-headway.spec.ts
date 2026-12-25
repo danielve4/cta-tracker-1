@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ArrivalGroup, TrainArrivalDisplay } from '../train-arrivals/train-arrival-groups';
 import {
-  BusHeadwayInput, arrivalFigure, arrivalReason, busHeadwayGroups, busStatus, countdownDigits, heroMeta, gapBeforeLater, heroDistance, labelParts,
+  BusHeadwayInput, arrivalFigure, arrivalReason, busHeadwayGroups, busStatus, countdownDigits, heroMeta, heroDistance, labelParts,
   stackedTrainOrder, trainHeadwayGroups, trainStatus, usualDestination, withSwings, withTimetable, type HeadwayArrival
 } from './stacked-headway';
 
@@ -188,11 +188,6 @@ describe('wording', () => {
     const [panel] = busHeadwayGroups([bus()], 1917, 'p', 't');
     expect(heroDistance(panel.arrivals[0], true)).toBe('0.2 mi');
     expect(heroDistance(panel.arrivals[0], false)).toBe('');
-  });
-
-  it('gives the gap to the arrival before each later one', () => {
-    const [panel] = busHeadwayGroups([bus({ vid: '1', prdctdn: '3' }), bus({ vid: '2', prdctdn: '11' })], 1917, 'p', 't');
-    expect(gapBeforeLater(panel.arrivals, 0)).toBe(8);
   });
 
   it('splits a label for line breaks at its underscores', () => {

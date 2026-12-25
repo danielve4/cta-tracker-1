@@ -26,13 +26,3 @@
 .swap-columns:active { transform: scale(0.95); }
 .swap-icon { width: 14px; height: 14px; flex-shrink: 0; }
 
-/* Direction Label: a caption over its sheet, lettered on the wall. */
-.direction-label {
-  margin-bottom: 8px;
-  color: var(--text-secondary);
-  font-family: var(--serif-font);
-  font-size: 17px;
-  font-style: italic;
-  line-height: 1.3;
-}
-

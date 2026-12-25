@@ -139,8 +139,4 @@ export class LocationService {
       );
     });
   }
-
-  wasDenied(): boolean {
-    return this.lastDenied;
-  }
 }

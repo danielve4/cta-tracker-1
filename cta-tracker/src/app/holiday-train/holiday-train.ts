@@ -2,7 +2,7 @@
 //
 // CTA runs the Holiday Train as run #1225 (for December 25) on whichever line it is visiting that
 // day, so it is found by following that run number rather than by scanning every line. The follow
-// endpoint already exists (`/trainfollow`), which means nothing on the node proxy changes.
+// endpoint already exists (`/trainfollow`), which means nothing on the API proxy changes.
 //
 // Everything here is Angular-free so it is unit-tested alongside the other pure modules.
 

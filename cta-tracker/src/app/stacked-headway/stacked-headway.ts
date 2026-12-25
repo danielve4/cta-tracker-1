@@ -6,7 +6,7 @@ import type { Prd } from '../busResponse';
 import type { BusChange } from '../services/bus-change';
 import { formatClockTime } from '../services/arrival-time';
 import { ArrivalGroup, TrainArrivalDisplay, directionSortKey } from '../train-arrivals/train-arrival-groups';
-import { headwayBefore, minutesAway, snakeLabel } from '../train-arrivals/arrival-visuals';
+import { minutesAway, snakeLabel } from '../train-arrivals/arrival-visuals';
 import { busTripKey } from '../services/timetable';
 import { SCHEDULED_NOTE } from '../services/bus-schedule';
 import { SwingBaselines, firstShownEpochMs, markedSwing, swingSpoken } from '../services/eta-swing';
@@ -365,11 +365,6 @@ export function usualDestination(label: string, arrivals: readonly { destNm: str
     return null;
   }
   return ranked[0][0];
-}
-
-/** The Δ column for `later[index]`: minutes after the arrival before it, or null. */
-export function gapBeforeLater(arrivals: readonly HeadwayArrival[], index: number): number | null {
-  return headwayBefore(arrivals, index + 1);
 }
 
 /** `Howard-bound` → `HOWARD_BOUND` split at its underscores, so the header can break after each. */

@@ -181,11 +181,6 @@ export function markedSwing(
   return minutes !== null && Math.abs(minutes) >= threshold ? minutes : null;
 }
 
-/** `+4` for later, `−3` (a true minus sign) for sooner. */
-export function swingLabel(minutes: number): string {
-  return minutes > 0 ? `+${minutes}` : `−${Math.abs(minutes)}`;
-}
-
 /** What a screen reader hears after the row's own words. */
 export function swingSpoken(minutes: number): string {
   return minutes > 0

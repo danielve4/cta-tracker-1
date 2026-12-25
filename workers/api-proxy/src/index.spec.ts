@@ -50,7 +50,7 @@ describe('bus calls go to Bus Tracker v3', () => {
     }
   });
 
-  it('answers without the bustime-response wrapper, as node/ did', async () => {
+  it('answers without the bustime-response wrapper', async () => {
     const directions = [{ id: 'Northbound', name: 'Northbound' }, { id: 'Southbound', name: 'Southbound' }];
     const upstream = upstreamAnswering({ 'bustime-response': { directions } });
     const response = await handleRequest(get('/busroutedirections?route=22'), ENV, upstream);
@@ -165,7 +165,7 @@ describe('no caching anywhere', () => {
 });
 
 describe('failures', () => {
-  it('answers 503 like node/ when CTA cannot be reached', async () => {
+  it('answers 503 when CTA cannot be reached', async () => {
     const upstream = vi.fn<Upstream>(async () => { throw new Error('network'); });
     const response = await handleRequest(get('/busroutes'), ENV, upstream);
 

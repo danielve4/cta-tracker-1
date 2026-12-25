@@ -27,11 +27,6 @@ export function tripIsOver(ride: ActiveRide, legCount: number, now: number): boo
   return ongoingStage(ride, legCount) === 'arrived' && now - (ride.alightedAt ?? now) >= AUTO_END_AFTER_MS;
 }
 
-/** When a trip that got to its end ends by itself; null while it is still going. */
-export function autoEndAt(ride: ActiveRide, legCount: number): number | null {
-  return ongoingStage(ride, legCount) === 'arrived' ? (ride.alightedAt ?? 0) + AUTO_END_AFTER_MS : null;
-}
-
 /**
  * The ride under way and its trip, or null when there is none, its trip has been deleted, or it got
  * to its end more than AUTO_END_AFTER_MS ago.

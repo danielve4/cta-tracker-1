@@ -1,20 +1,15 @@
-// The marks under the stop's name and under each countdown, drawn rather than shipped.
-// Angular-free so it is unit-testable.
+// The mark under the stop's name, drawn rather than shipped. Angular-free so it is unit-testable.
 //
 // A stroke is a bundle of bristle bands, each with its own start, end, thickness and dry gaps,
 // so no two are alike. Two things drive it:
 //
-//   seed  which stroke this is. A train's comes from its run number, so it keeps its stroke from
-//         the moment it is listed until it arrives.
-//   load  how much paint is on the brush. A train that is close gets a loaded stroke; one that is
-//         far off gets a dry drag with the bristles showing. The stroke fills in as it approaches.
+//   seed  which stroke this is. It comes from the stop, so a stop keeps its stroke.
+//   load  how much paint is on the brush: a loaded one covers, a dry one drags with the bristles
+//         showing.
 //
-// A scheduled run (timetable only, no live position) is not painted at all: it gets pencil
-// hatching from `pencilHatch`.
-//
-// Both return a CSS image for use as a mask, so the colour stays in the stylesheet.
+// It returns a CSS image for use as a mask, so the colour stays in the stylesheet.
 
-import { seedFrom, seededRandom, svgImage } from './seeded-random';
+import { seededRandom, svgImage } from './seeded-random';
 
 /** Height of the drawing in its own units. The width follows from the aspect. */
 const HEIGHT = 24;
@@ -33,26 +28,6 @@ export interface StrokeOptions {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const round = (value: number) => Math.round(value * 10) / 10;
-
-/** The brush loads this far out and beyond are all the same dry drag. */
-export const DRY_AT_MINUTES = 24;
-export const MIN_LOAD = 0.2;
-const LOAD_STEPS = 8;
-
-/**
- * How loaded a train's stroke is for its wait. Stepped, so the stroke is redrawn a handful of
- * times on the way in and not on every tick. `null` is a wait nobody knows (a bus's "DLY").
- */
-export function strokeLoad(minutes: number | null): number {
-  if (minutes === null || isNaN(minutes)) {
-    return 0.5;
-  }
-  if (minutes <= 1) {
-    return 1;
-  }
-  const load = 1 - (minutes - 1) / (DRY_AT_MINUTES - 1);
-  return clamp(Math.round(load * LOAD_STEPS) / LOAD_STEPS, MIN_LOAD, 1);
-}
 
 /** One bristle's run of paint, as a closed outline with wavering edges and tapered ends. */
 function bandPath(
@@ -139,70 +114,4 @@ export function brushStroke(options: StrokeOptions): string {
     `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${HEIGHT}' preserveAspectRatio='none'>`
     + `${roughen}<path filter='url(#r)' d='${strokePaths(options).join('')}'/></svg>`
   );
-}
-
-export interface HatchOptions {
-  seed: number;
-  aspect: number;
-}
-
-/** The pencil lines of one hatched mark: slanted, unevenly spaced, a few cut short. */
-export function hatchLines(options: HatchOptions): Array<{ d: string; weight: number; pressure: number }> {
-  const random = seededRandom(options.seed);
-  const width = HEIGHT * options.aspect;
-  const slant = 6 + random() * 2;
-  const lines: Array<{ d: string; weight: number; pressure: number }> = [];
-  for (let x = PAD_X + slant; x < width - PAD_X; x += 3.4 + random() * 1.6) {
-    const short = random() < 0.2 ? random() * 6 : 0;
-    const top = PAD_Y + random() * 2;
-    const bottom = HEIGHT - PAD_Y - random() * 2 - short;
-    const x1 = x + (random() - 0.5);
-    const x2 = x - slant + (random() - 0.5) * 1.6;
-    // Bowed by a hair, the way a quick wrist stroke is.
-    const cx = (x1 + x2) / 2 + (random() - 0.5) * 2.2;
-    const cy = (top + bottom) / 2;
-    lines.push({
-      d: `M${round(x1)} ${round(top)}Q${round(cx)} ${round(cy)} ${round(x2)} ${round(bottom)}`,
-      weight: round(1.5 + random() * 0.9),
-      pressure: round(0.7 + random() * 0.3)
-    });
-  }
-  return lines;
-}
-
-/** Pencil hatching as a CSS mask image, for a run that is only on the timetable. */
-export function pencilHatch(options: HatchOptions): string {
-  const width = round(HEIGHT * options.aspect);
-  const lines = hatchLines(options)
-    .map(line => `<path d='${line.d}' stroke-width='${line.weight}' opacity='${line.pressure}'/>`)
-    .join('');
-  return svgImage(
-    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${width} ${HEIGHT}' preserveAspectRatio='none'>`
-    + `<g fill='none' stroke='#000' stroke-linecap='round'>${lines}</g></svg>`
-  );
-}
-
-export type MarkKind = 'paint' | 'pencil';
-
-const marks = new Map<string, string>();
-/** A screen holds a few dozen marks at most; this only stops a long session from growing it. */
-const MAX_MARKS = 240;
-
-/**
- * The mark for one listed arrival, remembered so a template can ask on every render.
- * `id` is whatever names the vehicle (a run number, a bus's vehicle id).
- */
-export function arrivalMark(id: string, kind: MarkKind, minutes: number | null, aspect: number): string {
-  const load = kind === 'pencil' ? 0 : strokeLoad(minutes);
-  const key = `${id}|${kind}|${load}|${aspect}`;
-  let mark = marks.get(key);
-  if (!mark) {
-    if (marks.size >= MAX_MARKS) {
-      marks.clear();
-    }
-    const seed = seedFrom(id);
-    mark = kind === 'pencil' ? pencilHatch({ seed, aspect }) : brushStroke({ seed, load, aspect });
-    marks.set(key, mark);
-  }
-  return mark;
 }

@@ -27,8 +27,8 @@ export interface TripLeg {
 }
 
 /**
- * Kept in the same `favorites` list as the stops, so it survives Clear Cache and rides along with
- * favorites sync with no change on the server. `type: 'trip'` is what tells the two apart.
+ * Kept in the same `favorites` list as the stops, so it survives Clear Cache. `type: 'trip'` is what
+ * tells the two apart.
  */
 export interface Trip {
   type: 'trip';

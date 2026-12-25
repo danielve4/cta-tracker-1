@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ActiveRide, Trip, TripLeg, parseActiveRide } from './trip';
-import { AUTO_END_AFTER_MS, autoEndAt, minutesWords, ongoingAsk, ongoingGlance, ongoingStage, ongoingTrip, tripIsOver } from './ongoing-trip';
+import { AUTO_END_AFTER_MS, minutesWords, ongoingAsk, ongoingGlance, ongoingStage, ongoingTrip, tripIsOver } from './ongoing-trip';
 import { formatClockTime } from '../arrival-time';
 
 const MIN = 60_000;
@@ -41,10 +41,8 @@ describe('where the rider is', () => {
 
   it('ends the trip AUTO_END_AFTER_MS after getting to the end, and not before', () => {
     const at = arrived.alightedAt!;
-    expect(autoEndAt(arrived, 2)).toBe(at + AUTO_END_AFTER_MS);
     expect(tripIsOver(arrived, 2, at + AUTO_END_AFTER_MS - 1)).toBe(false);
     expect(tripIsOver(arrived, 2, at + AUTO_END_AFTER_MS)).toBe(true);
-    expect(autoEndAt(between, 2)).toBeNull();
     expect(tripIsOver(between, 2, T0 + 5 * 60 * MIN)).toBe(false);
   });
 

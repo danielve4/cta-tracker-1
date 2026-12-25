@@ -22,7 +22,6 @@
   /* Pulled toward the text colour so dark Brown and Purple stay legible on a dark surface and
      still read as the line's colour in light mode. */
   --col-ink: color-mix(in srgb, var(--col-color) 72%, var(--text-primary));
-  --col-tint: color-mix(in srgb, var(--col-color) 12%, transparent);
   display: flex;
   flex-direction: column;
   min-width: 0;
