@@ -238,9 +238,6 @@ export class TripComponent {
     return ride && ride.alightedAt === undefined && !ride.waiting ? this.legs()[ride.legIndex] : undefined;
   });
 
-  /** The leg being ridden right now, or null. */
-  readonly progressLeg = computed(() => this.ridingLeg() ? this.ride()!.legIndex : null);
-
   private readonly followUrl = computed(() => {
     const ride = this.ride();
     const leg = this.ridingLeg();

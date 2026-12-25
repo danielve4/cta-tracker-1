@@ -1,7 +1,5 @@
-// Serves the web app's bus and train calls straight from CTA, in place of the App Engine server in
-// node/. The paths, query parameters and response bodies match node/bus.js and node/train.js, so
-// the app only changes its base URL. The differences: buses come from Bus Tracker v3 (node used v2
-// for everything but /busfollow), every CTA call is https, and the keys are Worker secrets.
+// Serves the web app's bus and train calls straight from CTA, with the keys kept
+// as Worker secrets. Buses come from Bus Tracker v3 and trains from Train Tracker 1.0.
 //
 // Detours are the one thing cached: Cloudflare keeps CTA's getdetours answer for five minutes per
 // route and direction (`DETOUR_CACHE`), since detours change rarely. Everything else is asked fresh on
@@ -22,7 +20,7 @@ export type Upstream = (input: string, init?: RequestInit) => Promise<Response>;
 const BUS_URL = 'https://www.ctabustracker.com/bustime/api/v3';
 // Train Tracker 1.0 is still CTA's newest train API (docs revised Aug 2024).
 const TRAIN_URL = 'https://lapi.transitchicago.com/api/1.0';
-// The station and line list node/train.js passes through; not a CTA API.
+// The station and line list, passed through; not a CTA API.
 const TRAIN_DATA_URL = 'https://getcomprehensivectadata-nzqfu6lp7a-uc.a.run.app/';
 // A stop's next scheduled buses, from CTA's GTFS schedule, which the same Firebase project saves
 // twice a month (the-cta-tracker's functions). Not a CTA API, and not live.
@@ -109,7 +107,7 @@ const ROUTES: Record<string, ApiRoute> = {
     params: { stopId: BUS_STOPS_PATTERN },
     call: (q, env, upstream) => bus('getpredictions', { stpid: q.stopId }, env, upstream)
   },
-  // Seconds in the timestamps, as node/bus.js asked for; the Holiday Bus reads them.
+  // Seconds in the timestamps; the Holiday Bus reads them.
   '/busfollow': {
     params: { vehicleId: ID_PATTERN },
     call: (q, env, upstream) => bus('getpredictions', { vid: q.vehicleId, tmres: 's' }, env, upstream)
@@ -219,12 +217,11 @@ export async function handleRequest(request: Request, env: Env, upstream: Upstre
   try {
     return await route.call(query, env, upstream);
   } catch {
-    // Same status and body node/ answered when CTA could not be reached.
     return jsonError(503, UNREACHABLE);
   }
 }
 
-/** Bus Tracker v3, answered without its `bustime-response` wrapper, as node/bus.js did. */
+/** Bus Tracker v3, answered without its `bustime-response` wrapper. */
 async function bus(call: string, params: Params, env: Env, upstream: Upstream, init: RequestInit = NO_STORE): Promise<Response> {
   const url = new URL(`${BUS_URL}/${call}`);
   url.searchParams.set('key', env.CTA_BUS_KEY);
@@ -248,7 +245,7 @@ async function bus(call: string, params: Params, env: Env, upstream: Upstream, i
   return json(JSON.stringify(bustime));
 }
 
-/** Train Tracker, answered exactly as CTA sent it, as node/train.js did. */
+/** Train Tracker, answered exactly as CTA sent it. */
 async function train(call: string, params: Params, env: Env, upstream: Upstream): Promise<Response> {
   const url = new URL(`${TRAIN_URL}/${call}`);
   url.searchParams.set('key', env.CTA_TRAIN_KEY);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ETA_SWING_MINUTES, FORGET_AFTER_MS, PASSED_GRACE_MS, SwingBaselines, etaSwingChoiceTitle,
   firstShownEpochMs, isTrackedLive, markedSwing, observeArrivals, parseEtaSwingMinutes, parseSwingBaselines,
-  serializeSwingBaselines, swingLabel, swingMinutes, swingSpoken
+  serializeSwingBaselines, swingMinutes, swingSpoken
 } from './eta-swing';
 
 const MIN = 60_000;
@@ -149,9 +149,7 @@ describe('markedSwing', () => {
 });
 
 describe('wording and parsing', () => {
-  it('labels later with a plus and sooner with a minus sign', () => {
-    expect(swingLabel(4)).toBe('+4');
-    expect(swingLabel(-3)).toBe('−3');
+  it('says in words which way a time moved', () => {
     expect(swingSpoken(4)).toBe('4 min later than first shown');
     expect(swingSpoken(-3)).toBe('3 min sooner than first shown');
   });

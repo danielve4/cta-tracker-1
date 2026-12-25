@@ -69,7 +69,6 @@ export class TripBuilderComponent {
   private readonly typedName = signal<string | null>(null);
   /** The saved trip being changed, or null for a new one. */
   readonly editing = signal<Trip | null>(null);
-  readonly maxLegs = MAX_TRIP_LEGS;
 
   constructor() {
     afterNextRender(() => {

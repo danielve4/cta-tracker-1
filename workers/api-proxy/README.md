@@ -1,7 +1,6 @@
 # cta-api-proxy
 
-Cloudflare Worker that serves the web app's bus and train calls straight from CTA, in place of the
-App Engine server in `node/`. Favorites stay on App Engine.
+Cloudflare Worker that serves the web app's bus and train calls straight from CTA.
 
 - **Bus Tracker v3** (`https://www.ctabustracker.com/bustime/api/v3/`) for every bus call.
 - **Train Tracker 1.0** (`https://lapi.transitchicago.com/api/1.0/`), still CTA's newest train API.
@@ -12,8 +11,7 @@ App Engine server in `node/`. Favorites stay on App Engine.
 
 ## Endpoints
 
-The paths, parameters and response bodies are the same as `node/`'s, so the app only changes its
-base URL (`environment.ctaBaseURL`).
+The app reaches these at `environment.ctaBaseURL`.
 
 | Path | CTA call |
 |---|---|
@@ -25,7 +23,7 @@ base URL (`environment.ctaBaseURL`).
 | `GET /busfollow?vehicleId=4374` | v3 `getpredictions?vid=&tmres=s` |
 | `GET /trainstoparrivals?stopId=40570,40790` | `ttarrivals.aspx?mapid=` (up to four ids) |
 | `GET /trainfollow?vehicleId=1225` | `ttfollow.aspx?runnumber=` |
-| `GET /traindata` | The station and line list from the Cloud Run function `node/` used |
+| `GET /traindata` | The station and line list from the-cta-tracker's Cloud Run function |
 | `GET /busschedule?stopId=1932&limit=4` | A stop's next scheduled buses (not live), from the-cta-tracker's `getBusSchedule` Firebase function; the app asks only when a stop has no live arrivals |
 | `GET /busdetours?route=22&direction=Northbound` | v3 `getdetours` (`rt`, `rtdir`; both optional) |
 | `GET /trainpositions?lines=Red,Blue` | `ttpositions.aspx?rt=` (up to eight lines) |
@@ -35,9 +33,9 @@ base URL (`environment.ctaBaseURL`).
 proxy reads that and answers `503 { "error": ..., "needsKey": true }` once every key is refused
 (`CTA_GTFS_KEY`, else the Train and then the Bus Tracker key).
 
-Bus answers drop CTA's `bustime-response` wrapper, as `node/bus.js` did. Train answers are CTA's
-body unchanged. If CTA can't be reached the answer is `503 { "error": "Unable to reach CTA services." }`,
-as before. Bad parameters get a 400 and never reach CTA.
+Bus answers drop CTA's `bustime-response` wrapper. Train answers are CTA's
+body unchanged. If CTA can't be reached the answer is `503 { "error": "Unable to reach CTA services." }`.
+Bad parameters get a 400 and never reach CTA.
 
 ## Deploy
 

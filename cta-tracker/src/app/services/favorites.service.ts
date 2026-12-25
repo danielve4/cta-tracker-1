@@ -1,9 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Observable, of } from 'rxjs';
-import { map, switchMap, tap } from 'rxjs/operators';
+import { map, switchMap } from 'rxjs/operators';
 import { Favorite } from './Favorite';
-import { HttpClient, HttpHeaders, HttpResponse } from '@angular/common/http';
-import { environment } from '../../environments/environment';
 import { ACTIVE_RIDE_KEY, Trip, splitFavorites } from './trip/trip';
 
 @Injectable({
@@ -12,15 +10,10 @@ import { ACTIVE_RIDE_KEY, Trip, splitFavorites } from './trip/trip';
 export class FavoritesService {
   private readonly localStorageKey = 'favorites';
   private favorites: Observable<Array<Favorite>> | undefined;
-  private readonly baseURL = environment.baseURL;
-  private readonly saveFavoritesURL = `${this.baseURL}/savefavorites`;
-  private readonly syncFavoritesURL = `${this.baseURL}/myfavorites`;
-
-  constructor(private http: HttpClient) {}
 
   /**
-   * The saved stops. Trips sit in the same saved list (so they survive Clear Cache and ride along
-   * with sync) but are never handed out here: everything that reads favorites reads them as stops.
+   * The saved stops. Trips sit in the same saved list (so they survive Clear Cache) but are
+   * never handed out here: everything that reads favorites reads them as stops.
    */
   getFavorites(): Observable<Array<Favorite>> {
     if (this.favorites) {
@@ -112,22 +105,6 @@ export class FavoritesService {
       }));
   }
 
-  removeFromFavorites(stop: Favorite): Observable<boolean> {
-    const cachedFavorites = this.getFavorites();
-    return this.search(stop).pipe(
-      map((index: number) => {
-        if (index >= 0) {
-          cachedFavorites.subscribe((favorites: Array<Favorite>) => {
-            favorites.splice(index, 1);
-            this.storeFavorites(favorites);
-          });
-          return true;
-        } else {
-          return false;
-        }
-      }));
-  }
-
   /** Saves the stops; the saved trips are kept as they are. */
   storeFavorites(favorites: Array<Favorite>): void {
     this.writeAll(splitFavorites(favorites).stops, this.getTrips());
@@ -171,43 +148,5 @@ export class FavoritesService {
 
   reorderFavorites(favorites: Array<Favorite>): void {
     this.storeFavorites(favorites);
-  }
-
-  // Nothing calls saveFavorites or syncFavorites since 1.29.0: Settings no longer offers favorites sync
-  // (owner's call, December 2026). Kept in case it comes back; both need the server in node/.
-  saveFavorites(phone: string, favorites: object): Observable<HttpResponse<string>> {
-    // Trips ride along with the stops, so a phone that syncs gets them too.
-    const payload = {
-      id: phone,
-      favorites: Array.isArray(favorites) ? [...splitFavorites(favorites).stops, ...this.getTrips()] : favorites
-    };
-    return this.http.post(this.saveFavoritesURL, payload, {
-      headers: new HttpHeaders({ 'Content-Type': 'application/json' }),
-      responseType: 'text',
-      observe: 'response'
-    });
-  }
-
-  syncFavorites(phone: string): Observable<HttpResponse<string>> {
-    const payload = {
-      id: phone
-    };
-    return this.http.post(this.syncFavoritesURL, payload, {
-      headers: new HttpHeaders({ 'Content-Type': 'application/json' }),
-      responseType: 'text',
-      observe: 'response'
-    }).pipe(tap((response: HttpResponse<string>) => {
-      if (response.body) {
-        try {
-          const parsed = JSON.parse(response.body);
-          if (Array.isArray(parsed)) {
-            const { stops, trips } = splitFavorites(parsed);
-            this.writeAll(stops, trips);
-          }
-        } catch {
-          console.log('Unable to cast favorites');
-        }
-      }
-    }));
   }
 }

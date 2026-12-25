@@ -17,36 +17,19 @@ a,abbr,acronym,address,applet,article,aside,audio,b,big,blockquote,body,canvas,c
   --cta-blue: rgb(0,161,222);
   --cta-blue-opacity: rgba(0,161,222,0.17);
   --cta-red: rgb(198,12,48);
-  --cta-red-opacity: rgba(198,12,48,0.17);
   --cta-brown: rgb(98,54,27);
-  --cta-brown-opacity: rgba(98,54,27,0.17);
   --cta-green: rgb(0,155,58);
-  --cta-green-opacity: rgba(0,155,58,0.17);
   --cta-orange: rgb(249,70,28);
-  --cta-orange-opacity: rgba(249,70,28,0.17);
   --cta-purple: rgb(82,35,152);
-  --cta-purple-opacity: rgba(82,35,152,0.17);
   --cta-pink: rgb(226,126,166);
-  --cta-pink-opacity: rgba(226,126,166,0.17);
   --cta-yellow: rgb(249,227,0);
-  --cta-yellow-opacity: rgba(249,227,0,0.14);
   --cta-grey: rgb(86,90,92);
-  --cta-grey-opacity: rgba(86,90,92,0.17);
 
-  --aqua: rgb(0,245,234);
-  --aqua-opacity: rgba(0,245,234,0.15);
   --blue: rgb(32,148,250);
-  --blue-opacity: rgba(32,148,250,0.17);
-  --green: rgb(4,222,113);
-  --green-opacity: rgba(4,222,113,0.17);
-  --orage: rgba(255,149,0);
-  --orage-opacity: rgba(255,149,0,0.15);
   --pink: rgb(250,17,79);
   --pink-opacity: rgba(250,17,79,0.17);
   --red: rgb(226, 94, 63);
-  --red-opacity: rgba(226, 94, 63, 0.17);
   --yellow: rgb(255,230,32);
-  --yellow-opacity: rgba(255,230,32,0.17);
 }
 
 /* Dark theme (default) */
@@ -60,28 +43,13 @@ a,abbr,acronym,address,applet,article,aside,audio,b,big,blockquote,body,canvas,c
   --surface-card: #151518;
   --surface-card-hover: #1c1c20;
   --surface-elevated: #2a2a30;
-  --nav-bg: hsla(240, 8%, 8%, 0.98);
-  --nav-bg-blur: hsla(240, 8%, 8%, 0.4);
-  --nav-link: rgb(86,90,92);
-  --nav-link-active: #FFFFFF;
   --input-border: rgba(255,255,255,0.12);
   --focus-color: #6B9FFF;
   --route-badge-bg: #FFFFFF;
   --route-badge-text: #000000;
-  --nav-border: rgba(255,255,255,0.06);
 
   --top-bottom-color: hsl(240, 10%, 5%);
-  --bottom-bar-color: hsla(240, 10%, 5%, 0.3);
-  --bottom-bar-color-reg: hsla(240, 10%, 5%, 0.7);
-  --top-bottom-color-light: hsla(240, 10%, 15%, 0.3);
-  --top-bottom-color-light-reg: hsla(240, 10%, 15%, 0.7);
 
-  --gray: rgb(142,142,147);
-  --gray2: rgb(99,99,102);
-  --gray3: rgb(72,72,74);
-  --gray4: rgb(58,58,60);
-  --gray5: rgb(44,44,46);
-  --gray6: rgb(28,28,30);
 
   /* Card styling */
   --card-border: rgba(255,255,255,0.06);
@@ -90,10 +58,7 @@ a,abbr,acronym,address,applet,article,aside,audio,b,big,blockquote,body,canvas,c
   /* Bus-specific colors (avoids all CTA train line colors) */
   --bus-badge: #5A6B7E;
   --bus-badge-text: #FFFFFF;
-  --bus-countdown-bg: rgba(90, 107, 126, 0.18);
   --bus-due: rgb(52,211,153);
-  --bus-due-bg: rgba(52,211,153,0.14);
-  --bus-due-glow: rgba(52,211,153,0.06);
   --shimmer-highlight: rgba(255,255,255,0.04);
   /* Scheduled trains (not tracked live) in text. CTA yellow reads on the dark theme only. */
   --status-scheduled: var(--yellow);
@@ -140,7 +105,6 @@ a,abbr,acronym,address,applet,article,aside,audio,b,big,blockquote,body,canvas,c
   /* M3 Motion tokens */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1.0);
-  --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
   --duration-short: 150ms;
   --duration-medium: 300ms;
   --duration-long: 450ms;
@@ -156,45 +120,21 @@ a,abbr,acronym,address,applet,article,aside,audio,b,big,blockquote,body,canvas,c
   --surface-card: #ffffff;
   --surface-card-hover: #f8f8fc;
   --surface-elevated: #e8e8ed;
-  --nav-bg: hsla(240, 10%, 98%, 0.98);
-  --nav-bg-blur: hsla(240, 10%, 98%, 0.4);
-  --nav-link: rgb(142,142,147);
-  --nav-link-active: #1a1a1e;
   --input-border: rgba(0,0,0,0.1);
   --focus-color: #4A7AFF;
   --route-badge-bg: #1a1a1e;
   --route-badge-text: #FFFFFF;
-  --nav-border: rgba(0,0,0,0.08);
 
   --top-bottom-color: hsl(240, 15%, 96%);
-  --bottom-bar-color: hsla(240, 15%, 96%, 0.3);
-  --bottom-bar-color-reg: hsla(240, 15%, 96%, 0.7);
-  --top-bottom-color-light: hsla(240, 15%, 88%, 0.3);
-  --top-bottom-color-light-reg: hsla(240, 15%, 88%, 0.7);
 
-  --gray: rgb(142,142,147);
-  --gray2: rgb(174,174,178);
-  --gray3: rgb(199,199,204);
-  --gray4: rgb(209,209,214);
-  --gray5: rgb(229,229,234);
-  --gray6: rgb(242,242,247);
 
   /* Card styling */
   --card-border: rgba(0,0,0,0.06);
   --card-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
 
   --cta-blue-opacity: rgba(0,161,222,0.10);
-  --cta-red-opacity: rgba(198,12,48,0.10);
-  --cta-brown-opacity: rgba(98,54,27,0.10);
-  --cta-green-opacity: rgba(0,155,58,0.10);
-  --cta-orange-opacity: rgba(249,70,28,0.10);
-  --cta-purple-opacity: rgba(82,35,152,0.10);
-  --cta-pink-opacity: rgba(226,126,166,0.10);
-  --cta-yellow-opacity: rgba(249,227,0,0.08);
-  --cta-grey-opacity: rgba(86,90,92,0.10);
   --pink-opacity: rgba(250,17,79,0.10);
   --yellow: rgb(217, 119, 6); /* Darker amber/gold for light mode text contrast */
-  --yellow-opacity: rgba(217, 119, 6, 0.12); /* Soft highlight background */
 
   /* Pill nav – Liquid Glass (light) */
   --pill-nav-bg: hsla(240, 10%, 98%, 0.88);
@@ -236,10 +176,7 @@ a,abbr,acronym,address,applet,article,aside,audio,b,big,blockquote,body,canvas,c
   /* Bus-specific colors (light theme overrides) */
   --bus-badge: #3D4E63;
   --bus-badge-text: #FFFFFF;
-  --bus-countdown-bg: rgba(61, 78, 99, 0.08);
   --bus-due: rgb(16,140,80);
-  --bus-due-bg: rgba(16,140,80,0.10);
-  --bus-due-glow: rgba(16,140,80,0.04);
   --shimmer-highlight: rgba(0,0,0,0.06);
   /* CTA yellow on white is about 1.2:1, so light mode moves scheduled to amber. */
   --status-scheduled: rgb(196,110,0);
@@ -363,21 +300,6 @@ h2 {
   letter-spacing: -0.03em;
 }
 
-.grid-4 {
-  display: grid;
-  grid-column-gap: 16px;
-  grid-row-gap: 16px;
-  grid-template-columns: repeat(4, 1fr);
-}
-
-.cols-1 {
-  grid-column: 1;
-}
-
-.cols-2 {
-  grid-column: 1 / 3;
-}
-
 .cols-3 {
   grid-column: 1 / 4;
 }
@@ -388,18 +310,6 @@ h2 {
 
 .cols-reverse-1 {
   grid-column: -2 / -1;
-}
-
-.cols-reverse-2 {
-  grid-column: -3 / -1;
-}
-
-.cols-reverse-3 {
-  grid-column: -2 / -1;
-}
-
-.cols-reverse-4 {
-  grid-column: -4 / -1;
 }
 
 /* ── Liquid Glass search form ── */
@@ -555,47 +465,4 @@ input, button {
   width: 22px;
   height: 22px;
   flex-shrink: 0;
-}
-
-.icon {
-  width: 24px;
-  height: 24px;
-}
-
-.label-placeholder {
-  display: block;
-  height: 1.309em;
-}
-
-input[type=number]:focus ~ label, input[type=number]:valid ~ label {
-  color: var(--text-primary);
-  transform-origin: bottom;
-  transform: translateY(-130.9%) translateX(-0.7272em); /* 16px / 22px = 0.7272em */
-}
-
-input[type=number] {
-  background-color: var(--gray2);
-  color: var(--text-primary);
-  text-align: center;
-  font-size: 1.309em;
-  line-height: 1.309em;
-  height: 1.309em;
-  border-radius: 0.3472em;
-  width: 100%;
-  font-weight: 700;
-}
-
-input[type=number] + label {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  color: var(--gray);
-  height: 1.309em;
-  padding-left: 0.7272em;
-  left: 0;
-  bottom: 0.2025em;
-  transition: 0.3s ease transform;
-  transform-origin: top left;
-  -moz-transition: 0.3s ease transform;
-  -webkit-transition: 0.3s ease transform;
 }

@@ -130,12 +130,6 @@ export class EventLogStore {
     return events ?? [];
   }
 
-  async recentEvents(sinceMs: number): Promise<StopViewEvent[]> {
-    const events = await this.withStore(STORE_VIEWS, 'readonly', (store) =>
-      promisify<StopViewEvent[]>(store.index('ts').getAll(IDBKeyRange.lowerBound(sinceMs))));
-    return events ?? [];
-  }
-
   /**
    * The most recent event, or null on an empty log. Uses a reverse cursor rather than reading a
    * time window, so it cannot silently return null just because the previous view is older than

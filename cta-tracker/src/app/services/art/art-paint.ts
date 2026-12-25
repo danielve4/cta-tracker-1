@@ -172,7 +172,3 @@ export function wallColour(work: Artwork | null | undefined, theme: GalleryTheme
   const wall = WALL[theme];
   return hslToRgb({ h: work.color.h, s: Math.min(wall.max, work.color.s * wall.keep), l: wall.l });
 }
-
-export function wallPaint(work: Artwork | null | undefined, theme: GalleryTheme): string {
-  return cssRgb(wallColour(work, theme));
-}

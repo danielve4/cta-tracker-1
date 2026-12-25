@@ -147,13 +147,6 @@ export function rgbToOklch({ r, g, b }: Rgb): { l: number; c: number; h: number 
 
 export const hex = ({ r, g, b }: Rgb) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
 
-/** A month's colour on a theme, as the page wears it on that month's 15th. */
-export function monthGround(index: number, theme: AmbientTheme, lightShift = 0): Oklab {
-  const month = MONTH_COLOURS[index];
-  const { l, c } = GROUND[theme];
-  return oklch(l + lightShift, c * month.chroma, month.hue);
-}
-
 /**
  * The ground between two months: the hue turns the short way round from one to the next while the
  * chroma moves between theirs. Mixing in OKLab instead would cut straight across, through grey,

@@ -19,21 +19,20 @@ under `cta-tracker/`:
 Settings shows the version from `package.json` and lists `CHANGELOG.md` under What's New (the file
 is imported as text through `angular.json`'s `loader`, parsed by `services/changelog/changelog.ts`).
 `changelog.spec.ts` fails if the top entry's version is not `package.json`'s, if versions are out
-of order or repeated, or if an entry has no changes. Changes only to `workers/` or `node/` that the
+of order or repeated, or if an entry has no changes. Changes only to `workers/` that the
 app does not show need no bump.
 
 ## Architecture
 
-The project is split into two parts:
+The app and the Cloudflare Workers it (or a device) calls:
 
 - **Frontend** (`cta-tracker/`): An Angular single-page application
-- **Backend** (`node/`): A Node.js Express API server that manages favorites persistence (its CTA proxy routes are superseded by the API proxy below). The app has not called it since 1.29.0, when Settings stopped offering favorites sync; `FavoritesService` keeps the two calls
 - **API proxy** (`workers/api-proxy/`): A Cloudflare Worker that serves the app's bus (Bus Tracker v3) and train (Train Tracker 1.0) calls, with no caching
 - **Alerts proxy** (`workers/alerts-proxy/`): A Cloudflare Worker in front of the CTA Customer Alerts API, which sends no CORS headers
 - **Device proxy** (`workers/device-proxy/`): A Cloudflare Worker that serves compact train arrivals to the eLBus e-ink keychain (firmware lives in its own repo)
 - **Arrivals log** (`workers/arrivals-log/`): A Cloudflare Worker that saves what CTA predicted and when each bus and train really came, in D1. The app does not call it yet
 
-The frontend is built and its output is copied into the backend's `public/` directory for serving as static files in production.
+The frontend is a static site on Firebase Hosting, deployed by GitHub Actions on every merge to `develop`. There is no server of our own behind it: favorites and trips live on the phone. An App Engine server (`node/`) used to serve the app, proxy CTA and sync favorites; its code was removed in December 2026 and is in git history.
 
 ## Tech Stack
 
@@ -46,19 +45,9 @@ The frontend is built and its output is copied into the backend's `public/` dire
 | RxJS | 7.8.x | Reactive programming / async data streams |
 | Angular Service Worker | 22.x | PWA offline support and caching |
 
-### Backend
-
-| Technology | Version | Purpose |
-|---|---|---|
-| Node.js | 22.x | Runtime |
-| Express | 5.x | HTTP server framework |
-| Google Cloud Datastore | 9.x | Favorites persistence |
-| Native fetch | built-in | HTTP client for CTA API proxying |
-
 ### Deployment
 
-- Google Cloud App Engine (runtime: `nodejs22`)
-- Configuration in `node/app.yaml`
+- App: Firebase Hosting (project `cta-tracking-functions`), configured in `cta-tracker/firebase.json` and `.github/workflows/`
 - Alerts proxy: Cloudflare Workers (`cta-alerts-proxy.danve4.workers.dev`), configured in `workers/alerts-proxy/wrangler.toml`
 - API proxy: Cloudflare Workers (`cta-api-proxy.danve4.workers.dev`), configured in `workers/api-proxy/wrangler.toml`; needs the `CTA_BUS_KEY` and `CTA_TRAIN_KEY` secrets, and `CTA_GTFS_KEY` (optional) for GTFS Realtime
 - Device proxy: Cloudflare Workers (`cta-device-proxy.danve4.workers.dev`), configured in `workers/device-proxy/wrangler.toml`; needs the `CTA_TRAIN_KEY` secret
@@ -96,7 +85,7 @@ cta-tracker-1/
 │   │   │   │   ├── live-feed/    # The one place live data is asked for: shared, paced, paused while hidden
 │   │   │   │   ├── alerts/       # CTA alerts parsing, filtering and ordering (Angular-free)
 │   │   │   │   ├── art/          # Art catalog reading, per-stop picking, wall and paint colours (Angular-free)
-│   │   │   │   ├── texture/      # Generated textures: brushstrokes, pencil hatching, plaster and linen (Angular-free); bake.ts turns tiles into bitmaps
+│   │   │   │   ├── texture/      # Generated textures: brushstrokes, plaster and linen (Angular-free); bake.ts turns tiles into bitmaps
 │   │   │   │   ├── weather/      # Reading a National Weather Service observation: sky, wind, cold, words (Angular-free)
 │   │   │   │   ├── trip/         # Trips: model, connections, CTA answers to leg options, nearby stops (Angular-free)
 │   │   │   │   └── prediction/   # On-device stop-view log and suggestion ranking
@@ -121,20 +110,11 @@ cta-tracker-1/
 │   ├── package.json              # Frontend dependencies; its version is the one Settings shows
 │   ├── CHANGELOG.md              # One entry per version, shown in Settings under What's New
 │   └── ngsw-config.json          # Service worker caching rules
-├── node/                         # Express backend
-│   ├── app.js                    # Server entry point, route registration
-│   ├── bus.js                    # CTA Bus API proxy endpoints
-│   ├── train.js                  # CTA Train API proxy endpoints
-│   ├── favorites.js              # Favorites CRUD with Datastore
-│   ├── config.json               # API keys and endpoint URLs
-│   ├── app.yaml                  # App Engine deployment config
-│   └── package.json              # Backend dependencies
 ├── workers/
 │   ├── api-proxy/                # Cloudflare Worker: the app's bus (v3) and train calls, no caching (own package, tests)
 │   ├── alerts-proxy/             # Cloudflare Worker: CORS + edge cache for CTA alerts (own package, tests)
 │   ├── device-proxy/             # Cloudflare Worker: compact train arrivals for the eLBus keychain (own package, tests)
 │   └── arrivals-log/             # Cloudflare Worker: every minute, saves predictions and real arrivals to D1 (own package, tests)
-├── build_and_move.sh             # Build script: compiles Angular, copies to node/public
 └── AGENTS.md                     # This file
 ```
 
@@ -238,7 +218,7 @@ cta-tracker-1/
   screens never show it; they print the arrival clock time beside every countdown instead.
 - **Destination ETA**: a "Destination" chip in the stop header picks a station on the same line.
   `/trainstoparrivals?stopId=origin,dest` passes the comma list straight to CTA's `mapid` (it takes
-  up to four), so one request covers both and the node proxy needs nothing. Things to know:
+  up to four), so one request covers both. Things to know:
   - The response then mixes both stations: `processed` filters the listed trains to
     `staId === stationId` or the destination's predictions show up as arrivals.
   - A train's destination time is the same `rn` + `rt` at the destination with the earliest `arrT`
@@ -247,7 +227,7 @@ cta-tracker-1/
     Trains that never get there stay listed without an ETA line.
   - The pick is saved as `destStationId` on the favorite only, restored whenever that stop opens,
     and lives in memory for any other stop. It rides the `'favorites'` key, so it survives Clear
-    Cache and server sync with no extra key.
+    Cache with no extra key.
   - Shown in Stacked, Approach's list and Headway; the other column styles do not show it yet.
 - **The destination picker** (`destination-picker/`) is shared by both arrivals screens: the chip
   in `.header-chips` opens a native `<dialog>` with a search box over the list. Matching and order
@@ -604,7 +584,7 @@ The logic is in `services/line-status.ts` (Angular-free, unit-tested).
 
 `/holiday-train` (the "Holiday Train & Bus" screen) follows the CTA Holiday Train and Holiday Bus live. CTA runs it as **run #1225** (for December 25)
 on whichever line it visits that day, so the screen polls the existing `/trainfollow?vehicleId=1225`
-every 30 s; the node proxy needs nothing new. A seasonal card (`holiday-train-card.component`) sits
+every 30 s. A seasonal card (`holiday-train-card.component`) sits
 under the suggestion chip on Routes and Favorites and checks the same run once a minute.
 
 Things to know before changing any of it:
@@ -679,7 +659,7 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and wh
   alight stop picked as that stop's own screen would (`destinationArt`), and its `pinned` and
   `closeLabel` inputs in place of the next arrival and Back to arrivals. Rides are never painted.
 - **Trips live in the `favorites` list** as entries with `type: 'trip'`, so they survive Clear
-  Cache and ride along with favorites sync with no server change. `FavoritesService.getFavorites()`
+  Cache. `FavoritesService.getFavorites()`
   hands out stops only (`splitFavorites`), so nothing else that reads favorites ever meets a trip;
   `getTrips`, `saveTrip` and `deleteTrip` handle the rest, and `storeFavorites` keeps the trips.
 - **Favorites lists trips apart from stops**, under plain Trips and Stops headings, each trip with
@@ -753,8 +733,7 @@ from `BusService.patterns`) and `trip-timeline.ts` (the trip as one line, and wh
 ### Service Alerts
 
 CTA's Customer Alerts API (`transitchicago.com/api/1.0/alerts.aspx`) needs no key but sends no CORS
-headers, so the browser reaches it through the Worker in `workers/alerts-proxy/`, never through
-`node/`. The app reads the Worker's URL from `environment.alertsBaseURL`. The Worker is a thin
+headers, so the browser reaches it through the Worker in `workers/alerts-proxy/`. The app reads the Worker's URL from `environment.alertsBaseURL`. The Worker is a thin
 passthrough: it whitelists `routeid` / `stationid`, adds CORS and a 90 s edge cache, and returns
 CTA's body unchanged. All parsing happens in `services/alerts/alert-model.ts`, so it is unit-tested.
 
@@ -822,12 +801,12 @@ default on).
 | `services/art/art-paint.ts` | Contrast maths, the wall's colour from the work, and each line's paint moved to 3:1 |
 | `services/art/art-moment.ts` | The soonest arrival, the gallery view's wording, and the size a work hangs at |
 | `services/art/gallery-ground.ts` | What a screen binds for its room: wall colour, plaster, linen, the title stroke |
-| `services/texture/brush-stroke.ts` | Brushstrokes and pencil hatching, drawn from a seed and a load |
+| `services/texture/brush-stroke.ts` | The brushstroke under the stop's name, drawn from a seed and a load |
 | `services/texture/surface-texture.ts` | Plaster and linen, as seeded SVG noise |
 | `services/art.service.ts` | Fetches the catalog once; the only Angular piece besides the picture |
 | `services/art/art-frame.ts` | Sizes the gallery view's 3D frame from the work and the screen |
 | `art-plate/` | The framed picture in the stop header and its `<dialog>` gallery view; `gallery-frame.component` is the 3D frame |
-| `arrivals-gallery.css` | The whole shared look (wall, stop lettering, arrival sheets), listed first in both arrivals components' `styleUrls` |
+| `arrivals-gallery.css` | The whole shared look (wall, stop lettering, the loading sheet), listed first in both arrivals components' `styleUrls` |
 
 Things to know before changing any of it:
 
@@ -851,14 +830,11 @@ Things to know before changing any of it:
   Brown and Orange share a hue and are told apart by lightness; so are Pink and Red. Purple and Pink
   are rare, so their pools relax the coverage floor in steps (`COVER_STEPS`).
 - **Both arrivals screens share one stylesheet**, `arrivals-gallery.css`; the two component
-  stylesheets hold only what is theirs (the train's header chips and direction caption). The stop's
-  name is lettered straight onto the wall, and each direction's arrivals are rows on one sheet of
-  linen, the soonest one larger. A row is an `.arrival-card` with `data-status`
-  (`due` / `delayed` / `scheduled` / `live`). Since the Stacked layout became Stacked Headway these
-  rows only draw the loading placeholder; the arrivals themselves are Headway panels.
+  stylesheets hold only what is theirs (the train's Swap chip, the bus's schedule note). The stop's
+  name is lettered straight onto the wall. The sheet of linen and its `.arrival-card` rows only draw the
+  loading placeholder; the arrivals themselves are Headway panels.
 - **Each screen's host binds its room** and the stylesheet draws it: `--wall`, `--paint`,
-  `--plaster`, `--linen` and `--title-mark` (see `galleryGround` and `art-paint.ts`), and each row
-  binds `--mark`. The stylesheet's own values for these are only what shows before the bindings
+  `--linen` and `--title-mark` (see `galleryGround` and `art-paint.ts`). The stylesheet's own values for these are only what shows before the bindings
   land. Both screens read `ThemeService.resolvedTheme()` so the bound values match the theme.
 - **The wall is painted from the piece** only while both background switches are off (otherwise the
   arrivals screens wear the ambient background; see Month Motifs), the way a gallery repaints a room for what hangs in it
@@ -866,8 +842,7 @@ Things to know before changing any of it:
   grey work gives a near-neutral wall with no threshold to jump across. With art off the wall is
   bare. In a browser the wall is painted on `<html>`, and in the installed app on the fixed
   `.gallery-wall` (see Edge to edge on iOS).
-- **The line's colour appears only as paint**: one brushstroke under the stop's name and one under
-  each countdown, which stands free in ink. A train's paint is its line colour (`linePaint`); a bus
+- **The line's colour appears only as paint**: one brushstroke under the stop's name. A train's paint is its line colour (`linePaint`); a bus
   has no line colour, so it takes the artwork's (`busPaint`), or slate when the work is a grey (most
   of the Chicago pool is stone and ironwork).
 - **Contrast is held by construction, and tested.** Every ground stays inside a luminance bound
@@ -879,23 +854,15 @@ Things to know before changing any of it:
   reads `arrivals-gallery.css`, `styles.css` and the shipped catalog and checks every ink and paint
   against every wall and sheet, so changing a colour in any of them fails there first.
   `LINE_COLOURS` mirrors the `--cta-*` tokens and the same spec pins the two together.
-- **Status is drawn, not boxed.** A scheduled run (timetable only, no live position) is hatched in
-  pencil, a due one says "Due" and its stroke fades in and out, and delayed and scheduled each add
-  an italic note. All of it stops under `prefers-reduced-motion`.
-- **No texture is a file, and none is fixed.** All four are generated from a seed:
-  - *Brushstrokes* (`brushStroke`) are a bundle of bristle bands, each with its own start, end,
-    thickness and dry gaps, roughened by a displacement filter and used as a mask. A train's is
-    seeded by its run number, so it keeps its stroke all the way in, and loaded by its wait
-    (`strokeLoad`): far off it is a dry drag with the bristles showing, and it fills in as the
-    train gets closer. The load moves in steps so the mask is redrawn a handful of times, not on
-    every tick. `arrivalMark` memoises them because templates ask on every render.
-  - *Pencil hatching* (`pencilHatch`) is separate slanted lines of uneven spacing and pressure.
+- **No texture is a file, and none is fixed.** All three are generated from a seed:
+  - *The brushstroke* under the stop's name (`brushStroke`) is a bundle of bristle bands, each with its
+    own start, end, thickness and dry gaps, roughened by a displacement filter and used as a mask. It
+    is seeded by the stop and painted in once when the screen opens (`brushIn`), which stops under
+    `prefers-reduced-motion`.
   - *Plaster and linen* (`surface-texture.ts`) are SVG noise the browser computes, seeded by the
     stop. Linen is two layers stretched hard in opposite directions, so threads thicken and thin
     as spun flax does. Both are low-alpha marks only (white on dark, black on light); keep them
     faint, since text sits on the linen.
-  The stroke is painted in once when a row is first listed (`brushIn`); a refresh keeps the row,
-  so it does not replay.
 - **Nothing a rider needs sits at a row's right edge.** The two floating buttons cover it, which is
   why the clock time runs under the destination and not in a column of its own.
 - **The design deliberately avoids stock patterns**, on the owner's instruction: no coloured edge
@@ -1089,15 +1056,12 @@ There are no component or integration tests, apart from the request count (`npm 
 requests:count`, see "The live feed"), which also checks that the screens it builds show arrivals. Anything involving the router, IndexedDB or
 geolocation is verified by driving a real browser instead.
 
-### Backend Patterns
-- **API proxy**: Bus and train calls go to the Worker in `workers/api-proxy/` (`environment.ctaBaseURL`), which keeps the CTA keys as secrets and caches nothing except detours (five minutes in Cloudflare's cache). The same routes in `node/` are the older v2 proxy and no longer used by the app.
-- **Native fetch**: Uses Node.js built-in `fetch()` for HTTP requests (no external HTTP client library).
-- **Static file serving**: Express serves the compiled Angular app from the `public/` directory.
-- **SPA fallback**: Unmatched GET routes fall through to `index.html` for Angular's client-side routing.
+### Calling CTA
+- **API proxy**: Bus and train calls go to the Worker in `workers/api-proxy/` (`environment.ctaBaseURL`), which keeps the CTA keys as secrets and caches nothing except detours (five minutes in Cloudflare's cache).
 
 ## API Endpoints
 
-Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); favorites by `node/` (`environment.baseURL`).
+Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`).
 
 ### Bus
 - `GET /busroutes` — All CTA bus routes
@@ -1129,10 +1093,6 @@ Bus and train are served by `workers/api-proxy/` (`environment.ctaBaseURL`); fav
 ### Weather (National Weather Service, `api.weather.gov`)
 - `GET /stations/{KMDW|KORD}/observations/latest` — The station's newest reading; free, no key, asked straight from the browser
 
-### Favorites
-- `POST /savefavorites` — Save favorites (body: `{ id: phone, favorites: [...] }`)
-- `POST /myfavorites` — Retrieve favorites (body: `{ id: phone }`)
-
 ## Building
 
 ```bash
@@ -1144,20 +1104,12 @@ npm start
 
 # Production build
 npm run build
-
-# Build and copy to backend
-cd .. && ./build_and_move.sh
 ```
-
-## Running the Backend
-
-```bash
-cd node && npm install && npm start
-```
-
-The server runs on port 8080 by default (configurable via `PORT` environment variable).
 
 ## Environment Configuration
 
-- `cta-tracker/src/environments/environment.ts` — Development (points to `http://localhost:8080`)
-- `cta-tracker/src/environments/environment.prod.ts` — Production (empty baseURL, same-origin)
+- `cta-tracker/src/environments/environment.ts` — Development
+- `cta-tracker/src/environments/environment.prod.ts` — Production
+
+Both hold the two Worker addresses the app calls (`ctaBaseURL`, `alertsBaseURL`), the deployed ones in
+development too.
